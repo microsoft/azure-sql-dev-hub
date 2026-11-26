@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/build-site.mjs --serve",
-    "test": "node scripts/check-house-rules.mjs && node scripts/check-telemetry.mjs",
+    "test": "node scripts/check-house-rules.mjs && node scripts/check-telemetry.mjs && node --test tests/sqlapp/",
     "build:site": "node scripts/build-site.mjs",
     "build:site:telemetry": "node scripts/build-site.mjs --telemetry",
     "build:agent-files": "node scripts/build-agent-files.mjs",
-    "check:links": "node scripts/check-links.mjs"
+    "check:links": "node scripts/check-links.mjs",
+    "sqlapp:export": "node scripts/sqlapp/export-to-extension.mjs"
   },
   "dependencies": {
     "js-yaml": "^4.3.2"
