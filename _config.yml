@@ -58,6 +58,8 @@ exclude:
   - NOTICE.txt
   - docs
   - scripts
+  - tests
+  - assets/js/sqlapp/sqlapp-core.d.ts
   - node_modules
   - package.json
   - package-lock.json
