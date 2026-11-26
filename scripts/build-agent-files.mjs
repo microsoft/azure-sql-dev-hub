@@ -254,8 +254,148 @@ function homeToMarkdown(d) {
   return out.join('\n');
 }
 
+// Build a SQL app: the gallery (templates/index.md), each template's page
+// (templates/<id>/index.md) and the prompt library (prompts/index.md) are
+// rendered from _data/sqlapp/catalog.json by their layouts, with prompt text
+// from the shared core (assets/js/sqlapp/sqlapp-core.mjs). Their twins are
+// written here from the same catalog and the same core. Links are relative, so
+// they hold under any baseurl; a brief is linked only when it is published.
+function sqlappTwins(catalog, core, published) {
+  const label = (list, id) => core.labelOf(catalog, list, id);
+  const labels = (list, ids) => (ids || []).map((id) => label(list, id));
+  const join = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs[xs.length - 1]}`);
+  const text = (s) => fence(s, 'text');
+  const briefLink = (item, up) => {
+    const path = core.briefPath(catalog, item);
+    return published.includes(path) ? `${up}${path}` : null;
+  };
+  const inputs = (p) => (p.inputs || []).length
+    ? `Inputs: ${p.inputs.map((i) => `${i.label}${i.required ? '' : ' (optional)'}, for example "${i.example}"`).join('; ')}.`
+    : 'No inputs.';
+  const promptCard = (p, level) => [
+    `${level} ${p.title}`, '', `${p.description} ${inputs(p)}`, '',
+    text(core.renderPrompt(catalog, p, {}, { host: 'web' }).text), '',
+  ];
+  const facts = (item, up) => {
+    const out = [
+      `- Category: ${label('categories', item.category)}`,
+      `- Stack: ${item.stack.label}${(item.alsoGenerate || []).length ? `. Your coding agent can also generate it in ${join(labels('languages', item.alsoGenerate))}, not verified.` : ''}`,
+      `- Level: ${label('levels', item.level)}`,
+    ];
+    if ((item.sqlFeatures || []).length) out.push(`- SQL features: ${labels('sqlFeatures', item.sqlFeatures).join(', ')}`);
+    out.push(`- Start with: Generate from the brief${core.hasPlannedStarter(item) ? ' (Starter code is coming soon)' : core.hasStarter(item) ? ', or Starter code' : ''}`);
+    out.push(`- Runs on: ${labels('runsOn', core.itemFacetValues(item).runsOn).join(', ')}`);
+    if ((item.deploysTo || []).length) out.push(`- Deploys to: ${labels('deploysTo', item.deploysTo).join(', ')}`);
+    const v = core.verifiedLine(catalog, item);
+    out.push(v ? `- ${v}. ${core.timeLines(item).join('. ')}.` : '- Preview: not verified yet.');
+    for (const b of core.badges(item).filter((x) => x.id === 'ai' || x.id === 'azure')) out.push(`- ${b.label}`);
+    const brief = briefLink(item, up);
+    if (brief) out.push(`- Brief: [${core.briefPath(catalog, item)}](${brief})`);
+    return out;
+  };
+
+  function gallery(data) {
+    const out = [`# ${data.title}`, '', data.description, ''];
+    out.push(
+      'How to use it:', '',
+      '1. Pick a template below and open its page. Each page has the prompt to copy and the brief it points to.',
+      '2. Paste the prompt into your coding agent in an empty folder. The agent reads the brief, builds the app, and runs its checks.',
+      '3. When the app runs, use the template\'s "Make it yours" prompts, or any prompt in the [prompt library](../prompts/index.md).',
+      '',
+      'The whole catalog as JSON, for tools: [catalog.json](catalog.json).', '',
+    );
+    const start = core.collectionItems(catalog, 'start-here');
+    if (start.length) {
+      out.push('## Start here', '', ...start.map((i) => `- [${i.title}](${i.id}/index.md): ${i.tagline}.`), '');
+    }
+    out.push(`## All templates (${catalog.items.length})`, '');
+    for (const cat of catalog.taxonomy.categories) {
+      const items = catalog.items.filter((i) => i.category === cat.id);
+      if (!items.length) continue;
+      out.push(`### ${cat.label} (${items.length})`, '');
+      for (const i of items) {
+        const proof = core.proofLine(i);
+        out.push(`- [${i.title}](${i.id}/index.md): ${i.tagline}. ${i.stack.label}. ${label('levels', i.level)}.${(i.sqlFeatures || []).length ? ` ${labels('sqlFeatures', i.sqlFeatures).join(', ')}.` : ''} ${proof ? proof + '.' : 'Preview.'}`);
+      }
+      out.push('');
+    }
+    out.push(`## Building blocks (${catalog.blocks.length})`, '', 'Prompts that add one capability to an app you already have. Paste one into your coding agent in the app\'s folder.', '');
+    for (const g of core.groupedBlocks(catalog)) {
+      out.push(`### ${g.group.label}`, '');
+      for (const b of g.blocks) {
+        const brief = b.brief && published.includes(b.brief) ? ` Brief: [${b.brief}](../${b.brief}).` : '';
+        out.push(`- **${b.title}** (${b.adds}). ${b.description}${brief}`);
+      }
+      out.push('');
+    }
+    out.push('## Describe your own app', '', 'No template fits? Start from the general brief with your own description. The prompt the page writes for you:', '');
+    out.push(text(core.renderIdeaPrompt(catalog, '<describe the app you want to build>', { host: 'web' }).text), '');
+    return out.join('\n');
+  }
+
+  function detail(data) {
+    const item = core.getItem(catalog, data.template_id);
+    if (!item) return `# Template not found\n\nThat template is not in the catalog. See [all templates](../index.md).\n`;
+    const d = item.detail;
+    const o = core.defaultOptions(item);
+    const out = [`# ${item.title}`, '', `${item.tagline}. ${item.promptBar}`, '', ...facts(item, '../../'), ''];
+    out.push('## Prompt', '', `Paste this into your coding agent in an empty folder. It uses the default options: ${join([core.availableStartModes(item)[0] === 'starter' ? 'Starter code' : 'Generate', label('databases', o.database), o.businessName ? `business name "${o.businessName}"` : ''].filter(Boolean))}. You need: ${core.youNeed(catalog, item, o, 'web').join(', ')}.`, '');
+    out.push(text(core.renderAppPrompt(catalog, item, o, { form: 'short', host: 'web' }).text), '');
+    if (d) {
+      if ((d.whatYouGet || []).length) out.push('## What you get', '', ...d.whatYouGet.map((w) => `- ${w}`), '');
+      if ((d.sql || []).length) {
+        out.push('## How it uses Azure SQL', '');
+        for (const s of d.sql) out.push(`### ${s.title}`, '', s.text, '', ...(s.snippet ? [fence(s.snippet, 'sql'), ''] : []));
+      }
+      if (d.dataModel && (d.dataModel.entities || []).length) {
+        out.push('## Data model', '', `Tables: ${d.dataModel.entities.join(', ')}.`, '');
+        out.push(...(d.dataModel.relations || []).map(([a, b]) => `- ${a} has many ${b}.`), '');
+      }
+      if ((d.checks || []).length) out.push('## Check it works', '', ...d.checks.map((c, i) => `${i + 1}. ${c}`), '');
+    }
+    const mine = core.packForStage(catalog, item, 'make-it-yours');
+    if (mine.length) {
+      out.push('## Make it yours', '', 'When the app runs, change it with these prompts. Words in brackets are blanks to fill in.', '');
+      for (const p of mine) out.push(...promptCard(p, '###'));
+    }
+    const ship = [...core.packForStage(catalog, item, 'secure'), ...core.packForStage(catalog, item, 'ship')];
+    if (ship.length) {
+      out.push('## Secure and ship', '');
+      for (const p of ship) out.push(...promptCard(p, '###'));
+    }
+    const related = (item.related || []).map((id) => core.getItem(catalog, id)).filter(Boolean);
+    if (related.length) out.push('## Related templates', '', ...related.map((r) => `- [${r.title}](../${r.id}/index.md): ${r.tagline}.`), '');
+    out.push(`More prompts for any Azure SQL app: [prompt library](../../prompts/index.md). All templates: [gallery](../index.md).`, '');
+    return out.join('\n');
+  }
+
+  function prompts(data) {
+    const out = [`# ${data.head_title || data.title}`, '', data.description, '', 'Words in brackets are blanks to fill in before you paste a prompt into your coding agent.', ''];
+    for (const g of core.groupedPrompts(catalog)) {
+      out.push(`## ${g.stage.label}`, '', g.stage.intro, '');
+      for (const p of g.prompts) out.push(...promptCard(p, '###'));
+    }
+    out.push('Starting a new app? Pick a template in the [gallery](../templates/index.md) first.', '');
+    return out.join('\n');
+  }
+
+  return {
+    item: (id) => core.getItem(catalog, id),
+    toMarkdown(data) {
+      if (data.layout === 'sqlapp-gallery') return gallery(data);
+      if (data.layout === 'sqlapp-detail') return detail(data);
+      if (data.layout === 'sqlapp-prompts') return prompts(data);
+      return '';
+    },
+  };
+}
+
 const config = yaml.load(readFileSync('_config.yml', 'utf8')) || {};
 const found = findPages('.', '').filter(f => splitFrontMatter(readFileSync(f, 'utf8')).data.published !== false);
+const SQLAPP_CATALOG = '_data/sqlapp/catalog.json';
+const sqlapp = existsSync(SQLAPP_CATALOG)
+  ? sqlappTwins(JSON.parse(readFileSync(SQLAPP_CATALOG, 'utf8')), await import(new URL('../assets/js/sqlapp/sqlapp-core.mjs', import.meta.url)), found)
+  : null;
 const pages = [
   ...ORDER.filter((f) => found.includes(f)),
   ...found.filter((f) => !ORDER.includes(f)).sort(),
@@ -274,6 +414,8 @@ for (const file of pages) {
 
   let head = '';
   if (data.layout === 'home') head = homeToMarkdown(data);
+  // Build a SQL app pages are built from the catalog, and so are their twins.
+  else if (sqlapp && /^sqlapp-/.test(data.layout || '')) head = sqlapp.toMarkdown(data);
   // Scenario pages: the body is the prompt and already carries its own H1.
   // Other pages print their title from front matter, so the twin adds it,
   // with the page's status pill when it has one.
@@ -321,6 +463,8 @@ const mapLines = [
 ];
 for (const file of pages) {
   const { data } = splitFrontMatter(readFileSync(file, 'utf8'));
+  const sqlappItem = sqlapp && data.template_id ? sqlapp.item(data.template_id) : null;
+  if (sqlappItem) { mapLines.push(`- [${sqlappItem.title}](${file}): ${sqlappItem.tagline}. ${sqlappItem.promptBar}`); continue; }
   const title = file === 'index.md' ? `${config.title} (home page)` : data.head_title || data.title || file;
   mapLines.push(`- [${title}](${file})${data.description ? `: ${String(data.description).trim()}` : ''}`);
 }

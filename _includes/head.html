@@ -8,22 +8,28 @@
 {%- else -%}
   {%- assign md_path = page.url | replace: '.html', '.md' -%}
 {%- endif -%}
+{%- comment -%} A page published as a folder (templates/index.md is /templates/) has its twin at index.md inside it. {%- endcomment -%}
+{%- assign url_end = page.url | slice: -1 -%}
+{%- if url_end == '/' and page.url != '/' -%}
+  {%- assign md_path = page.url | append: 'index.md' -%}
+{%- endif -%}
+{%- comment -%} A layout that builds its page from data (sqlapp-detail.html) passes title and description to this include. {%- endcomment -%}
 {%- comment -%}
   Canonical URL: the page's address without .html, as the sitemap lists it
   (build-agent-files.mjs). GitHub Pages serves /build/x from build/x.html, and
   the twin is /build/x.md, so the canonical address plus .md finds it.
 {%- endcomment -%}
 {%- assign canonical = page.url | replace: '.html', '' | absolute_url -%}
-{%- assign page_title = page.head_title | default: page.title | default: site.title -%}
-{%- assign page_description = page.description | default: site.description | strip_newlines | strip -%}
+{%- assign page_title = include.title | default: page.head_title | default: page.title | default: site.title -%}
+{%- assign page_description = include.description | default: page.description | default: site.description | strip_newlines | strip -%}
 <head>
   <meta charset="utf-8">
   <meta name="msvalidate.01" content="A333E59012EAA3B44A57A4C7E5A69212" />
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if page.title and page.layout != 'home' %}{{ page.head_title | default: page.title }} · {{ site.title }}{% else %}{{ site.title }}{% endif %}</title>
-  <meta name="description" content="{{ page.description | default: site.description }}">
-  <meta property="og:title" content="{{ page.head_title | default: page.title | default: site.title }}">
-  <meta property="og:description" content="{{ page.description | default: site.description }}">
+  <title>{% if include.title %}{{ include.title }} · {{ site.title }}{% elsif page.title and page.layout != 'home' %}{{ page.head_title | default: page.title }} · {{ site.title }}{% else %}{{ site.title }}{% endif %}</title>
+  <meta name="description" content="{{ include.description | default: page.description | default: site.description }}">
+  <meta property="og:title" content="{{ include.title | default: page.head_title | default: page.title | default: site.title }}">
+  <meta property="og:description" content="{{ include.description | default: page.description | default: site.description }}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="{{ canonical }}">
   <link rel="canonical" href="{{ canonical }}">
@@ -47,8 +53,8 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="From idea to app: a prompt builds a task app on Azure SQL.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{{ page.title | default: site.title }}">
-  <meta name="twitter:description" content="{{ page.description | default: site.description }}">
+  <meta name="twitter:title" content="{{ include.title | default: page.title | default: site.title }}">
+  <meta name="twitter:description" content="{{ include.description | default: page.description | default: site.description }}">
   <meta name="twitter:image" content="{{ '/assets/img/hero-idea-to-app-og.jpg' | absolute_url }}">
   <meta name="twitter:image:alt" content="From idea to app: a prompt builds a task app on Azure SQL.">
 {%- unless page.url == '/404.html' %}

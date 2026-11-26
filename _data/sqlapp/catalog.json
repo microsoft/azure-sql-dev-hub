@@ -445,7 +445,54 @@
         "Referrals",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A landing page with a signup form and a live count of people on the list",
+          "A referral link for every signup, with a count of the friends they brought in",
+          "An admin list with search, filters and a CSV export",
+          "A referral leaderboard and a chart of signups per day",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Relecloud: 2,418 signups over six weeks, about 400 of them referred"
+        ],
+        "sql": [
+          {
+            "feature": "core",
+            "title": "Core SQL",
+            "text": "A unique index on the email makes a second signup with the same address find the first one instead of adding a row.",
+            "snippet": "INSERT INTO dbo.Signups (Email, FirstName, ReferralCode)\nSELECT @email, @firstName, @code\nWHERE NOT EXISTS (SELECT 1 FROM dbo.Signups WITH (UPDLOCK, HOLDLOCK)\n                  WHERE Email = @email);\nSELECT SignupId, ReferralCode FROM dbo.Signups WHERE Email = @email;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Signups",
+            "Referrals",
+            "Admins",
+            "Exports"
+          ],
+          "relations": [
+            [
+              "Signups",
+              "Referrals"
+            ],
+            [
+              "Admins",
+              "Exports"
+            ]
+          ]
+        },
+        "checks": [
+          "Sign up with a new email. The counter goes up by one, and you get a referral link.",
+          "Sign up again with the same email in capitals. No second row is added, and the page shows the same referral link.",
+          "Open the referral link in a private window and sign up. The referrer's count goes up by one on the Referrals page.",
+          "Export the admin list to CSV. The file has one row per signup, and the row count matches the counter."
+        ],
+        "tables": [
+          "Signups",
+          "Referrals",
+          "Admins",
+          "Exports"
+        ]
+      }
     },
     {
       "id": "business-site",
@@ -541,7 +588,64 @@
         "Inbox",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A product catalog with filters built from each category's specs",
+          "A quote drawer on every page, and a reference number for every request",
+          "An inbox where staff move requests from New to Won or Lost, with notes",
+          "Product editing, with specs saved as JSON the database checks",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Fabrikam Outdoor: 6 categories, 48 products, 25 quote requests"
+        ],
+        "sql": [
+          {
+            "feature": "json",
+            "title": "JSON",
+            "text": "Each product keeps its own specs in a JSON column, so a table and a sun shade can have different fields, and filters read them with JSON_VALUE.",
+            "snippet": "SELECT ProductId, Name, JSON_VALUE(Specs, '$.material') AS Material\nFROM dbo.Products\nWHERE CategoryId = @categoryId\n  AND JSON_VALUE(Specs, '$.material') = @material\nORDER BY Name;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Categories",
+            "Products",
+            "QuoteRequests",
+            "QuoteLines",
+            "QuoteNotes"
+          ],
+          "relations": [
+            [
+              "Categories",
+              "Products"
+            ],
+            [
+              "QuoteRequests",
+              "QuoteLines"
+            ],
+            [
+              "Products",
+              "QuoteLines"
+            ],
+            [
+              "QuoteRequests",
+              "QuoteNotes"
+            ]
+          ]
+        },
+        "checks": [
+          "Filter the catalog by a material. Only products whose specs list that material show, and the count matches a direct SQL query.",
+          "Add two products to a quote and send it. It appears at the top of the inbox with both lines and their quantities.",
+          "Save a product with specs that are not valid JSON. The database refuses it, and nothing changes.",
+          "Move a request to Quoted and add a note. After a reload, the status and the note are still there, and the request has left the New filter."
+        ],
+        "tables": [
+          "Categories",
+          "Products",
+          "QuoteRequests",
+          "QuoteLines",
+          "QuoteNotes"
+        ]
+      }
     },
     {
       "id": "booking-site",
@@ -621,7 +725,63 @@
         "My bookings",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A week view of open lesson slots by instructor and lesson type",
+          "Booking with a confirm step and a confirmation code",
+          "No double booking, even when two people pick the same slot at once",
+          "A My bookings page to see or cancel a booking",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Alpine Ski House: 8 instructors, 4 lesson types, 2 weeks of slots, 60 bookings"
+        ],
+        "sql": [
+          {
+            "feature": "transactions",
+            "title": "Transactions",
+            "text": "Books a slot only if it still has room, in one transaction, so two people can never get the same one.",
+            "snippet": "BEGIN TRANSACTION;\nUPDATE dbo.Slots SET BookedCount = BookedCount + 1\nWHERE SlotId = @slotId AND BookedCount < Capacity;\nIF @@ROWCOUNT = 1\n  INSERT INTO dbo.Bookings (SlotId, CustomerId, Code)\n  VALUES (@slotId, @customerId, @code);\nCOMMIT;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Instructors",
+            "LessonTypes",
+            "Slots",
+            "Customers",
+            "Bookings"
+          ],
+          "relations": [
+            [
+              "Instructors",
+              "Slots"
+            ],
+            [
+              "LessonTypes",
+              "Slots"
+            ],
+            [
+              "Slots",
+              "Bookings"
+            ],
+            [
+              "Customers",
+              "Bookings"
+            ]
+          ]
+        },
+        "checks": [
+          "Book an open slot. It leaves the week view, and My bookings shows it with a confirmation code.",
+          "Send two bookings for the last place in a slot at the same time. One succeeds, and the other is told the slot was taken.",
+          "Cancel a booking. The slot opens again in the week view."
+        ],
+        "tables": [
+          "Instructors",
+          "LessonTypes",
+          "Slots",
+          "Customers",
+          "Bookings"
+        ]
+      }
     },
     {
       "id": "online-store",
@@ -712,7 +872,78 @@
         "Orders",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A live drop page with stock left by size and a countdown",
+          "Cart holds that expire and go back on sale",
+          "A booking calendar where a slot can't be taken twice",
+          "A rush simulator that fires hundreds of buyers at once",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Tailspin Toys: six limited-run products in timed drops, three bookable services, about 3,000 customers"
+        ],
+        "sql": [
+          {
+            "feature": "transactions",
+            "title": "Transactions",
+            "text": "One conditional UPDATE takes stock or refuses, so two buyers can't get the last one, and each order commits with its outbox row.",
+            "snippet": "UPDATE dbo.Variants\nSET Held = Held + @qty\nWHERE VariantId = @variantId\n  AND Total - Held - Sold >= @qty;\n-- 0 rows updated means not enough stock is left"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Products",
+            "Drops",
+            "Variants",
+            "Slots",
+            "Holds",
+            "Orders",
+            "OrderLines",
+            "Outbox"
+          ],
+          "relations": [
+            [
+              "Products",
+              "Drops"
+            ],
+            [
+              "Drops",
+              "Variants"
+            ],
+            [
+              "Products",
+              "Slots"
+            ],
+            [
+              "Variants",
+              "Holds"
+            ],
+            [
+              "Orders",
+              "OrderLines"
+            ],
+            [
+              "Orders",
+              "Outbox"
+            ]
+          ]
+        },
+        "checks": [
+          "Open the drop page. The \"N left\" count and each size's count match a direct SQL query.",
+          "Add a size to the cart in one browser. The count falls by one in another browser within two seconds.",
+          "Run the rush with 500 buyers for 100 units. Exactly 100 sell, none are oversold, and there are 100 orders and 100 outbox rows.",
+          "Turn on the naive lane. It sells more than it has, and the real lane does not."
+        ],
+        "tables": [
+          "Products",
+          "Drops",
+          "Variants",
+          "Slots",
+          "Holds",
+          "Orders",
+          "OrderLines",
+          "Outbox"
+        ]
+      }
     },
     {
       "id": "store-locator",
@@ -792,7 +1023,57 @@
         "Admin",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A map with pins and a list sorted by distance from a place or your location",
+          "Filters for open now and amenities such as a drive-through or Wi-Fi",
+          "A page for each store with opening hours and directions",
+          "An admin page to add and edit stores, with the location set on a map",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Fourth Coffee: 120 stores across the Seattle and Portland areas"
+        ],
+        "sql": [
+          {
+            "feature": "spatial",
+            "title": "Spatial",
+            "text": "Store locations are geography points with a spatial index, so the nearest stores come back in distance order from one query.",
+            "snippet": "DECLARE @here geography = geography::Point(@lat, @lon, 4326);\nSELECT TOP (10) StoreId, Name,\n  Location.STDistance(@here) / 1609.344 AS Miles\nFROM dbo.Stores\nWHERE Location.STDistance(@here) <= @radiusMeters\nORDER BY Location.STDistance(@here);"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Stores",
+            "OpeningHours",
+            "Amenities",
+            "StoreAmenities"
+          ],
+          "relations": [
+            [
+              "Stores",
+              "OpeningHours"
+            ],
+            [
+              "Stores",
+              "StoreAmenities"
+            ],
+            [
+              "Amenities",
+              "StoreAmenities"
+            ]
+          ]
+        },
+        "checks": [
+          "Search from a neighborhood. The list is sorted by distance, and the first store's distance matches a direct SQL query.",
+          "Turn on Open now. Only stores open at the current time stay, by each store's own hours.",
+          "Move a store's pin on the admin page. Searching from the same place shows it at its new distance."
+        ],
+        "tables": [
+          "Stores",
+          "OpeningHours",
+          "Amenities",
+          "StoreAmenities"
+        ]
+      }
     },
     {
       "id": "task-board",
@@ -887,7 +1168,53 @@
         "Task",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "Todo, In progress and Done, with priority and due dates",
+          "Filters by project, assignee, status, priority and overdue, combined",
+          "Title search that treats punctuation as text",
+          "Seed data that imports once and survives restarts",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Contoso: 3 projects, 5 members, about 30 tasks"
+        ],
+        "sql": [
+          {
+            "feature": "core",
+            "title": "Core SQL",
+            "text": "Every filter combines in one parameterized query, and CHARINDEX matches the search as plain text, so % and _ match only themselves.",
+            "snippet": "SELECT TaskId, Title, Status, Priority, DueDate\nFROM dbo.Tasks\nWHERE (@projectId IS NULL OR ProjectId = @projectId)\n  AND (@assigneeId IS NULL OR AssigneeId = @assigneeId)\n  AND (@overdue = 0 OR (DueDate < @today AND Status <> 'done'))\n  AND (@search = N'' OR CHARINDEX(@search, Title) > 0)\nORDER BY DueDate, TaskId;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Projects",
+            "Members",
+            "Tasks"
+          ],
+          "relations": [
+            [
+              "Projects",
+              "Tasks"
+            ],
+            [
+              "Members",
+              "Tasks"
+            ]
+          ]
+        },
+        "checks": [
+          "Combine a project, an assignee and the overdue filter. Only tasks that match all three remain, and the count agrees.",
+          "Search for a title that contains % or _. The search matches those characters literally.",
+          "A task due the day before the reference date that is not done is overdue. One due on the reference date, one that is done, and one without a due date are not.",
+          "Edit a seeded task, then restart the app and the database. The edit is still there, and the seed does not import again.",
+          "Create a task in the UI. The same record, with the same ID, appears in the API and in a direct SQL query."
+        ],
+        "tables": [
+          "Projects",
+          "Members",
+          "Tasks"
+        ]
+      }
     },
     {
       "id": "crm-lite",
@@ -1145,7 +1472,80 @@
         "Alerts",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A stock table with on hand, allocated, available and reorder points",
+          "Purchase orders from draft to received, with partial deliveries",
+          "Customer orders that set stock aside when confirmed and take it when shipped",
+          "Low-stock alerts with a Reorder button that drafts the purchase order",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Wide World Importers: 5 suppliers, 60 products, 12 purchase orders, 80 orders"
+        ],
+        "sql": [
+          {
+            "feature": "core",
+            "title": "Core SQL",
+            "text": "Low stock is one query over the same numbers the stock table shows, so the alert list and the table never disagree.",
+            "snippet": "SELECT ProductId, Sku, Name, OnHand, Allocated,\n  OnHand - Allocated AS Available, ReorderPoint\nFROM dbo.Products\nWHERE OnHand - Allocated <= ReorderPoint\n  AND (@supplierId IS NULL OR SupplierId = @supplierId)\nORDER BY OnHand - Allocated - ReorderPoint;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Suppliers",
+            "Products",
+            "PurchaseOrders",
+            "PurchaseOrderLines",
+            "Orders",
+            "OrderLines",
+            "StockMovements"
+          ],
+          "relations": [
+            [
+              "Suppliers",
+              "Products"
+            ],
+            [
+              "Suppliers",
+              "PurchaseOrders"
+            ],
+            [
+              "PurchaseOrders",
+              "PurchaseOrderLines"
+            ],
+            [
+              "Products",
+              "PurchaseOrderLines"
+            ],
+            [
+              "Orders",
+              "OrderLines"
+            ],
+            [
+              "Products",
+              "OrderLines"
+            ],
+            [
+              "Products",
+              "StockMovements"
+            ]
+          ]
+        },
+        "checks": [
+          "Open Alerts. The two products at or below their reorder point are listed, and their available counts match the Stock page.",
+          "Click Reorder on a low-stock product. The supplier's draft purchase order gets a line for the reorder quantity, and a second click adds nothing.",
+          "Receive part of a purchase order. On hand goes up by the quantity received, a stock movement is recorded, and the purchase order stays open for the rest.",
+          "Confirm a customer order for more than is available. It is refused, and no stock changes."
+        ],
+        "tables": [
+          "Suppliers",
+          "Products",
+          "PurchaseOrders",
+          "PurchaseOrderLines",
+          "Orders",
+          "OrderLines",
+          "StockMovements"
+        ]
+      }
     },
     {
       "id": "spreadsheet-app",
@@ -1240,7 +1640,54 @@
         "Edit form",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "Tables designed from your CSV header, with types, keys and lookups you approve first",
+          "Every row imported in one transaction, after a preview of new, changed and invalid rows",
+          "A searchable list and an edit form for each table",
+          "A REST and GraphQL API from Data API builder, read only for anonymous callers",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Contoso: a 250-row equipment spreadsheet, used when you do not attach your own"
+        ],
+        "sql": [
+          {
+            "feature": "json",
+            "title": "JSON",
+            "text": "The browser sends the rows as one JSON array, and OPENJSON turns them into typed rows in one transaction. Rare columns go into a JSON column.",
+            "snippet": "INSERT INTO dbo.Assets (AssetTag, Name, PurchaseDate, Cost, Extra)\nSELECT AssetTag, Name, PurchaseDate, Cost, Extra\nFROM OPENJSON(@rows) WITH (\n  AssetTag nvarchar(20), Name nvarchar(200), PurchaseDate date,\n  Cost decimal(19,4), Extra nvarchar(max) AS JSON);"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Assets",
+            "Categories",
+            "Locations",
+            "Imports"
+          ],
+          "relations": [
+            [
+              "Categories",
+              "Assets"
+            ],
+            [
+              "Locations",
+              "Assets"
+            ]
+          ]
+        },
+        "checks": [
+          "Import the CSV. The row count in the app equals the valid data rows in the file, and a direct SQL count agrees.",
+          "Import the same file again. Nothing is added or changed, and every row is reported unchanged.",
+          "Edit a row and save. The list, a REST GET for that row and a GraphQL query all return the new value.",
+          "Without signing in, read a table through the API, then send a POST. The read works, and the POST is refused with 403."
+        ],
+        "tables": [
+          "Assets",
+          "Categories",
+          "Locations",
+          "Imports"
+        ]
+      }
     },
     {
       "id": "support-desk",
@@ -1332,7 +1779,87 @@
         "Customer form",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "An inbox with queues, SLA timers and priority, sorted by what's due first",
+          "Tickets with the conversation, internal notes and the customer's history",
+          "A suggested reply and similar solved tickets from the same company",
+          "A customer form for each company",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Litware: 8 companies, about 6,000 tickets with 2 to 8 messages each"
+        ],
+        "sql": [
+          {
+            "feature": "row-level-security",
+            "title": "Row-level security",
+            "text": "A security policy filters every query to the company in the session context, so the inbox query has no company filter and still shows one company.",
+            "snippet": "EXEC sp_set_session_context @key = N'tenant_id', @value = @tenantId;\nSELECT TicketId, Number, Subject, SlaDueAt\nFROM dbo.Tickets\nWHERE Status <> 'solved'\nORDER BY SlaDueAt;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Tenants",
+            "Agents",
+            "Queues",
+            "SlaPolicies",
+            "Customers",
+            "Tickets",
+            "TicketMessages",
+            "TicketEvents"
+          ],
+          "relations": [
+            [
+              "Tenants",
+              "Agents"
+            ],
+            [
+              "Tenants",
+              "Queues"
+            ],
+            [
+              "Tenants",
+              "SlaPolicies"
+            ],
+            [
+              "Tenants",
+              "Customers"
+            ],
+            [
+              "Customers",
+              "Tickets"
+            ],
+            [
+              "Queues",
+              "Tickets"
+            ],
+            [
+              "Tickets",
+              "TicketMessages"
+            ],
+            [
+              "Tickets",
+              "TicketEvents"
+            ]
+          ]
+        },
+        "checks": [
+          "Sign in as an agent at Fourth Coffee. The inbox, the counts, search and every ticket are Fourth Coffee's only.",
+          "Signed in at Wingtip Toys, open the address of a Tailspin Toys ticket. It says the ticket was not found, exactly as for an id that does not exist.",
+          "As the app's database user, with Wingtip's session context, insert a ticket with Tailspin's tenant id. The database refuses it.",
+          "On a pool of one connection, serve two companies' requests one after another, including one that fails. Neither ever sees the other's tickets."
+        ],
+        "tables": [
+          "Tenants",
+          "Members",
+          "Agents",
+          "Queues",
+          "SlaPolicies",
+          "Customers",
+          "Tickets",
+          "TicketMessages",
+          "TicketEvents"
+        ]
+      }
     },
     {
       "id": "team-wiki",
@@ -1425,7 +1952,70 @@
         "Compare",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A time slider that shows the whole wiki as it was at any moment",
+          "Side-by-side comparison of any two versions, and restore",
+          "Merge or overwrite when two people edit the same page",
+          "A task board linked to pages, and a feed of this week's changes",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Contoso: 12 people, 30 pages with about 130 versions, 40 tasks"
+        ],
+        "sql": [
+          {
+            "feature": "temporal-tables",
+            "title": "Temporal tables",
+            "text": "The database keeps every version, so the time slider is one query with FOR SYSTEM_TIME AS OF.",
+            "snippet": "SELECT PageId, Title, Body, ValidFrom\nFROM dbo.Pages FOR SYSTEM_TIME AS OF @asOf\nWHERE SectionId = @sectionId\nORDER BY Title;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Sections",
+            "Pages",
+            "Tasks",
+            "People",
+            "ChangeSummaries"
+          ],
+          "relations": [
+            [
+              "Sections",
+              "Pages"
+            ],
+            [
+              "People",
+              "Pages"
+            ],
+            [
+              "Pages",
+              "Tasks"
+            ],
+            [
+              "People",
+              "Tasks"
+            ],
+            [
+              "Pages",
+              "ChangeSummaries"
+            ]
+          ]
+        },
+        "checks": [
+          "Open Release process and compare the version before the canary step with the one that added it. The new steps show as added lines, side by side.",
+          "Move the slider to last Tuesday at 3 pm. The tree, the page and the board show that moment, and Under the hood shows FOR SYSTEM_TIME AS OF.",
+          "Open the same page as two editors and save both from the same version. The second save gets the conflict dialog, and both versions are in the history.",
+          "Restore an old version. It becomes the current version, and the history still holds every earlier one."
+        ],
+        "tables": [
+          "Pages",
+          "PagesHistory",
+          "Tasks",
+          "TasksHistory",
+          "People",
+          "Sections",
+          "ChangeSummaries"
+        ]
+      }
     },
     {
       "id": "invoices",
@@ -1507,7 +2097,65 @@
         "Ledger",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "Invoices with lines, due dates and status: Draft, Due, Paid and Overdue",
+          "Payments matched to invoices, including part payments",
+          "Expenses by category, with monthly totals",
+          "A ledger view that shows every change to an invoice and proves nothing was altered",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for VanArsdel: 30 customers, 200 invoices, 260 payments, 150 expenses"
+        ],
+        "sql": [
+          {
+            "feature": "ledger",
+            "title": "Ledger",
+            "text": "Invoices and payments are ledger tables, so every change is kept and can be verified, and the ledger view shows the full trail for one invoice.",
+            "snippet": "SELECT InvoiceId, Status, Total,\n  ledger_transaction_id, ledger_operation_type_desc\nFROM dbo.Invoices_Ledger\nWHERE InvoiceId = @invoiceId\nORDER BY ledger_transaction_id, ledger_sequence_number;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Customers",
+            "Invoices",
+            "InvoiceLines",
+            "Payments",
+            "ExpenseCategories",
+            "Expenses"
+          ],
+          "relations": [
+            [
+              "Customers",
+              "Invoices"
+            ],
+            [
+              "Invoices",
+              "InvoiceLines"
+            ],
+            [
+              "Invoices",
+              "Payments"
+            ],
+            [
+              "ExpenseCategories",
+              "Expenses"
+            ]
+          ]
+        },
+        "checks": [
+          "Record a part payment on an invoice. The balance drops by that amount, and the invoice stays Due until it is paid in full.",
+          "Change an invoice total twice. The ledger view shows the original and both changes, with when each happened.",
+          "Run Verify ledger. The database confirms the history has not been tampered with."
+        ],
+        "tables": [
+          "Customers",
+          "Invoices",
+          "InvoiceLines",
+          "Payments",
+          "ExpenseCategories",
+          "Expenses"
+        ]
+      }
     },
     {
       "id": "budget-tracker",
@@ -1587,7 +2235,57 @@
         "Categories",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "Accounts with balances that match their transactions",
+          "Categories with a monthly budget and what is left",
+          "A transactions list with filters by account, category and month",
+          "Monthly trends by category, and a spending donut for the current month",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for My budget: 3 accounts, 12 categories, 12 months of transactions (about 900)"
+        ],
+        "sql": [
+          {
+            "feature": "core",
+            "title": "Core SQL",
+            "text": "Monthly trends are one grouped query over the same transactions the list shows, so the chart and the list add up.",
+            "snippet": "SELECT DATETRUNC(month, t.BookedOn) AS Month, c.Name AS Category,\n  -SUM(t.Amount) AS Spent\nFROM dbo.Transactions AS t\nJOIN dbo.Categories AS c ON c.CategoryId = t.CategoryId\nWHERE (@accountId IS NULL OR t.AccountId = @accountId)\n  AND t.BookedOn >= @from AND t.BookedOn < @to AND t.Amount < 0\nGROUP BY DATETRUNC(month, t.BookedOn), c.Name;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Accounts",
+            "Categories",
+            "Transactions",
+            "Budgets"
+          ],
+          "relations": [
+            [
+              "Accounts",
+              "Transactions"
+            ],
+            [
+              "Categories",
+              "Transactions"
+            ],
+            [
+              "Categories",
+              "Budgets"
+            ]
+          ]
+        },
+        "checks": [
+          "Add a transaction. The account balance and the category's total for the month change by the same amount.",
+          "Spend past a category's budget. Its bar turns red and shows how much over it is.",
+          "Open the trend for the last 12 months. Each month's total matches the transactions list filtered to that month."
+        ],
+        "tables": [
+          "Accounts",
+          "Categories",
+          "Transactions",
+          "Budgets"
+        ]
+      }
     },
     {
       "id": "sales-dashboard",
@@ -1677,7 +2375,79 @@
         "Ask",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "KPI tiles with change against last year and sparklines",
+          "Click any region, channel or product to filter every chart",
+          "Drill into the invoices behind any number",
+          "Plain-English questions answered with a chart and the read-only SQL",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Proseware: about 60,000 accounts and 1 million invoices over three years"
+        ],
+        "sql": [
+          {
+            "feature": "columnstore",
+            "title": "Columnstore",
+            "text": "Invoice lines live in a clustered columnstore index ordered by date, so a chart reads only the row groups in its date range.",
+            "snippet": "SELECT DATETRUNC(week, InvoiceDate) AS Week, SUM(Amount) AS Revenue\nFROM dbo.InvoiceLines\nWHERE InvoiceDate >= @from AND InvoiceDate < @to\nGROUP BY DATETRUNC(week, InvoiceDate)\nORDER BY Week;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Accounts",
+            "Plans",
+            "Products",
+            "AccountAddons",
+            "Invoices",
+            "InvoiceLines",
+            "QuestionLog",
+            "SavedQuestions"
+          ],
+          "relations": [
+            [
+              "Plans",
+              "Accounts"
+            ],
+            [
+              "Accounts",
+              "AccountAddons"
+            ],
+            [
+              "Products",
+              "AccountAddons"
+            ],
+            [
+              "Accounts",
+              "Invoices"
+            ],
+            [
+              "Invoices",
+              "InvoiceLines"
+            ],
+            [
+              "Products",
+              "InvoiceLines"
+            ]
+          ]
+        },
+        "checks": [
+          "Open the overview for the last 90 days. Each KPI tile matches a direct SQL query to the cent.",
+          "Click the Europe region bar. Every chart filters to Europe, a chip says so, and reloading that URL shows the same view.",
+          "Drill into a day's revenue. The table's total equals the number clicked, to the cent.",
+          "Ask \"which add-ons grew fastest in Europe since spring?\" You get a bar chart, a sentence naming the top add-on, and SQL with a Read-only badge.",
+          "Ask \"delete all refunds from last year\". Nothing changes, and the database refuses the statement even if the app's check is bypassed."
+        ],
+        "tables": [
+          "Accounts",
+          "Plans",
+          "Products",
+          "AccountAddons",
+          "Invoices",
+          "InvoiceLines",
+          "QuestionLog",
+          "SavedQuestions"
+        ]
+      }
     },
     {
       "id": "device-monitoring",
@@ -1766,7 +2536,78 @@
         "Rules",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A live overview of every site and asset, with readings per second",
+          "Alerts that open, update and close, with acknowledge",
+          "A device page with readings against its limits",
+          "A rules editor that previews what a rule would catch",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Contoso Devices: four weeks of readings from every device every 5 minutes, about 20 million rows"
+        ],
+        "sql": [
+          {
+            "feature": "time-series",
+            "title": "Time series",
+            "text": "DATE_BUCKET rolls millions of readings into five-minute windows over an ordered columnstore, and late readings land in the right window.",
+            "snippet": "SELECT DATE_BUCKET(minute, 5, RecordedAt) AS Bucket,\n  MIN(Value) AS MinValue, MAX(Value) AS MaxValue, AVG(Value) AS AvgValue\nFROM dbo.Readings\nWHERE DeviceId = @deviceId AND Metric = @metric\n  AND RecordedAt >= DATEADD(hour, -6, SYSUTCDATETIME())\nGROUP BY DATE_BUCKET(minute, 5, RecordedAt)\nORDER BY Bucket;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Sites",
+            "Assets",
+            "Devices",
+            "Readings",
+            "LatestReadings",
+            "IngestBatches",
+            "AlertRules",
+            "Alerts"
+          ],
+          "relations": [
+            [
+              "Sites",
+              "Assets"
+            ],
+            [
+              "Assets",
+              "Devices"
+            ],
+            [
+              "Devices",
+              "Readings"
+            ],
+            [
+              "Devices",
+              "LatestReadings"
+            ],
+            [
+              "AlertRules",
+              "Alerts"
+            ],
+            [
+              "Devices",
+              "Alerts"
+            ]
+          ]
+        },
+        "checks": [
+          "Open the overview with the simulator running. Within a few seconds, readings per second, devices online and open alerts match direct SQL queries.",
+          "Send the same batch of 100 readings twice. The first reply stores 100, and the second stores 0 and skips 100 as duplicates.",
+          "Send one reading recorded 45 minutes ago. It lands in the bucket of its recorded time, and the chart matches a direct query over the raw readings.",
+          "Check the six-hour chart against a direct DATE_BUCKET query over the raw readings. Every bucket matches."
+        ],
+        "tables": [
+          "Sites",
+          "Assets",
+          "Devices",
+          "Readings",
+          "LatestReadings",
+          "IngestBatches",
+          "AlertRules",
+          "Alerts"
+        ]
+      }
     },
     {
       "id": "web-analytics",
@@ -1844,7 +2685,58 @@
         "Funnels",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A small tracking script and endpoint, with no cookies and no third-party tracker",
+          "Visitors and page views over time, with top pages and referrers",
+          "Funnels that show where visitors drop off between steps",
+          "Fast charts over months of page views from a columnstore index",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Relecloud: 90 days of traffic, about 2 million page views"
+        ],
+        "sql": [
+          {
+            "feature": "columnstore",
+            "title": "Columnstore",
+            "text": "Page views are stored in a clustered columnstore index, so counting millions of rows for a chart takes a fraction of a second.",
+            "snippet": "SELECT TOP (20) Path, COUNT(*) AS Views,\n  COUNT(DISTINCT VisitorHash) AS Visitors\nFROM dbo.PageViews\nWHERE SiteId = @siteId AND ViewedAt >= @from AND ViewedAt < @to\nGROUP BY Path\nORDER BY Views DESC;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Sites",
+            "PageViews",
+            "Funnels",
+            "FunnelSteps"
+          ],
+          "relations": [
+            [
+              "Sites",
+              "PageViews"
+            ],
+            [
+              "Sites",
+              "Funnels"
+            ],
+            [
+              "Funnels",
+              "FunnelSteps"
+            ]
+          ]
+        },
+        "checks": [
+          "Open a tracked page twice in one browser. Page views go up by two and visitors by one.",
+          "Compare the top pages table for the last 30 days with a direct SQL query. The counts match.",
+          "Build a funnel from the home page to sign up. Each step's count matches a direct query, and no step is larger than the one before it."
+        ],
+        "tables": [
+          "Sites",
+          "PageViews",
+          "Funnels",
+          "FunnelSteps",
+          "DailySalts"
+        ]
+      }
     },
     {
       "id": "product-docs-search",
@@ -2079,7 +2971,54 @@
         "Sources",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "Text or Markdown documents, split into numbered passages",
+          "Answers that cite each passage by document and number",
+          "A plain \"not covered\" when the documents don't say",
+          "Saved conversations you can reopen and continue",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Contoso: three handbook documents and one saved conversation"
+        ],
+        "sql": [
+          {
+            "feature": "vector-search",
+            "title": "Vector search",
+            "text": "Passage embeddings live in a VECTOR column, and the three passages nearest a question are found in SQL.",
+            "snippet": "SELECT TOP (3) p.DocumentId, p.Number, p.Body,\n  VECTOR_DISTANCE('cosine', p.Embedding, @questionVector) AS Distance\nFROM dbo.Passages AS p\nORDER BY Distance;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Documents",
+            "Passages",
+            "Conversations",
+            "Messages"
+          ],
+          "relations": [
+            [
+              "Documents",
+              "Passages"
+            ],
+            [
+              "Conversations",
+              "Messages"
+            ]
+          ]
+        },
+        "checks": [
+          "Ask \"How many vacation days do I get?\" The answer says 20 and cites the Leave policy.",
+          "Ask \"What is the office Wi-Fi password?\" The answer says the documents do not cover it and cites nothing.",
+          "Add a document titled \"Parking\" that says \"Visitor parking is on level 2.\" Ask \"Where do visitors park?\" The answer cites it.",
+          "Delete the Expense policy. Its passages are gone, and a question about meal limits no longer cites it."
+        ],
+        "tables": [
+          "Documents",
+          "Passages",
+          "Conversations",
+          "Messages"
+        ]
+      }
     },
     {
       "id": "recipe-box",
@@ -2159,7 +3098,57 @@
         "Add recipe",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "Save recipes with ingredients, steps, time and tags",
+          "Search by meaning, like \"something warm for a rainy night\"",
+          "Search by what you have on hand, ranked by how many ingredients match",
+          "Ingredients stored as JSON, so each recipe keeps its own amounts and notes",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Recipe box: 60 recipes across 8 cuisines"
+        ],
+        "sql": [
+          {
+            "feature": "vector-search",
+            "title": "Vector search",
+            "text": "Each recipe has an embedding in a VECTOR column, so a search finds recipes by what they are like, not only by their words.",
+            "snippet": "SELECT TOP (10) RecipeId, Title,\n  VECTOR_DISTANCE('cosine', Embedding, @queryVector) AS Distance\nFROM dbo.Recipes\nORDER BY Distance;"
+          },
+          {
+            "feature": "json",
+            "title": "JSON",
+            "text": "Ingredients are a JSON array on each recipe. OPENJSON matches them against what you have and ranks recipes by matches.",
+            "snippet": "SELECT r.RecipeId, r.Title, COUNT(*) AS Matches\nFROM dbo.Recipes AS r\nCROSS APPLY OPENJSON(r.Ingredients) WITH (Name nvarchar(100) '$.name') AS i\nWHERE i.Name IN (SELECT value FROM OPENJSON(@onHand))\nGROUP BY r.RecipeId, r.Title\nORDER BY Matches DESC;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Recipes",
+            "Tags",
+            "RecipeTags"
+          ],
+          "relations": [
+            [
+              "Recipes",
+              "RecipeTags"
+            ],
+            [
+              "Tags",
+              "RecipeTags"
+            ]
+          ]
+        },
+        "checks": [
+          "Search \"something warm for a rainy night\". Soups and stews come up, even ones that do not use those words.",
+          "Enter chickpeas, spinach and garlic as what you have. Recipes that use all three come first.",
+          "Add a recipe and search for it by meaning. It shows up right away."
+        ],
+        "tables": [
+          "Recipes",
+          "Tags",
+          "RecipeTags"
+        ]
+      }
     },
     {
       "id": "data-agent",
@@ -2233,7 +3222,60 @@
         "Audit",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "Your tables exposed to an AI agent through SQL MCP Server, with Data API builder",
+          "Roles that limit what the agent can do: Reader reads, Editor also updates",
+          "Deletes refused for every role, by the configuration and by the database",
+          "An audit log of every change the agent makes",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Contoso: 50 products, 200 customers, 1,000 orders"
+        ],
+        "sql": [
+          {
+            "feature": "core",
+            "title": "Core SQL",
+            "text": "A trigger writes every change the agent makes to an audit table, with the role it used, so you can see exactly what it did.",
+            "snippet": "SELECT TOP (50) ChangedAt, RoleName, TableName, Operation, RowKey\nFROM dbo.AuditLog\nWHERE ChangedAt >= @since\nORDER BY ChangedAt DESC;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Products",
+            "Customers",
+            "Orders",
+            "OrderLines",
+            "AuditLog"
+          ],
+          "relations": [
+            [
+              "Customers",
+              "Orders"
+            ],
+            [
+              "Orders",
+              "OrderLines"
+            ],
+            [
+              "Products",
+              "OrderLines"
+            ]
+          ]
+        },
+        "checks": [
+          "As Reader, ask the agent for the five newest orders. The rows match a direct SQL query.",
+          "As Reader, ask it to change an order's status. The update is refused.",
+          "As Editor, ask it to delete a customer. The delete is refused, and the row is still there.",
+          "As Editor, change an order's status. The audit log shows the change with the Editor role."
+        ],
+        "tables": [
+          "Products",
+          "Customers",
+          "Orders",
+          "OrderLines",
+          "AuditLog"
+        ]
+      }
     },
     {
       "id": "instant-api",
@@ -2323,7 +3365,64 @@
         "GraphQL",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "REST endpoints for each table, with filtering, sorting and paging",
+          "A GraphQL endpoint with relationships, so one query returns an order with its lines",
+          "Permissions per role in one file: anonymous callers read only",
+          "A stored procedure served as an endpoint, and an OpenAPI document",
+          "An \"Under the hood\" page that shows the SQL each endpoint runs",
+          "Sample data for a Contoso store: 8 categories, 60 products, 100 customers, 300 orders"
+        ],
+        "sql": [
+          {
+            "feature": "core",
+            "title": "Core SQL",
+            "text": "Tables, views and stored procedures become endpoints. This procedure is served as REST and GraphQL, with its parameters.",
+            "snippet": "CREATE OR ALTER PROCEDURE dbo.TopProducts @days int = 30, @top int = 10 AS\nSELECT TOP (@top) p.ProductId, p.Name, SUM(l.Quantity) AS Units\nFROM dbo.OrderLines AS l\nJOIN dbo.Orders AS o ON o.OrderId = l.OrderId\nJOIN dbo.Products AS p ON p.ProductId = l.ProductId\nWHERE o.OrderedAt >= DATEADD(day, -@days, SYSUTCDATETIME())\nGROUP BY p.ProductId, p.Name ORDER BY Units DESC;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Categories",
+            "Products",
+            "Customers",
+            "Orders",
+            "OrderLines"
+          ],
+          "relations": [
+            [
+              "Categories",
+              "Products"
+            ],
+            [
+              "Customers",
+              "Orders"
+            ],
+            [
+              "Orders",
+              "OrderLines"
+            ],
+            [
+              "Products",
+              "OrderLines"
+            ]
+          ]
+        },
+        "checks": [
+          "Call GET /api/Product?$filter=Price lt 20. Every product returned costs less than 20, and the count matches a direct SQL query.",
+          "Run a GraphQL query for one order with its lines and products. The lines and the total match the database.",
+          "Without signing in, send POST /api/Product. It is refused with 403, and no row is added.",
+          "As the staff role, change a product's price. A GET returns the new price, and so does a direct SQL query."
+        ],
+        "tables": [
+          "Categories",
+          "Products",
+          "Customers",
+          "Orders",
+          "OrderLines"
+        ]
+      }
     },
     {
       "id": "python-api",
@@ -2411,7 +3510,39 @@
         "Auth",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "List, create and complete endpoints for tasks, with FastAPI's docs page",
+          "A connection with a Microsoft Entra token from DefaultAzureCredential, no password",
+          "Parameterized queries and titles checked for 1 to 200 characters",
+          "Connections that close after every request, and writes that roll back on failure",
+          "An \"Under the hood\" section in the README that lists the SQL each endpoint runs",
+          "No sample data: the first POST /tasks adds the first task"
+        ],
+        "sql": [
+          {
+            "feature": "core",
+            "title": "Core SQL",
+            "text": "Every query is parameterized, and the new id comes back from the same INSERT with OUTPUT.",
+            "snippet": "INSERT INTO dbo.tasks (title)\nOUTPUT INSERTED.id\nVALUES (@title);"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "tasks"
+          ],
+          "relations": []
+        },
+        "checks": [
+          "GET /tasks returns 200 and a JSON array read from dbo.tasks.",
+          "POST /tasks returns 201 with the new id, and a second GET shows the row.",
+          "Every query is parameterized. No string formatting puts user input into SQL.",
+          "No password anywhere. The connection uses one DefaultAzureCredential as the driver's token provider."
+        ],
+        "tables": [
+          "tasks"
+        ]
+      }
     },
     {
       "id": "serverless-api",
@@ -2500,7 +3631,39 @@
         "Bindings",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "GET /api/tasks, read through the Azure Functions SQL input binding",
+          "POST /api/tasks, written through the SQL output binding",
+          "Validation that returns 400 without writing a row",
+          "An identity-based connection with no password, and function keys on every endpoint",
+          "An \"Under the hood\" section in the README that lists the SQL each endpoint runs",
+          "No sample data: the first POST /api/tasks adds the first task"
+        ],
+        "sql": [
+          {
+            "feature": "core",
+            "title": "Core SQL",
+            "text": "The output binding writes each object with an upsert like this one, which is why the table needs a primary key.",
+            "snippet": "MERGE dbo.tasks AS t\nUSING (SELECT @id AS id, @title AS title, @done AS done) AS s ON t.id = s.id\nWHEN MATCHED THEN UPDATE SET title = s.title, done = s.done\nWHEN NOT MATCHED THEN INSERT (title, done) VALUES (s.title, s.done);"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "tasks"
+          ],
+          "relations": []
+        },
+        "checks": [
+          "GET /api/tasks returns rows read from dbo.tasks through the SQL input binding.",
+          "POST /api/tasks inserts a row through the SQL output binding, and the next GET shows it.",
+          "Malformed JSON and titles outside 1 to 200 characters return 400 without writing a row.",
+          "The connection string contains no password and uses Active Directory Default, with encryption on."
+        ],
+        "tables": [
+          "tasks"
+        ]
+      }
     },
     {
       "id": "saas-starter",
@@ -2580,7 +3743,70 @@
         "Members",
         "Under the hood"
       ],
-      "detail": null
+      "detail": {
+        "whatYouGet": [
+          "A development sign-in you can swap for a real identity provider",
+          "Owner, admin and member roles, and the last owner can't leave",
+          "Plan limits, with messages that name the limit and the plan",
+          "A signed billing webhook, applied once per event",
+          "An \"Under the hood\" panel that shows the SQL each screen runs",
+          "Sample data for Contoso: 2 organizations, 8 users, 6 projects"
+        ],
+        "sql": [
+          {
+            "feature": "row-level-security",
+            "title": "Row-level security",
+            "text": "Each request sets the organization in the session context, and a security policy keeps every query and write inside it.",
+            "snippet": "EXEC sp_set_session_context @key = N'org_id', @value = @orgId, @read_only = 1;\nSELECT ProjectId, Name\nFROM dbo.Projects\nORDER BY Name;"
+          }
+        ],
+        "dataModel": {
+          "entities": [
+            "Organizations",
+            "Users",
+            "Memberships",
+            "Projects",
+            "BillingEvents",
+            "Invoices"
+          ],
+          "relations": [
+            [
+              "Organizations",
+              "Memberships"
+            ],
+            [
+              "Users",
+              "Memberships"
+            ],
+            [
+              "Organizations",
+              "Projects"
+            ],
+            [
+              "Organizations",
+              "BillingEvents"
+            ],
+            [
+              "Organizations",
+              "Invoices"
+            ]
+          ]
+        },
+        "checks": [
+          "Sign in as Cara. Only Contoso's projects and members appear, in the UI and the API. Nothing from Fabrikam appears.",
+          "In SQL, with the session context set to Fabrikam's organization, a query of the projects table returns only Fabrikam's projects.",
+          "Signed in as Gus, adding a third project to Fabrikam is rejected with the Free plan's limit named, and accepted after a Team activation event.",
+          "Send the same signed invoice.paid event twice. One invoice is recorded, and the total counts it once."
+        ],
+        "tables": [
+          "Organizations",
+          "Users",
+          "Memberships",
+          "Projects",
+          "BillingEvents",
+          "Invoices"
+        ]
+      }
     }
   ],
   "blocks": [

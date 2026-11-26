@@ -13,7 +13,7 @@ Build the wiki and task board for a team. People keep their pages (specs, runboo
 
 The default team is Litware, a product team of about 12 people that builds Litware Shifts, a shift scheduling app for restaurants and stores. The examples in this prompt use it.
 
-Read the entire instruction set before executing. Ask the person four questions before you start, together:
+Read the entire instruction set before executing. If the prompt includes an Options block or answers, use them and skip the matching questions. Ask the person four questions before you start, together:
 
 1. **What kind of team is it?** Offer three or four examples, such as a software product team (the default), a marketing agency, a school department, or a research lab, and accept their own. If they already have pages, such as a folder of Markdown files, ask where they are and import them as each page's first version instead of generated pages.
 2. **What is the team called?** Suggest a name that fits their answer to the first question, and use Litware if they keep the default. The name appears in the header, the page title, the pages themselves and the README.
@@ -140,6 +140,10 @@ Build only what the person chose.
 - `npx rayfin up` deploys it, and `npx rayfin up status` confirms it.
 
 For Azure or Fabric, the README says how to deploy, how to tear it down, and what it costs at rest.
+
+## Run record
+
+When the app runs, write how to set it up, start it and check it to `.azuresql/quickstart.json`: `tasks.setup`, `tasks.run`, `tasks.check` and `appUrl`. Create the file if it is missing, and keep every key already in it. Make the check command run the items of Check your work and write one result per item, in the same order, to `.azuresql/checks.json` as `{ "items": [{ "index": 0, "status": "pass", "detail": "" }] }`, where `status` is `pass` or `fail` and `detail` says briefly what failed. Neither file holds a password or a connection string.
 
 ## Safety
 

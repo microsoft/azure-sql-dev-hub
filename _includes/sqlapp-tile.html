@@ -1,0 +1,54 @@
+{%- comment -%}
+  Build a SQL app: template tile (C1). The whole tile opens the template's page
+  through its title link; the prompt bar's Copy, the menu and Details sit above
+  that link. Without scripts the tile is a plain card with links, and the prompt
+  bar shows the prompt's first sentence to read or select.
+  Params: t (catalog item), prefix (id prefix, so a tile can appear twice on a
+  page), level (heading level, default 3).
+  The sat_proof line, counts and level text written here match sqlapp-core.mjs; the
+  script rewrites them from the core, so the core stays the one source.
+{%- endcomment -%}
+{%- assign c = site.data.sqlapp.catalog -%}
+{%- assign sat = include.t -%}
+{%- assign sat_hx = include.level | default: 3 -%}
+{%- assign sat_tid = include.prefix | append: 'tile-' | append: sat.id -%}
+{%- assign sat_href = '/templates/' | append: sat.id | append: '/' | relative_url -%}
+{%- assign sat_lv = c.taxonomy.levels | where: 'id', sat.level | first -%}
+{%- assign sat_months = 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec' | split: ',' -%}
+{%- assign sat_proof = '' -%}
+{%- if sat.verified -%}
+  {%- assign sat_ym = sat.verified.date | split: '-' -%}
+  {%- assign sat_mi = sat_ym[1] | minus: 1 -%}
+  {%- assign sat_proof = 'Verified ' | append: sat_months[sat_mi] | append: ' ' | append: sat_ym[0] -%}
+  {%- assign sat_mins = nil -%}
+  {%- if sat.starter and sat.starter.status == 'available' and sat.verified.medianMinutes.starter -%}{%- assign sat_mins = sat.verified.medianMinutes.starter -%}{%- elsif sat.verified.medianMinutes.generate -%}{%- assign sat_mins = sat.verified.medianMinutes.generate -%}{%- endif -%}
+  {%- if sat_mins -%}{%- assign sat_proof = sat_proof | append: ' · About ' | append: sat_mins | append: ' min' -%}{%- endif -%}
+{%- endif -%}
+<article class="sa-tile" data-sa-tile="{{ sat.id }}" aria-labelledby="{{ sat_tid }}-t">
+  <div class="sa-thumb" data-initial="{{ sat.title | slice: 0 }}">
+    <img src="{{ sat.thumbnail.src | prepend: '/' | relative_url }}" alt="{{ sat.thumbnail.alt | escape }}" width="1280" height="800" loading="lazy" decoding="async">
+    {%- if sat.starter and sat.starter.status == 'available' %}<span class="sa-flag">Starter code</span>{% elsif sat.status == 'preview' %}<span class="sa-flag sa-flag-o">Preview</span>{% endif %}
+  </div>
+  <div class="sa-tbody">
+    <h{{ sat_hx }} class="sa-ttitle" id="{{ sat_tid }}-t"><a class="sa-tlink" href="{{ sat_href }}">{{ sat.title }}</a></h{{ sat_hx }}>
+    <p class="sa-tag">{{ sat.tagline }}</p>
+    <div class="sa-meta">
+      <p class="sa-stack">{{ sat.stack.label }}</p>
+      <p class="sa-level" data-dots="{{ sat_lv.dots }}"><span class="sa-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ sat_lv.label }}</p>
+    </div>
+    {%- if sat.sqlFeatures.size > 0 %}
+    <ul class="sa-feats" aria-label="SQL features">
+      {%- for f in sat.sqlFeatures limit: 2 %}{% assign sat_fl = c.taxonomy.sqlFeatures | where: 'id', f | first %}<li>{{ sat_fl.label | default: f }}</li>{% endfor %}
+      {%- if sat.sqlFeatures.size > 2 %}{% assign sat_more = sat.sqlFeatures.size | minus: 2 %}<li class="sa-more-f" title="{% for f in sat.sqlFeatures offset: 2 %}{% assign sat_fl = c.taxonomy.sqlFeatures | where: 'id', f | first %}{{ sat_fl.label }}{% unless forloop.last %}, {% endunless %}{% endfor %}">+{{ sat_more }}</li>{% endif %}
+    </ul>
+    {%- endif %}
+    <div class="sa-pbar">
+      <a class="sa-ptext" href="{{ sat_href }}#prompt" tabindex="-1">{{ sat.promptBar }}</a>
+      <button class="sa-pcopy" type="button" data-sa-copy="{{ sat.id }}" aria-label="Copy prompt for {{ sat.title | escape }}"
+              data-event="site/action" data-event-action="copyPrompt" data-event-action-location="skill-card"
+              data-event-scenario="{{ sat.id }}">{% include sqlapp-icon.html name="copy" size=14 %}<span>Copy</span></button>
+    </div>
+    <button class="sa-tmenu" type="button" data-sa-menu="{{ sat.id }}" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for {{ sat.title | escape }}">{% include sqlapp-icon.html name="more" size=18 %}</button>
+    <p class="sa-proof"><span class="sa-proof-t">{% if sat_proof != '' %}{% include sqlapp-icon.html name="check" size=14 %}<span data-sa-proof>{{ sat_proof }}</span>{% endif %}</span><a class="sa-details" href="{{ sat_href }}" aria-label="Details for {{ sat.title | escape }}">Details</a></p>
+  </div>
+</article>

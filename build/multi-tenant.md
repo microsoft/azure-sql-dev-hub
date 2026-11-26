@@ -18,7 +18,7 @@ validated: false
 - Isolation is enforced by the engine. Application code sets the tenant; it does not filter rows.
 - The security policy filters reads and blocks writes for the wrong tenant.
 
-Read the entire instruction set before executing.
+Read the entire instruction set before executing. If the prompt includes an Options block or answers, use them and skip the matching questions.
 
 ---
 
@@ -161,6 +161,10 @@ npx vitest run
 All four pass.
 
 ---
+
+## Run record
+
+If the project has `.azuresql/quickstart.json`, keep every key in it, and change `tasks.run`, `tasks.check` or `appUrl` only if this change altered how the app starts or is checked. Add this change's tests to the existing check command rather than replacing it, so `.azuresql/checks.json` still lists the app's own checks in order. If there is no such file, create one with `tasks.setup`, `tasks.run` and `tasks.check` for what you built. Neither file holds a password or a connection string.
 
 ## Validation rules
 

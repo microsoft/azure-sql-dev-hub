@@ -14,6 +14,7 @@ _Last updated: September 2026._
 
 ## When to use this site
 Use this hub when the job is one of these:
+- Start an app from a template with one prompt: see "Build a SQL app" for the gallery, each template's prompt and brief, and follow-up prompts.
 - Start a new app on Azure SQL Database: pick a template under "App templates and building blocks" and work through its prompt.
 - Pick a template: each entry names its stack and what it builds. The full apps cover concurrent writes, exact money arithmetic, batch imports, and tenant isolation; the building blocks cover one task each.
 - Get a database to build against: a free Azure SQL Database in the cloud, or the Azure SQL Database container on the local machine (see "Get a database running" and "Container: get started").
@@ -34,6 +35,15 @@ How to work from a template:
 - [Sitemap]({{ site.url }}{{ site.baseurl }}/sitemap.md): every page on the site, linked to its Markdown version.
 - [Container: get started]({{ site.url }}{{ site.baseurl }}/container/get-started.md): run the Azure SQL Database container locally with Docker, Podman, or WSL containers, connect, and troubleshoot.
 - [Container FAQ]({{ site.url }}{{ site.baseurl }}/container/faq.md): what the container is for, which Azure SQL Database features it includes and leaves out, and moving to Azure.
+
+## Build a SQL app
+App templates you start with one prompt: your coding agent builds the app on Azure SQL from the template's brief, on the local container first. Each template page has the prompt, what the app includes, the SQL features it uses, its checks, and follow-up prompts.
+- [Gallery]({{ site.url }}{{ site.baseurl }}/templates/index.md): every template by category, with stack, level, SQL features, and the building blocks.
+- [Prompt library]({{ site.url }}{{ site.baseurl }}/prompts/index.md): follow-up prompts by stage (set up, make it yours, run and debug, secure, ship), with their blanks marked.
+- [Catalog as JSON]({{ site.url }}{{ site.baseurl }}/templates/catalog.json): templates, building blocks, prompts, and options, for tools.
+{%- for t in site.data.sqlapp.catalog.items %}
+- [{{ t.title }}]({{ site.url }}{{ site.baseurl }}/templates/{{ t.id }}/index.md): {{ t.tagline }}.
+{%- endfor %}
 
 ## App templates and building blocks
 Build briefs with requirements and validation checks for Azure SQL Database in the cloud. Use the prompts with a coding agent to implement and customize an app:

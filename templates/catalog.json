@@ -1,0 +1,7 @@
+---
+# The Build a SQL app catalog as JSON, for agents, the gallery's script, and the
+# MSSQL extension's optional remote catalog. Source: _data/sqlapp/catalog.json.
+layout: null
+sitemap: false
+---
+{{ site.data.sqlapp.catalog | jsonify }}

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+{% include head.html css='/assets/css/sqlapp.css' %}
+<body class="sa-body" data-view="sqlappGallery">
+{% include nav.html %}
+{%- comment -%}
+  Build a SQL app: the gallery (W1 to W3). Every tile is rendered here from the
+  catalog, so the page reads and links without scripts. gallery.js adds the
+  idea box, the agent picker, tabs, category pills, search, facet menus, sort
+  and URL state, all computed by sqlapp-core.mjs over the same tiles.
+{%- endcomment -%}
+{%- assign c = site.data.sqlapp.catalog %}
+{%- assign start_ids = c.collections | where: 'id', 'start-here' | first %}
+<main id="main" class="sa sa-gallery" data-sa-base="{{ '/' | relative_url }}" data-sa-catalog="{{ '/templates/catalog.json' | relative_url }}">
+
+  <header class="sa-hero">
+    <div class="wrap">
+      <div class="sa-hero-top">
+        <h1>{{ page.title }}</h1>
+        <div class="sa-agent" data-js-only>
+          <label for="sa-agent">My agent</label>
+          <span class="sa-select"><select id="sa-agent" data-sa-agent>{% for a in c.agents %}<option value="{{ a.id }}">{{ a.label }}</option>{% endfor %}</select>{% include sqlapp-icon.html name="chevron" size=16 %}</span>
+        </div>
+      </div>
+      <p class="sa-sub">Pick a template. Your coding agent builds it on Azure SQL. Run it on your machine for free, then ship it to Azure.</p>
+
+      <div class="sa-idea" id="idea" data-js-only>
+        <div class="sa-idea-box">
+          <label class="sa-vh" for="sa-idea-text">Describe the app you want to build</label>
+          <textarea id="sa-idea-text" rows="1" maxlength="{{ c.ideas.maxLength }}" placeholder="Describe the app you want to build" aria-describedby="sa-idea-hint sa-idea-count" spellcheck="true"></textarea>
+          <div class="sa-idea-act">
+            <button class="sa-btn sa-btn-p" type="button" id="sa-idea-copy" aria-disabled="true" aria-describedby="sa-idea-hint">{% include sqlapp-icon.html name="copy" size=16 %}<span>Copy prompt</span></button>
+            <button class="sa-btn sa-btn-s sa-desk" type="button" id="sa-idea-vscode" aria-disabled="true" aria-describedby="sa-idea-hint">{% include sqlapp-icon.html name="vscode" size=16 %}<span>Open in VS Code</span></button>
+          </div>
+        </div>
+        <div class="sa-idea-meta">
+          <p class="sa-hint" id="sa-idea-hint">Type at least {{ c.ideas.minLength }} characters, then copy the prompt into your coding agent.</p>
+          <p class="sa-count" id="sa-idea-count" hidden></p>
+        </div>
+        <div class="sa-try" role="group" aria-label="Ideas to try">
+          <span class="sa-try-l" aria-hidden="true">Try:</span>
+          {%- for s in c.ideas.suggestions %}
+          <button class="sa-chip sa-chip-s" type="button" data-sa-idea="{{ s | escape }}">{{ s }}</button>
+          {%- endfor %}
+          <button class="sa-chip sa-chip-s" type="button" data-sa-surprise>{% include sqlapp-icon.html name="sparkle" size=14 %}Surprise me</button>
+        </div>
+        <p class="sa-closest" id="sa-closest" hidden></p>
+      </div>
+    </div>
+  </header>
+
+  <div class="sa-bar" id="sa-bar" data-js-only>
+    <div class="wrap">
+      <div class="sa-tabrow">
+        <div class="sa-tabs" role="tablist" aria-label="Catalog">
+          <button class="sa-tab" type="button" role="tab" id="sa-tab-apps" aria-controls="sa-panel-apps" aria-selected="true" data-sa-tab="apps">Apps <span class="sa-n">{{ c.items | size }}</span></button>
+          <button class="sa-tab" type="button" role="tab" id="sa-tab-blocks" aria-controls="sa-panel-blocks" aria-selected="false" tabindex="-1" data-sa-tab="blocks">Building blocks <span class="sa-n">{{ c.blocks | size }}</span></button>
+        </div>
+        <a class="sa-tab sa-tab-link" href="{{ '/prompts/' | relative_url }}" data-event="site/action" data-event-action="pathSelected" data-event-path-id="sqlapp-prompts-tab">Prompts <span class="sa-n">{{ c.prompts | size }}</span></a>
+      </div>
+      <div class="sa-ctl" data-sa-ctl="apps">
+        <div class="sa-pills" role="group" aria-label="Category" data-sa-pills>
+          <button class="sa-pill" type="button" aria-pressed="true" data-sa-cat="all">All <span class="sa-n">{{ c.items | size }}</span></button>
+          {%- for cat in c.taxonomy.categories %}
+          <button class="sa-pill" type="button" aria-pressed="false" tabindex="-1" data-sa-cat="{{ cat.id }}">{{ cat.label }} <span class="sa-n">{{ c.items | where: 'category', cat.id | size }}</span></button>
+          {%- endfor %}
+        </div>
+        <div class="sa-frow">
+          <div class="sa-search">
+            {% include sqlapp-icon.html name="search" size=16 %}
+            <input type="search" id="sa-q" placeholder="Search templates" aria-label="Search templates" autocomplete="off" maxlength="100">
+            <button class="sa-q-x" type="button" aria-label="Clear search" hidden>{% include sqlapp-icon.html name="x" size=14 %}</button>
+          </div>
+          <div class="sa-facets" data-sa-facets>
+            <button class="sa-fbtn" type="button" data-sa-facet="for" aria-expanded="false" aria-haspopup="dialog"><span class="sa-fl">For</span><span class="sa-fc"></span>{% include sqlapp-icon.html name="chevron" size=14 %}</button>
+            <button class="sa-fbtn" type="button" data-sa-facet="level" aria-expanded="false" aria-haspopup="dialog"><span class="sa-fl">Level</span><span class="sa-fc"></span>{% include sqlapp-icon.html name="chevron" size=14 %}</button>
+            <button class="sa-fbtn" type="button" data-sa-facet="stack" aria-expanded="false" aria-haspopup="dialog"><span class="sa-fl">Stack</span><span class="sa-fc"></span>{% include sqlapp-icon.html name="chevron" size=14 %}</button>
+            <button class="sa-fbtn" type="button" data-sa-facet="sqlFeature" aria-expanded="false" aria-haspopup="dialog"><span class="sa-fl">SQL feature</span><span class="sa-fc"></span>{% include sqlapp-icon.html name="chevron" size=14 %}</button>
+            <button class="sa-fbtn" type="button" data-sa-facet="more" aria-expanded="false" aria-haspopup="dialog"><span class="sa-fl">More</span><span class="sa-fc"></span>{% include sqlapp-icon.html name="chevron" size=14 %}</button>
+          </div>
+          <button class="sa-fbtn sa-filters-btn" type="button" data-sa-sheet aria-haspopup="dialog">{% include sqlapp-icon.html name="filter" size=16 %}<span class="sa-fl">Filters</span><span class="sa-fc"></span></button>
+          <div class="sa-sort">
+            <label for="sa-sort">Sort</label>
+            <span class="sa-select"><select id="sa-sort">
+              <option value="recommended">Recommended</option>
+              <option value="fastest">Fastest to run</option>
+              <option value="newest">Newest</option>
+            </select>{% include sqlapp-icon.html name="chevron" size=14 %}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap sa-results">
+    <div class="sa-panel" id="sa-panel-apps">
+      <div class="sa-active" id="sa-active" hidden></div>
+
+      <section class="sa-coll" id="sa-start" aria-labelledby="sa-start-h">
+        <h2 id="sa-start-h">{{ start_ids.title }}</h2>
+        <div class="sa-grid sa-grid-coll">
+          {%- for id in start_ids.items %}
+          {%- assign t = c.items | where: 'id', id | first %}
+          {% include sqlapp-tile.html t=t prefix='sh-' %}
+          {%- endfor %}
+        </div>
+      </section>
+
+      <section class="sa-all" aria-labelledby="sa-all-h">
+        <div class="sa-ghead">
+          <h2 id="sa-all-h">All templates</h2>
+          <p class="sa-gcount" id="sa-count">{{ c.items | size }} templates</p>
+        </div>
+        <div class="sa-grid" id="sa-grid">
+          {%- for t in c.items %}
+          {% include sqlapp-tile.html t=t %}
+          {%- endfor %}
+        </div>
+        <div class="sa-empty" id="sa-empty" hidden>
+          <span class="sa-empty-i">{% include sqlapp-icon.html name="search" size=22 %}</span>
+          <p>No templates match those filters.</p>
+          <div class="sa-empty-act">
+            <button class="sa-btn sa-btn-p" type="button" data-sa-clear>Clear filters</button>
+            <a class="sa-link" href="#idea" data-sa-to-idea>Describe your app instead</a>
+          </div>
+        </div>
+        <p class="sa-notwhat" data-js-only>Not what you need? <a href="#idea" data-sa-to-idea>Describe your app and we will write the prompt.</a></p>
+      </section>
+    </div>
+
+    <section class="sa-panel sa-blocks" id="sa-panel-blocks" aria-labelledby="sa-blocks-h">
+      <div class="sa-ghead sa-bhead">
+        <div>
+          <h2 id="sa-blocks-h">Building blocks</h2>
+          <p class="sa-lead">Prompts that add one capability to an app you already have. Copy one into your coding agent in the app's folder.</p>
+        </div>
+      </div>
+      {%- for g in c.taxonomy.blockGroups %}
+      {%- assign gb = c.blocks | where: 'group', g.id %}
+      {%- if gb.size > 0 %}
+      <div class="sa-bgroup">
+        <h3>{{ g.label }} <span class="sa-n">{{ gb.size }}</span></h3>
+        <ul class="sa-brows">
+          {%- for b in gb %}
+          {%- assign bp = nil %}{% if b.brief %}{% assign bp = site.pages | where: 'path', b.brief | first %}{% endif %}
+          <li class="sa-brow" data-sa-block="{{ b.id }}">
+            <div class="sa-btext">
+              <span class="sa-btitle">{% if bp %}<a href="{{ b.brief | prepend: '/' | relative_url }}">{{ b.title }}</a>{% else %}{{ b.title }}{% endif %}</span>
+              <span class="sa-bdesc">{{ b.description }}</span>
+            </div>
+            <span class="sa-feat">{{ b.adds }}</span>
+            <button class="sa-btn sa-btn-s sa-bcopy" type="button" data-sa-bcopy="{{ b.id }}" aria-label="Copy prompt: {{ b.title | escape }}"
+                    data-event="site/action" data-event-action="contentCopied" data-event-action-location="skill-card"
+                    data-event-content-id="{{ b.id }}" data-event-content-type="prompt">{% include sqlapp-icon.html name="copy" size=14 %}<span>Copy</span></button>
+          </li>
+          {%- endfor %}
+        </ul>
+      </div>
+      {%- endif %}
+      {%- endfor %}
+    </section>
+  </div>
+  <p class="sa-vh" id="sa-live" role="status" aria-live="polite"></p>
+</main>
+
+{% include footer.html %}
+<script src="{{ '/assets/js/main.js' | relative_url }}" defer></script>
+<script type="module" src="{{ '/assets/js/sqlapp/gallery.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
+</body>
+</html>

@@ -13,7 +13,7 @@ Build the online store for a business that sells things it has only so many of: 
 
 The default business is Adventure Works Cycles, a bike maker that sells limited-run bikes in timed drops and bookable service and fitting slots in its workshops. The examples in this prompt use it.
 
-Read the entire instruction set before executing. Ask the person four questions before you start, together:
+Read the entire instruction set before executing. If the prompt includes an Options block or answers, use them and skip the matching questions. Ask the person four questions before you start, together:
 
 1. **What do they sell?** Offer three or four examples, such as limited drops plus bookable appointments (the default, a bike maker with workshop slots), concert tickets with seats, a bakery with pre-orders and pickup slots, or a sneaker shop with limited releases, and accept their own. If they have their own product list, ask where it is and use it instead of generated products.
 2. **What is the business called?** Suggest a name that fits their answer to the first question, and use Adventure Works Cycles if they keep the default. The name appears in the header, the page title, the order emails and the README.
@@ -146,6 +146,10 @@ Build only what the person chose.
 - `npx rayfin up` deploys it, and `npx rayfin up status` confirms it.
 
 For Azure or Fabric, the README says how to deploy, how to tear it down, and what it costs at rest.
+
+## Run record
+
+When the app runs, write how to set it up, start it and check it to `.azuresql/quickstart.json`: `tasks.setup`, `tasks.run`, `tasks.check` and `appUrl`. Create the file if it is missing, and keep every key already in it. Make the check command run the items of Check your work and write one result per item, in the same order, to `.azuresql/checks.json` as `{ "items": [{ "index": 0, "status": "pass", "detail": "" }] }`, where `status` is `pass` or `fail` and `detail` says briefly what failed. Neither file holds a password or a connection string.
 
 ## Safety
 

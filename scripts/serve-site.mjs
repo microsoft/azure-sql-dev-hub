@@ -15,7 +15,7 @@ const ROOT = normalize(process.argv[2] || '_site');
 const PORT = Number(process.argv[3] || 8080);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
-  '.xml': 'application/xml', '.json': 'application/json', '.css': 'text/css', '.js': 'text/javascript',
+  '.xml': 'application/xml', '.json': 'application/json', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
   '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm',
 };

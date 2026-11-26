@@ -1,0 +1,21 @@
+{%- comment -%}
+  Build a SQL app: prompt card (C16), compact. assets/js/sqlapp/promptcards.js
+  makes the title a toggle that expands the card in place with its inputs, a
+  live preview and Copy (W9). Without scripts the card shows the prompt's text
+  with its blanks, to read or select.
+  Params: p (catalog prompt), stage_label (optional, shown when expanded).
+{%- endcomment -%}
+{%- assign p = include.p -%}
+{%- assign n = p.inputs.size -%}
+<article class="sa-pcard" data-sa-prompt="{{ p.id }}" id="p-{{ p.id }}" aria-labelledby="p-{{ p.id }}-t">
+  <div class="sa-pc-head">
+    <h3 class="sa-pc-title" id="p-{{ p.id }}-t"><span>{{ p.title }}</span></h3>
+    {%- if include.stage_label %}<span class="sa-pc-stage">{{ include.stage_label }}</span>{% endif %}
+  </div>
+  <p class="sa-pc-desc">{{ p.description }}</p>
+  <div class="sa-pc-foot">
+    <span class="sa-pc-n">{% if n == 0 %}No inputs{% elsif n == 1 %}1 input{% else %}{{ n }} inputs{% endif %}</span>
+    <button class="sa-btn sa-btn-s sa-pc-copy" type="button" aria-label="Copy {{ p.title | escape }}" hidden>{% include sqlapp-icon.html name="copy" size=14 %}<span>Copy</span></button>
+  </div>
+  <details class="sa-pc-nojs"><summary>Show the prompt</summary><pre>{{ p.template | escape }}</pre></details>
+</article>

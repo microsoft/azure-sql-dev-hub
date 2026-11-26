@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+{%- comment -%}
+  Build a SQL app: one template's page (W4 to W7, W11). The stub at
+  templates/<id>/index.md names the template; everything else comes from the
+  catalog item with that id. Sections whose content the catalog does not have
+  yet (detail is null) are left out rather than shown empty. detail.js adds
+  the Start card's options, the composed prompt, copy, the handoff coach, the
+  VS Code hand-off and the prompt cards, all through sqlapp-core.mjs.
+{%- endcomment -%}
+{%- assign c = site.data.sqlapp.catalog %}
+{%- assign t = c.items | where: 'id', page.template_id | first %}
+{%- assign months = 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec' | split: ',' %}
+{%- if t %}
+{%- capture page_desc %}{{ t.promptBar }} {{ t.tagline }}.{% endcapture %}
+{% include head.html css='/assets/css/sqlapp.css' title=t.title description=page_desc %}
+{%- else %}
+{% include head.html css='/assets/css/sqlapp.css' title='Template not found' %}
+{%- endif %}
+<body class="sa-body" data-view="sqlappDetail" data-scenario="{{ page.template_id }}">
+{% include nav.html %}
+{%- if t %}
+{%- assign d = t.detail %}
+{%- assign cat = c.taxonomy.categories | where: 'id', t.category | first %}
+{%- assign lv = c.taxonomy.levels | where: 'id', t.level | first %}
+{%- assign starter_ok = false %}{% if t.starter and t.starter.status == 'available' %}{% assign starter_ok = true %}{% endif %}
+{%- assign planned = false %}{% if t.starter and t.starter.status == 'planned' %}{% assign planned = true %}{% endif %}
+{%- assign brief_path = t.brief | default: c.genericBrief %}
+{%- assign brief_page = site.pages | where: 'path', brief_path | first %}
+{%- assign twin = '/templates/' | append: t.id | append: '/index.md' | relative_url %}
+{%- assign vmonth = '' %}{% if t.verified %}{% assign ym = t.verified.date | split: '-' %}{% assign mi = ym[1] | minus: 1 %}{% assign vmonth = months[mi] | append: ' ' | append: ym[0] %}{% endif %}
+{%- assign gen_min = t.verified.medianMinutes.generate %}
+{%- assign st_min = t.verified.medianMinutes.starter %}
+<main id="main" class="sa sa-detail" data-sa-base="{{ '/' | relative_url }}" data-sa-catalog="{{ '/templates/catalog.json' | relative_url }}" data-sa-template="{{ t.id }}"{% if brief_page %} data-sa-brief="{{ brief_path | prepend: '/' | relative_url }}"{% endif %}>
+  <div class="wrap">
+    <nav class="sa-crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="{{ '/templates/' | relative_url }}">Templates</a></li>
+        <li><a href="{{ '/templates/' | relative_url }}?category={{ t.category }}">{{ cat.label }}</a></li>
+        <li><span aria-current="page">{{ t.title }}</span></li>
+      </ol>
+    </nav>
+
+    <div class="sa-dgrid">
+      <header class="sa-dhead">
+        <h1>{{ t.title }}</h1>
+        <p class="sa-dtag">{{ t.tagline }}</p>
+        <p class="sa-dmeta"><span>{{ t.stack.label }}</span><span class="sa-level" data-dots="{{ lv.dots }}"><span class="sa-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ lv.label }}</span></p>
+        <ul class="sa-dchips" aria-label="SQL features and badges">
+          {%- for f in t.sqlFeatures %}{% assign fl = c.taxonomy.sqlFeatures | where: 'id', f | first %}
+          <li class="sa-feat">{{ fl.label | default: f }}</li>
+          {%- endfor %}
+          {%- if starter_ok %}<li class="sa-badge sa-badge-f">Starter code</li>{% endif %}
+          {%- if t.status == 'preview' %}<li class="sa-badge sa-badge-o">Preview</li>{% endif %}
+          {%- if t.requires.aiModel %}<li class="sa-badge">{% include sqlapp-icon.html name="info" size=15 %}Needs an AI model</li>{% endif %}
+          {%- if t.requires.azure %}<li class="sa-badge">{% include sqlapp-icon.html name="info" size=15 %}Needs Azure</li>{% endif %}
+          {%- if t.verified %}<li class="sa-badge sa-badge-v">{% include sqlapp-icon.html name="check" size=15 %}Verified {{ vmonth }}</li>{% endif %}
+        </ul>
+      </header>
+
+      <figure class="sa-shot">
+        <div class="sa-thumb sa-thumb-lg" data-initial="{{ t.title | slice: 0 }}">
+          <img src="{{ t.thumbnail.src | prepend: '/' | relative_url }}" alt="{{ t.thumbnail.alt | escape }}" width="1280" height="800" decoding="async">
+        </div>
+        {%- if t.screens.size > 0 %}
+        <figcaption><span class="sa-shot-l">Screens in this app</span>{% for s in t.screens %}<span class="sa-shot-s{% if forloop.first %} is-on{% endif %}">{{ s }}</span>{% endfor %}</figcaption>
+        {%- endif %}
+      </figure>
+
+      <aside class="sa-start" id="start" aria-labelledby="sa-start-h">
+        <div class="sa-card">
+          <h2 id="sa-start-h">Start</h2>
+          <p class="sa-nojs-only sa-help">Copy the prompt from this page's <a href="{{ twin }}">Markdown version</a> and paste it into your coding agent in an empty folder.</p>
+
+          <form class="sa-form" data-sa-form data-js-only>
+            {%- if t.starter %}
+            <fieldset class="sa-field">
+              <legend>Start with</legend>
+              <div class="sa-seg" data-sa-start>
+                <label class="sa-seg-o{% if planned %} is-off{% endif %}"><input type="radio" name="sa-start" value="starter"{% if planned %} disabled aria-describedby="sa-start-soon"{% endif %}{% if starter_ok %} checked{% endif %}><span>Starter code</span></label>
+                <label class="sa-seg-o"><input type="radio" name="sa-start" value="generate"{% unless starter_ok %} checked{% endunless %}><span>Generate</span></label>
+              </div>
+              {%- if planned %}<p class="sa-help sa-soon" id="sa-start-soon">Coming soon for this template.</p>{% endif %}
+              <p class="sa-help" data-sa-start-help>{% if starter_ok %}Verified code. Runs in about {{ st_min | default: 2 }} minutes.{% elsif t.alsoGenerate.size > 0 %}Your agent builds it from the brief. Pick another stack if you like.{% else %}Your agent builds it from the brief.{% endif %}</p>
+            </fieldset>
+            {%- else %}
+            <p class="sa-genline">Built by your agent from the brief.{% if gen_min %} About {{ gen_min }} min.{% endif %}</p>
+            {%- endif %}
+
+            <fieldset class="sa-field">
+              <legend>Database</legend>
+              <div class="sa-radios" data-sa-db>
+                {%- for db in c.taxonomy.databases %}
+                <label class="sa-radio"><input type="radio" name="sa-db" value="{{ db.id }}"{% if forloop.first %} checked{% endif %}><span>{{ db.label }}</span></label>
+                {%- endfor %}
+              </div>
+              <p class="sa-help" data-sa-db-help>{{ c.taxonomy.databases[0].helper }}</p>
+            </fieldset>
+            <div class="sa-notes" data-sa-notes></div>
+
+            <div class="sa-field">
+              <label class="sa-label" for="sa-bn">Business name</label>
+              <input class="sa-input" id="sa-bn" type="text" maxlength="40" value="{{ t.sampleBusiness | escape }}" autocomplete="organization" aria-describedby="sa-bn-help">
+              <p class="sa-help" id="sa-bn-help">Up to 40 characters. Shown on every page of the app.</p>
+            </div>
+
+            {%- if t.addons.size > 0 %}
+            <fieldset class="sa-field">
+              <legend>Add-ons</legend>
+              <div class="sa-opts" data-sa-addons>
+                {%- for a in t.addons %}{% assign b = c.blocks | where: 'id', a | first %}
+                {%- assign al = b.title | remove_first: 'Add a ' | remove_first: 'Add an ' | remove_first: 'Add ' %}
+                {%- capture al_first %}{{ al | slice: 0 | upcase }}{% endcapture %}{% capture al_rest %}{{ al | slice: 1, 200 }}{% endcapture %}
+                <button class="sa-chip sa-chip-o" type="button" aria-pressed="false" data-sa-addon="{{ a }}"><span class="sa-chip-i sa-chip-plus">{% include sqlapp-icon.html name="plus" size=14 %}</span><span class="sa-chip-i sa-chip-check">{% include sqlapp-icon.html name="check" size=14 %}</span>{{ al_first }}{{ al_rest }}</button>
+                {%- endfor %}
+              </div>
+            </fieldset>
+            {%- endif %}
+
+            {%- if t.alsoGenerate.size > 0 %}
+            <div class="sa-field" data-sa-stackset{% if starter_ok %} hidden{% endif %}>
+              <label class="sa-label" for="sa-stack">Stack</label>
+              <span class="sa-select sa-select-full"><select id="sa-stack">
+                <option value="{{ t.stack.language }}" selected>{{ t.stack.label }} ({% if t.verified %}Verified{% else %}reference stack{% endif %})</option>
+                {%- for s in t.alsoGenerate %}{% assign sl = c.taxonomy.languages | where: 'id', s | first %}
+                <option value="{{ s }}">{{ sl.label | default: s }} (Not verified)</option>
+                {%- endfor %}
+              </select>{% include sqlapp-icon.html name="chevron" size=14 %}</span>
+            </div>
+            {%- endif %}
+          </form>
+
+          <div class="sa-actions" data-sa-actions data-js-only>
+            <div class="sa-split">
+              <button class="sa-btn sa-btn-p sa-split-main" type="button" data-sa-copy-main
+                      data-event="site/action" data-event-action="copyPrompt" data-event-action-location="scenario"
+                      data-event-scenario="{{ t.id }}">{% include sqlapp-icon.html name="copy" size=16 %}<span>Copy prompt</span></button>
+              <button class="sa-btn sa-btn-p sa-split-more" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More ways to copy" data-sa-copy-more>{% include sqlapp-icon.html name="chevron" size=16 %}</button>
+              <div class="sa-menu" role="menu" aria-label="Copy" hidden data-sa-copy-menu>
+                <button class="sa-mi" type="button" role="menuitem" data-sa-form="short">Copy short prompt</button>
+                <button class="sa-mi" type="button" role="menuitem" data-sa-form="full">Copy full prompt</button>
+              </div>
+            </div>
+            <a class="sa-btn sa-btn-s sa-desk" data-sa-vscode href="https://vscode.dev/redirect?url=vscode%3A%2F%2Fms-mssql.mssql%2Fquickstart%3Ftemplate%3D{{ t.id }}%26src%3Dhub" target="_blank" rel="noopener"
+               data-event="site/action" data-event-action="outboundClicked" data-event-destination-id="sqlapp-vscode-quickstart"
+               data-event-destination-type="other" data-event-scenario="{{ t.id }}">{% include sqlapp-icon.html name="vscode" size=16 %}<span>Open in VS Code</span></a>
+            {%- if starter_ok and t.starter.source %}
+            <details class="sa-ways">
+              <summary>More ways to start {% include sqlapp-icon.html name="chevron" size=14 %}</summary>
+              <ul>
+                <li><a href="{{ t.starter.source }}/archive/refs/heads/main.zip">Get the code (ZIP)</a></li>
+                <li><a href="vscode://vscode.git/clone?url={{ t.starter.source | url_encode }}">Clone with Git</a></li>
+                <li><a href="https://codespaces.new/{{ t.starter.source | remove: 'https://github.com/' }}">Open in Codespaces</a></li>
+              </ul>
+            </details>
+            {%- endif %}
+          </div>
+
+          <div class="sa-coach" data-sa-coach hidden tabindex="-1" aria-labelledby="sa-coach-t">
+            <div class="sa-coach-top">
+              <p class="sa-coach-t" id="sa-coach-t"><span class="sa-ok-i">{% include sqlapp-icon.html name="check" size=16 %}</span>Prompt copied</p>
+              <button class="sa-x" type="button" data-sa-coach-close aria-label="Close">{% include sqlapp-icon.html name="x" size=16 %}</button>
+            </div>
+            <ol class="sa-steps">
+              <li>Open your coding agent in an empty folder.</li>
+              <li>Paste the prompt and press Enter.</li>
+              <li>When the app is running, come back for the next prompts.</li>
+            </ol>
+            <p class="sa-coach-l">First time? Install the Azure SQL skills:</p>
+            <div class="sa-cmd"><code data-sa-install>{{ c.skillsInstall }}</code><button class="sa-cmd-copy" type="button" data-sa-install-copy aria-label="Copy the install command">{% include sqlapp-icon.html name="copy" size=14 %}<span>Copy</span></button></div>
+            <p class="sa-coach-agent"><label for="sa-coach-agent">Command for</label><span class="sa-select sa-select-sm"><select id="sa-coach-agent" data-sa-agent>{% for a in c.agents %}<option value="{{ a.id }}">{{ a.label }}</option>{% endfor %}</select>{% include sqlapp-icon.html name="chevron" size=14 %}</span></p>
+            <div class="sa-coach-act">
+              <button class="sa-btn sa-btn-p" type="button" data-sa-again>{% include sqlapp-icon.html name="copy" size=16 %}<span>Copy again</span></button>
+              <a class="sa-link sa-desk" data-sa-vscode href="https://vscode.dev/redirect?url=vscode%3A%2F%2Fms-mssql.mssql%2Fquickstart%3Ftemplate%3D{{ t.id }}%26src%3Dhub" target="_blank" rel="noopener">Open in VS Code</a>
+            </div>
+          </div>
+
+          <div class="sa-opening" data-sa-opening hidden tabindex="-1">
+            <div class="sa-coach-top">
+              <p class="sa-open-t" role="status"><span class="sa-spin" aria-hidden="true"></span>Opening VS Code</p>
+              <button class="sa-x" type="button" data-sa-opening-close aria-label="Close">{% include sqlapp-icon.html name="x" size=16 %}</button>
+            </div>
+            <div class="sa-open-late" data-sa-open-late hidden>
+              <p>If nothing happens, install the MSSQL extension, then try again.</p>
+              <div class="sa-coach-act">
+                <a class="sa-btn sa-btn-p" href="https://marketplace.visualstudio.com/items?itemName=ms-mssql.mssql" target="_blank" rel="noopener"
+                   data-event="site/action" data-event-action="outboundClicked" data-event-destination-id="mssql-extension-marketplace" data-event-destination-type="other">Install the extension</a>
+                <button class="sa-link" type="button" data-sa-instead>Copy prompt instead</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sa-fallback" data-sa-fallback hidden>
+            <p role="alert">Copy did not work in this browser. Select the prompt below and copy it.</p>
+            <label class="sa-vh" for="sa-fallback-text">Prompt</label>
+            <textarea class="sa-fallback-t" id="sa-fallback-text" readonly rows="8"></textarea>
+          </div>
+
+          <div class="sa-need">
+            <h3>You need</h3>
+            <ul data-sa-need>
+              <li>A coding agent</li>
+              <li>{% if t.requires.x64Only %}Docker or Podman on an x64 machine, or a free Azure SQL database{% else %}Docker or Podman{% endif %}</li>
+              {%- for r in t.stack.runtimes %}<li>{{ c.runtimes[r].label }}</li>{% endfor %}
+              {%- if t.requires.aiModel %}<li>An AI model endpoint</li>{% endif %}
+            </ul>
+          </div>
+          {%- if t.verified %}
+          <div class="sa-proofbox" data-sa-proofbox>
+            <p class="sa-times" data-sa-times>{% if starter_ok and st_min %}<span>About {{ st_min }} min with Starter code</span>{% endif %}{% if gen_min %}<span>About {{ gen_min }} min generated</span>{% endif %}</p>
+            <p class="sa-vline">{% include sqlapp-icon.html name="check" size=14 %}<span data-sa-vline>Verified {{ vmonth }} with {% assign vn = t.verified.agents.size %}{% for a in t.verified.agents %}{{ c.verifiedAgentLabels[a] | default: a }}{% if forloop.rindex == 2 and vn > 2 %}, and {% elsif forloop.rindex == 2 %} and {% elsif forloop.last == false %}, {% endif %}{% endfor %}</span></p>
+          </div>
+          {%- endif %}
+        </div>
+      </aside>
+
+      <div class="sa-dbody">
+        {%- if d and d.whatYouGet.size > 0 %}
+        <section class="sa-sec" id="what-you-get" aria-labelledby="what-you-get-h">
+          <h2 id="what-you-get-h">What you get</h2>
+          <ul class="sa-get">
+            {%- for w in d.whatYouGet %}<li>{% include sqlapp-icon.html name="check" size=16 %}<span>{{ w }}</span></li>{% endfor %}
+          </ul>
+        </section>
+        {%- endif %}
+
+        {%- if d and d.sql.size > 0 %}
+        <section class="sa-sec" id="how-it-uses-azure-sql" aria-labelledby="sql-h">
+          <h2 id="sql-h">How it uses Azure SQL</h2>
+          <div class="sa-sqlcards">
+            {%- for s in d.sql %}
+            <article class="sa-sqlcard">
+              <h3>{{ s.title }}</h3>
+              <p>{{ s.text }}</p>
+              {%- if s.snippet %}
+              <details class="sa-disc">
+                <summary><span class="sa-show">Show SQL</span><span class="sa-hide">Hide SQL</span>{% include sqlapp-icon.html name="chevron" size=14 %}</summary>
+                <div class="sa-code"><pre><code>{{ s.snippet | escape }}</code></pre><button class="sa-code-copy" type="button" data-sa-snippet aria-label="Copy SQL for {{ s.title | escape }}"
+                  data-event="site/action" data-event-action="contentCopied" data-event-action-location="scenario"
+                  data-event-content-id="{{ t.id }}-sql-{{ s.feature }}" data-event-content-type="code">{% include sqlapp-icon.html name="copy" size=14 %}</button></div>
+              </details>
+              {%- endif %}
+            </article>
+            {%- endfor %}
+          </div>
+        </section>
+        {%- endif %}
+
+        {%- if d and d.dataModel.entities.size > 0 %}
+        <section class="sa-sec" id="data-model" aria-labelledby="data-model-h">
+          <h2 id="data-model-h">Data model</h2>
+          <div class="sa-erd" data-sa-erd='{{ d.dataModel | jsonify | escape }}'></div>
+          <ul class="sa-erd-list">
+            {%- for e in d.dataModel.entities %}
+            {%- assign kids = '' %}{% for r in d.dataModel.relations %}{% if r[0] == e %}{% capture kids %}{{ kids }}{% if kids != '' %}, {% endif %}{{ r[1] }}{% endcapture %}{% endif %}{% endfor %}
+            <li><b>{{ e }}</b>{% if kids != '' %}: has many {{ kids }}{% endif %}</li>
+            {%- endfor %}
+          </ul>
+        </section>
+        {%- endif %}
+
+        {%- if d and d.checks.size > 0 %}
+        <section class="sa-sec" id="check-it-works" aria-labelledby="check-h">
+          <h2 id="check-h">Check it works</h2>
+          <ol class="sa-checks">
+            {%- for ck in d.checks %}<li><span class="sa-circ" aria-hidden="true"></span><span>{{ ck }}</span></li>{% endfor %}
+          </ol>
+        </section>
+        {%- endif %}
+
+        <section class="sa-sec" id="prompt" aria-labelledby="prompt-h">
+          <div class="sa-pb-head">
+            <h2 id="prompt-h">Prompt</h2>
+            <div class="sa-pb-ctl" data-js-only>
+              <div class="sa-seg sa-seg-sm" role="group" aria-label="Prompt length" data-sa-pb-form>
+                <button type="button" aria-pressed="true" data-form="short">Short</button>
+                <button type="button" aria-pressed="false" data-form="full"{% unless brief_page %} disabled title="The full brief is not published yet"{% endunless %}>Full</button>
+              </div>
+              <button class="sa-btn sa-btn-s" type="button" data-sa-pb-copy
+                      data-event="site/action" data-event-action="copyPrompt" data-event-action-location="scenario"
+                      data-event-scenario="{{ t.id }}">{% include sqlapp-icon.html name="copy" size=14 %}<span>Copy</span></button>
+            </div>
+          </div>
+          <div class="sa-pb" data-js-only>
+            <pre class="sa-pb-text" data-sa-pb-text tabindex="0" aria-label="Prompt text"></pre>
+            <p class="sa-pb-note" data-sa-pb-note hidden></p>
+          </div>
+          <p class="sa-nojs-only sa-help">The prompt for this template, composed with the options above, is in this page's <a href="{{ twin }}">Markdown version</a>.</p>
+          <p class="sa-pb-foot">{% if brief_page %}<a class="sa-link" href="{{ brief_path | prepend: '/' | relative_url }}">View the brief as Markdown</a>{% else %}<a class="sa-link" href="{{ twin }}">View as Markdown</a>{% endif %}</p>
+        </section>
+
+        {%- capture mine %}{% for pid in t.prompts %}{% assign p = c.prompts | where: 'id', pid | first %}{% if p and p.stage == 'make-it-yours' %}{% include sqlapp-prompt-card.html p=p %}{% endif %}{% endfor %}{% endcapture %}
+        {%- assign mine_s = mine | strip %}
+        {%- if mine_s != '' %}
+        <section class="sa-sec" id="make-it-yours" aria-labelledby="make-it-yours-h">
+          <h2 id="make-it-yours-h">Make it yours</h2>
+          <p class="sa-lead">When the app runs, change it with these prompts. Fill in the blanks, copy, and paste into your coding agent.</p>
+          <div class="sa-pcards" data-sa-tables="{{ d.tables | join: ',' }}">{{ mine }}</div>
+        </section>
+        {%- endif %}
+
+        {%- capture ship %}{% for pid in t.prompts %}{% assign p = c.prompts | where: 'id', pid | first %}{% if p and p.stage == 'secure' or p.stage == 'ship' %}{% assign sg = c.taxonomy.stages | where: 'id', p.stage | first %}{% include sqlapp-prompt-card.html p=p stage_label=sg.label %}{% endif %}{% endfor %}{% endcapture %}
+        {%- assign ship_s = ship | strip %}
+        {%- if ship_s != '' %}
+        <section class="sa-sec" id="secure-and-ship" aria-labelledby="secure-and-ship-h">
+          <h2 id="secure-and-ship-h">Secure and ship</h2>
+          <p class="sa-lead">Decide who gets in, then put the database and the app on Azure. Your coding agent asks before it creates anything.</p>
+          <div class="sa-pcards" data-sa-tables="{{ d.tables | join: ',' }}">{{ ship }}</div>
+        </section>
+        {%- endif %}
+        <p class="sa-more-p"><a class="sa-link" href="{{ '/prompts/' | relative_url }}">All prompts, for any Azure SQL app {% include sqlapp-icon.html name="arrow" size=14 %}</a></p>
+
+      </div>
+    </div>
+    {%- if t.related.size > 0 %}
+    <section class="sa-sec" id="related" aria-labelledby="related-h">
+      <h2 id="related-h">Related templates</h2>
+      <div class="sa-grid sa-grid-rel">
+        {%- for rid in t.related limit: 3 %}{% assign rt = c.items | where: 'id', rid | first %}
+        {%- if rt %}{% include sqlapp-tile.html t=rt prefix='rel-' %}{% endif %}
+        {%- endfor %}
+      </div>
+    </section>
+    {%- endif %}
+  </div>
+
+  <div class="sa-mbar" data-js-only>
+    <button class="sa-btn sa-btn-p" type="button" data-sa-mcopy
+            data-event="site/action" data-event-action="copyPrompt" data-event-action-location="scenario"
+            data-event-scenario="{{ t.id }}">{% include sqlapp-icon.html name="copy" size=16 %}<span>Copy prompt</span></button>
+    <button class="sa-btn sa-btn-s" type="button" data-sa-share hidden>{% include sqlapp-icon.html name="share" size=16 %}<span>Share</span></button>
+  </div>
+  <p class="sa-vh" id="sa-live" role="status" aria-live="polite"></p>
+</main>
+{%- else %}
+<main id="main" class="sa sa-detail">
+  <div class="wrap sa-missing">
+    <h1>Template not found</h1>
+    <p>That template is not in the catalog. It may have been renamed or retired.</p>
+    <p><a class="sa-btn sa-btn-p" href="{{ '/templates/' | relative_url }}">Browse all templates</a></p>
+  </div>
+</main>
+{%- endif %}
+
+{% include footer.html %}
+<script src="{{ '/assets/js/main.js' | relative_url }}" defer></script>
+{%- if t %}
+<script type="module" src="{{ '/assets/js/sqlapp/detail.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
+{%- endif %}
+</body>
+</html>

@@ -13,7 +13,7 @@ Build the search experience for an online store. Shoppers type what they want in
 
 The default store is Contoso Outdoors, an outdoor gear shop, where shoppers search for things like "warm jacket for a rainy hike under $150" or "how do I wash a down sleeping bag". The examples in this prompt use it.
 
-Read the entire instruction set before executing. Ask the person four questions before you start, together:
+Read the entire instruction set before executing. If the prompt includes an Options block or answers, use them and skip the matching questions. Ask the person four questions before you start, together:
 
 1. **What kind of store is it?** Offer three or four examples, such as outdoor gear (the default), home and kitchen, electronics, or beauty, and accept their own. If they use their own catalog, ask where it is and use it instead of generated products.
 2. **What is the store called?** Suggest a name that fits their answer to the first question, and use Contoso Outdoors if they keep the default. The name appears in the header, the page title, the help articles and the README.
@@ -124,6 +124,10 @@ Build only what the person chose.
 - `npx rayfin up` deploys it, and `npx rayfin up status` confirms it.
 
 For Azure or Fabric, the README says how to deploy, how to tear it down, and what it costs at rest.
+
+## Run record
+
+When the app runs, write how to set it up, start it and check it to `.azuresql/quickstart.json`: `tasks.setup`, `tasks.run`, `tasks.check` and `appUrl`. Create the file if it is missing, and keep every key already in it. Make the check command run the items of Check your work and write one result per item, in the same order, to `.azuresql/checks.json` as `{ "items": [{ "index": 0, "status": "pass", "detail": "" }] }`, where `status` is `pass` or `fail` and `detail` says briefly what failed. Neither file holds a password or a connection string.
 
 ## Safety
 

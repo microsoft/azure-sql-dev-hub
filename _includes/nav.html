@@ -30,7 +30,8 @@
     </a>
     <nav class="topnav" aria-label="Primary">
       <a href="{{ '/' | relative_url }}#get-running">Get started</a>
-      <a href="{{ '/' | relative_url }}#build">Templates</a>
+      <a href="{{ '/templates/' | relative_url }}"{% if page.url contains '/templates/' %} aria-current="page"{% endif %}>Templates</a>
+      <a href="{{ '/prompts/' | relative_url }}"{% if page.url contains '/prompts/' %} aria-current="page"{% endif %}>Prompts</a>
       <a href="{{ '/' | relative_url }}#skills">Skills</a>
       <a href="{{ '/' | relative_url }}#tools">Tools</a>
       <a href="{{ '/' | relative_url }}#watch">Learn</a>

@@ -180,6 +180,8 @@
     </div>
   </section>
 
+  {% include sqlapp-home-strip.html %}
+
   <section id="build" class="tpl" data-tpl-show="apps"><span id="prompts" aria-hidden="true"></span><span id="samples" aria-hidden="true"></span><span id="existing" aria-hidden="true"></span>
     <div class="w">
       {%- if page.build_note %}{% capture note_link %}<a href="{{ page.build_note_href }}">{{ page.build_note_link }}</a>{% endcapture %}{% capture build_note %} <span class="tpl-note">{{ page.build_note | replace: page.build_note_link, note_link }}</span>{% endcapture %}{% endif %}

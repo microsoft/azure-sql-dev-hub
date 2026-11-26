@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+{% include head.html css='/assets/css/sqlapp.css' %}
+<body class="sa-body" data-view="sqlappPrompts">
+{% include nav.html %}
+{%- comment -%}
+  Build a SQL app: the prompt library (W8, W9). Every prompt card is rendered
+  here from the catalog; prompts.js makes each one expand in place with its
+  inputs and a live preview, adds Copy, and filters across stages as you type.
+{%- endcomment -%}
+{%- assign c = site.data.sqlapp.catalog %}
+<main id="main" class="sa sa-plib" data-sa-base="{{ '/' | relative_url }}" data-sa-catalog="{{ '/templates/catalog.json' | relative_url }}">
+  <header class="sa-phero">
+    <div class="wrap">
+      <p class="sa-kicker"><a href="{{ '/templates/' | relative_url }}">{% include sqlapp-icon.html name="back" size=14 %}Build a SQL app</a></p>
+      <h1>{{ page.title }}</h1>
+      <p class="sa-sub">Follow-up prompts for any Azure SQL app. Copy one, fill in the blanks, paste it into your coding agent.</p>
+      <div class="sa-search sa-search-lg" data-js-only>
+        {% include sqlapp-icon.html name="search" size=16 %}
+        <input type="search" id="sa-pq" placeholder="Search prompts" aria-label="Search prompts" autocomplete="off" maxlength="100">
+        <button class="sa-q-x" type="button" aria-label="Clear search" hidden>{% include sqlapp-icon.html name="x" size=14 %}</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap sa-plib-grid">
+    <nav class="sa-stages" aria-label="Stages">
+      <ul>
+        {%- for s in c.taxonomy.stages %}{% if s.id != 'build' %}
+        {%- assign sp = c.prompts | where: 'stage', s.id %}
+        <li><a href="#stage-{{ s.id }}" data-sa-stage-link="{{ s.id }}"><span>{{ s.label }}</span><span class="sa-n" data-sa-stage-n="{{ s.id }}">{{ sp.size }}</span></a></li>
+        {%- endif %}{% endfor %}
+      </ul>
+    </nav>
+    <div class="sa-plib-main">
+      {%- for s in c.taxonomy.stages %}{% if s.id != 'build' %}
+      {%- assign sp = c.prompts | where: 'stage', s.id %}
+      <section class="sa-stage" id="stage-{{ s.id }}" data-sa-stage="{{ s.id }}" aria-labelledby="stage-{{ s.id }}-h">
+        <h2 id="stage-{{ s.id }}-h">{{ s.label }}</h2>
+        <p class="sa-lead">{{ s.intro }}</p>
+        <div class="sa-pcards">
+          {%- for p in sp %}
+          {% include sqlapp-prompt-card.html p=p stage_label=s.label %}
+          {%- endfor %}
+        </div>
+      </section>
+      {%- endif %}{% endfor %}
+      <div class="sa-empty" id="sa-pempty" hidden>
+        <span class="sa-empty-i">{% include sqlapp-icon.html name="search" size=22 %}</span>
+        <p>No prompts match that search.</p>
+        <div class="sa-empty-act"><button class="sa-btn sa-btn-p" type="button" data-sa-pclear>Clear search</button></div>
+      </div>
+      <p class="sa-notwhat">Starting a new app? <a href="{{ '/templates/' | relative_url }}">Pick a template</a> and copy its prompt first.</p>
+    </div>
+  </div>
+  <p class="sa-vh" id="sa-live" role="status" aria-live="polite"></p>
+</main>
+
+{% include footer.html %}
+<script src="{{ '/assets/js/main.js' | relative_url }}" defer></script>
+<script type="module" src="{{ '/assets/js/sqlapp/prompts.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
+</body>
+</html>

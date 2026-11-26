@@ -47,6 +47,7 @@ const GA_CLAIMS = [
 // exclusion list cannot go stale without anyone noticing.
 const ROOTS = [
   'index.md', 'llms.txt', 'prompts.md', 'for-agents.md', 'build', 'container',
+  'templates', 'prompts', '_data/sqlapp',
   'README.md', '_config.yml',
   '_includes', '_layouts', 'assets', 'scripts', 'docs',
   '.github/workflows',

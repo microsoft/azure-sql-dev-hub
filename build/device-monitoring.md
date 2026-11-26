@@ -13,7 +13,7 @@ Build the monitoring console for a business with thousands of connected devices.
 
 The default business is Northwind Cold Storage, which runs refrigerated warehouses and trucks with temperature, humidity and door sensors. The examples in this prompt use it.
 
-Read the entire instruction set before executing. Ask the person four questions before you start, together:
+Read the entire instruction set before executing. If the prompt includes an Options block or answers, use them and skip the matching questions. Ask the person four questions before you start, together:
 
 1. **What kind of devices are they?** Offer three or four examples, such as cold-chain sensors in warehouses and trucks (the default), wind turbines on a wind farm, greenhouses, or office buildings, and accept their own. If they have their own devices or readings, ask how the readings arrive and use them instead of the simulator and generated history.
 2. **What is the business called?** Suggest a name that fits their answer to the first question, and use Northwind Cold Storage if they keep the default. The name appears in the header, the page title and the README.
@@ -158,6 +158,10 @@ Build only what the person chose.
 - `npx rayfin up` deploys it, and `npx rayfin up status` confirms it.
 
 For Azure or Fabric, the README says how to deploy, how to tear it down, and what it costs at rest.
+
+## Run record
+
+When the app runs, write how to set it up, start it and check it to `.azuresql/quickstart.json`: `tasks.setup`, `tasks.run`, `tasks.check` and `appUrl`. Create the file if it is missing, and keep every key already in it. Make the check command run the items of Check your work and write one result per item, in the same order, to `.azuresql/checks.json` as `{ "items": [{ "index": 0, "status": "pass", "detail": "" }] }`, where `status` is `pass` or `fail` and `detail` says briefly what failed. Neither file holds a password or a connection string.
 
 ## Safety
 

@@ -1,0 +1,26 @@
+{%- comment -%}
+  Build a SQL app on the home page (W10): one line, the three Start here
+  tiles, and a link to the whole gallery. It brings its own stylesheet and the
+  tiles' script, so the home layout only includes this file.
+{%- endcomment -%}
+{%- assign c = site.data.sqlapp.catalog %}
+{%- assign start = c.collections | where: 'id', 'start-here' | first %}
+<link rel="stylesheet" href="{{ '/assets/css/sqlapp.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+<section class="sa sa-strip" id="build-a-sql-app" aria-labelledby="sa-strip-h" data-sa-base="{{ '/' | relative_url }}" data-sa-catalog="{{ '/templates/catalog.json' | relative_url }}">
+  <div class="wrap">
+    <div class="sa-strip-head">
+      <div>
+        <h2 id="sa-strip-h">Build a SQL app</h2>
+        <p>Pick a template and copy one prompt. Your coding agent builds the app on Azure SQL, on your machine first.</p>
+      </div>
+      <a class="sa-btn sa-btn-s" href="{{ '/templates/' | relative_url }}" data-event="site/action" data-event-action="pathSelected" data-event-path-id="sqlapp-gallery">Browse all {{ c.items | size }} templates{% include sqlapp-icon.html name="arrow" size=16 %}</a>
+    </div>
+    <div class="sa-grid sa-grid-coll">
+      {%- for id in start.items %}{% assign t = c.items | where: 'id', id | first %}
+      {% include sqlapp-tile.html t=t prefix='home-' %}
+      {%- endfor %}
+    </div>
+  </div>
+  <p class="sa-vh" id="sa-live" role="status" aria-live="polite"></p>
+</section>
+<script type="module" src="{{ '/assets/js/sqlapp/strip.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
