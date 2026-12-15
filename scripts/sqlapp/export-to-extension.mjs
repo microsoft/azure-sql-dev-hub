@@ -74,6 +74,15 @@ writeFileSync(
     `export const catalogSnapshot: Catalog = ${JSON.stringify(catalog, null, 4)};\n`,
 );
 
+// An old extension can continue reading catalog.generated.ts unchanged.
+const browser = JSON.parse(readFileSync(join(hub, "_data", "sqlapp", "browser.json"), "utf8"));
+writeFileSync(
+  join(sharedDir, "browser.generated.ts"),
+  header("_data/sqlapp/browser.json") +
+    "/* eslint-disable */\n" +
+    `export const browserSnapshot = ${JSON.stringify(browser, null, 4)} as const;\n`,
+);
+
 // 4. Briefs the catalog points at.
 const briefs = new Set([catalog.genericBrief, catalog.ideas.brief]);
 for (const i of catalog.items) if (i.brief) briefs.add(i.brief);

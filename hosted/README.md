@@ -26,6 +26,14 @@ Use `npx playwright install chromium firefox webkit`, `npm run build` and `npm r
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
 
+## Try the Developer Hub gallery
+
+The public site offers the editor only when the site owner has set `sqlapp_workspace` to a trusted HTTPS origin and published an eligible release. To test locally, run `npm ci` and `npm run build:site -- --workspace` at the repository root with Ruby, Bundler and the gems installed. The flag uses `hosted/hub.local.yml` with analytics disabled. Run `npm run check:links`. From this directory run `npm run serve:hub` alongside `npm start`. Open [Templates](http://127.0.0.1:4175/templates/) and choose **Runs in browser**. Select the task board and try Browser, VS Code and Prompt. The existing desktop prompt and its Next.js stack are separate from this preview.
+
+`npm run test:hub` exercises the generated site, including history, offline links, keyboard focus, phone controls and the launch URL. It can start the local servers as needed. To check a staged project site, supply its `HUB_REPOSITORY` containing `_site` and a loopback `HUB_URL` including the base path. Set `SITE_BASEURL` to that path when running the link checker.
+
+The versioned descriptor in `_data/sqlapp/browser.json` names the browser package and its [evidence](docs/task-board-react-dab-1.0.0.md). Disable it by setting its status to `disabled` and rebuilding the Hub. An empty workspace origin has the same effect. The v1 catalog and VS Code prompt remain available. Remove a compromised package at the editor origin as well.
+
 ## Local release checks
 
 Install Chromium with `npx playwright install chromium` before the parity check. The test compares an esbuild fixture bundle and a Vite build with a fixed clock. Screenshots are in `.cache/parity`. The export check uses npm and the .NET 10 SDK in a separate fresh directory. To run the generated app directly, see [the task board](templates/task-board/react-dab/README.md).

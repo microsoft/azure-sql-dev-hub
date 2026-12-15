@@ -14,10 +14,10 @@ export function origin(value: string) {
 export function settings(hash: string, env = process.env): Deployment {
   const workspace = origin(env.WORKSPACE_ORIGIN || "http://127.0.0.1:4173");
   const preview = origin(env.PREVIEW_ORIGIN || "http://127.0.0.1:4174");
-  const hub = env.HUB_URL || "https://microsoft.github.io/azure-sql-dev-hub/";
+  const local = workspace.startsWith("http://127.0.0.1:");
+  const hub = env.HUB_URL || (local ? "http://127.0.0.1:4175/" : "https://microsoft.github.io/azure-sql-dev-hub/");
   const url = new URL(hub);
   origin(url.origin);
-  const local = workspace.startsWith("http://127.0.0.1:");
   if (
     !hub.endsWith("/") ||
     url.search ||

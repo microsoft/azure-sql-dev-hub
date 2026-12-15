@@ -14,6 +14,9 @@ baseurl: ""
 url: "http://localhost:4000"
 repo: "https://github.com/microsoft/azure-sql-dev-hub"
 
+# Set to the approved workspace's HTTPS origin only after publishing the package and evidence.
+sqlapp_workspace: ""
+
 # Sites this hub points at. Kept here so a link change is one edit, not twelve.
 container_repo: "https://github.com/microsoft/azure-sql-database-container"
 skills_catalog: "https://github.com/microsoft/azure-sql-database-container/tree/main/skills"

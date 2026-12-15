@@ -11,6 +11,8 @@ import { readdirSync, statSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 
 const SITE = '_site';
+// Match the Pages path when validating a project site in a staged build.
+const base = (process.env.SITE_BASEURL || '').replace(/\/$/, '');
 
 if (!existsSync(SITE)) {
   console.error(`x ${SITE} does not exist. Run "bundle exec jekyll build" first.`);
@@ -78,7 +80,11 @@ for (const file of htmlFiles(SITE)) {
     const path = pathPart.split('?')[0];
     let resolved;
     if (path.startsWith('/')) {
-      resolved = path;
+      if (base && path !== base && !path.startsWith(base + '/')) {
+        problems.push(`${file}: link outside ${base} ${url}`);
+        continue;
+      }
+      resolved = path.slice(base.length) || '/';
     } else {
       const dir = dirname(file).slice(SITE.length).replace(/\\/g, '/');
       resolved = (dir + '/' + path).replace(/\/{2,}/g, '/');

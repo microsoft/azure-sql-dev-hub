@@ -35,6 +35,8 @@ function init() {
   const qx = q.parentElement.querySelector(".sa-q-x");
   const sort = document.getElementById("sa-sort");
   const facetBtns = [...document.querySelectorAll("[data-sa-facet]")];
+  const browser = document.getElementById("sa-browser");
+  const any = document.querySelector("[data-sa-any]");
   const sheetBtn = document.querySelector("[data-sa-sheet]");
 
   const GROUPS = {
@@ -74,6 +76,14 @@ function init() {
     emptyEl.hidden = n !== 0;
     startEl.hidden = !core.isUnfiltered(state);
 
+    if (browser) {
+      const on = !!state.facets.browser;
+      browser.setAttribute("aria-pressed", String(on));
+      browser.querySelector(".sa-n").textContent = core.facetCounts(catalog, state).browser.preview ?? 0;
+      emptyEl.querySelector("[data-sa-none]").textContent = on
+        ? "No templates run in the browser for these filters." : "No templates match those filters.";
+      any.hidden = !on;
+    }
     const cats = core.categoryCounts(catalog, state);
     for (const p of pills) {
       const id = p.dataset.saCat;
@@ -102,7 +112,10 @@ function init() {
 
     const query = core.encodeFilterState(state);
     const url = location.pathname + (query ? `?${query}` : "") + location.hash;
-    if (url !== location.pathname + location.search + location.hash) history.replaceState(null, "", url);
+    if (url !== location.pathname + location.search + location.hash) {
+      if (opts.push) history.pushState(null, "", url);
+      else history.replaceState(history.state, "", url);
+    }
 
     if (opts.announce && n !== lastCount) announce(core.plural(n, "template"));
     lastCount = n;
@@ -160,6 +173,32 @@ function init() {
     if (list.size) state.facets[facet] = [...list];
     else delete state.facets[facet];
   }
+
+  browser?.addEventListener("click", () => {
+    toggleValue("browser", "preview", !state.facets.browser);
+    render({ announce: true, push: true });
+    track({ action: "pathSelected", actionLocation: "other", pathId: "sqlapp-filter-browser" });
+  });
+  any?.addEventListener("click", () => {
+    toggleValue("browser", "preview", false);
+    render({ announce: true, push: true });
+    browser.focus();
+  });
+  window.addEventListener("popstate", () => {
+    state = core.decodeFilterState(catalog, location.search);
+    render({ announce: true });
+  });
+  root.addEventListener("click", (event) => {
+    const target = event.target.closest("a[data-sa-workspace], .sa-tlink, .sa-details");
+    if (target?.closest(".sa-tile")?.id) {
+      history.replaceState({ tile: target.closest(".sa-tile").id, action: target.dataset.saWorkspace ? "workspace" : "details" }, "");
+    }
+  });
+  function restoreTileFocus() {
+    const tile = document.getElementById(history.state?.tile);
+    if (tile && !tile.hidden) tile.querySelector(history.state.action === "workspace" ? "[data-sa-workspace]" : ".sa-tlink")?.focus({ preventScroll: true });
+  }
+  window.addEventListener("pageshow", () => requestAnimationFrame(restoreTileFocus));
 
   function clearFilters() {
     state.facets = {};
@@ -364,6 +403,7 @@ function init() {
       ["For", ["for"]], ["Level", ["level"]], ["Stack", ["language", "framework"]], ["SQL feature", ["sqlFeature"]],
       ["Start with", ["start"]], ["Runs on", ["runsOn"]], ["Deploys to", ["deploysTo"]], ["Verified with", ["verifiedWith"]],
     ];
+    if (browser) sections.unshift(["Browser", ["browser"]]);
     const updaters = [];
     for (const [label, ids] of sections) {
       const acc = document.createElement("details");
@@ -455,6 +495,34 @@ function init() {
   function ideaReady() {
     return ta.value.trim().length >= min;
   }
+  const find = document.getElementById("sa-find");
+  const match = document.getElementById("sa-match");
+  function selectMatch(hits, selected, focus) {
+    const hit = hits[selected];
+    if (!hit) {
+      match.hidden = true;
+      closest.textContent = "No close match yet. Try a few words about the app you need.";
+      closest.hidden = false;
+      if (focus) closest.focus();
+      return;
+    }
+    closest.hidden = false;
+    closest.innerHTML = `<b>Closest templates</b> ${hits.map((h, i) => `<button type="button" class="sa-chip" aria-pressed="${i === selected}">${esc(h.title)}</button>`).join(" ")}`;
+    const choices = [...closest.querySelectorAll("button")];
+    choices.forEach((button, i) => button.addEventListener("click", () => selectMatch(hits, i, true)));
+    const descriptor = JSON.parse(root.dataset.saBrowser || "null");
+    const link = core.workspaceLink(root.dataset.saOrigin, descriptor, hit.id, "agent");
+    match.innerHTML = `<a class="sa-link" href="${esc(pageUrl(`templates/${hit.id}/`))}">View ${esc(hit.title)}</a>`;
+    if (link) {
+      match.innerHTML += `<a class="sa-btn sa-btn-p" referrerpolicy="no-referrer" href="${esc(link)}">Build with an agent</a><small>Describe your change in the workspace. Your idea stays on this page.</small>`;
+    }
+    match.hidden = false;
+    if (focus) choices[selected].focus();
+  }
+  find?.addEventListener("click", () => {
+    clearTimeout(closestTimer);
+    selectMatch(ta.value.trim().length >= 3 ? core.closestTemplates(catalog, ta.value, 3) : [], 0, true);
+  });
   let closestTimer = 0;
   function onIdea() {
     ta.style.height = "auto";
@@ -470,6 +538,8 @@ function init() {
     clearTimeout(closestTimer);
     closestTimer = window.setTimeout(() => {
       const hits = ta.value.trim().length >= 3 ? core.closestTemplates(catalog, ta.value, 3) : [];
+      if (find && hits.length) return selectMatch(hits, 0, false);
+      if (match) match.hidden = true;
       closest.hidden = hits.length === 0;
       closest.innerHTML = hits.length
         ? `<b>Closest templates:</b>${hits.map((h, i) => `<a href="${esc(pageUrl(`templates/${h.id}/`))}">${esc(h.title)}</a>${i < hits.length - 1 ? "," : ""}`).join("")}`
@@ -530,4 +600,6 @@ function init() {
   }));
 
   render();
+  // With a cold catalog load, pageshow may have already fired.
+  requestAnimationFrame(restoreTileFocus);
 }

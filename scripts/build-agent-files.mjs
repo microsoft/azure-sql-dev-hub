@@ -25,7 +25,7 @@ import yaml from 'js-yaml';
 const SITE = '_site';
 // 404.md is the not-found page: no twin, and not part of the site's content.
 const SKIP_FILES = new Set(['README.md', 'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'SUPPORT.md', '404.md']);
-const SKIP_DIRS = new Set(['_site', '_includes', '_layouts', '__pycache__', 'docs', 'runs', 'scripts', 'node_modules', '.github', '.git', 'assets', 'vendor', '.jekyll-cache', 'outputs', 'eval']);
+const SKIP_DIRS = new Set(['_site', '_includes', '_layouts', '__pycache__', 'docs', 'hosted', 'tests', 'runs', 'scripts', 'node_modules', '.github', '.git', 'assets', 'vendor', '.jekyll-cache', 'outputs', 'eval']);
 
 // Reading order for llms-full.txt. Anything discovered but not listed appends
 // alphabetically, so a new page is never silently dropped.
@@ -261,6 +261,8 @@ function homeToMarkdown(d) {
 // written here from the same catalog and the same core. Links are relative, so
 // they hold under any baseurl; a brief is linked only when it is published.
 function sqlappTwins(catalog, core, published) {
+  const sidecar = `${SITE}/templates/browser.json`;
+  const browser = existsSync(sidecar) ? JSON.parse(readFileSync(sidecar, 'utf8')) : null;
   const label = (list, id) => core.labelOf(catalog, list, id);
   const labels = (list, ids) => (ids || []).map((id) => label(list, id));
   const join = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs[xs.length - 1]}`);
@@ -282,6 +284,8 @@ function sqlappTwins(catalog, core, published) {
       `- Stack: ${item.stack.label}${(item.alsoGenerate || []).length ? `. Your coding agent can also generate it in ${join(labels('languages', item.alsoGenerate))}, not verified.` : ''}`,
       `- Level: ${label('levels', item.level)}`,
     ];
+    const preview = core.browserVariant(browser, item.id);
+    if (preview) out.push(`- Browser preview: ${preview.stack}. [Open the workspace](./#start) with sample data.`);
     if ((item.sqlFeatures || []).length) out.push(`- SQL features: ${labels('sqlFeatures', item.sqlFeatures).join(', ')}`);
     out.push(`- Start with: Generate from the brief${core.hasPlannedStarter(item) ? ' (Starter code is coming soon)' : core.hasStarter(item) ? ', or Starter code' : ''}`);
     out.push(`- Runs on: ${labels('runsOn', core.itemFacetValues(item).runsOn).join(', ')}`);
@@ -304,6 +308,9 @@ function sqlappTwins(catalog, core, published) {
       '',
       'The whole catalog as JSON, for tools: [catalog.json](catalog.json).', '',
     );
+    if (core.browserVariant(browser, 'task-board')) {
+      out.push('Try a [browser preview](task-board/#start) with sample data. The [browser catalog](browser.json) lists supported packages.', '');
+    }
     const start = core.collectionItems(catalog, 'start-here');
     if (start.length) {
       out.push('## Start here', '', ...start.map((i) => `- [${i.title}](${i.id}/index.md): ${i.tagline}.`), '');

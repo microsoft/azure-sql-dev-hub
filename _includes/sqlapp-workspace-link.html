@@ -1,0 +1,5 @@
+{%- comment -%}Only the site operator sets the workspace origin. Keep user text out of this link.{%- endcomment -%}
+<a class="sa-btn {% if include.agent %}sa-btn-s{% else %}sa-btn-p{% endif %}{% if include.mobile %} sa-workspace-mobile{% endif %}" href="{{ site.sqlapp_workspace | escape }}/?template={{ include.item.id | url_encode }}&amp;variant={{ include.variant.id | url_encode }}{% if include.agent %}&amp;intent=agent{% endif %}"
+   referrerpolicy="no-referrer" data-sa-workspace="{{ include.item.id }}"
+   data-event="site/action" data-event-action="outboundClicked" data-event-destination-id="sqlapp-{% if include.agent %}agent{% else %}workspace{% endif %}"
+   data-event-destination-type="other" data-event-scenario="{{ include.item.id }}">{% if include.agent %}Build with an agent{% else %}{{ include.label | default: 'Edit in browser' }}{% endif %}</a>

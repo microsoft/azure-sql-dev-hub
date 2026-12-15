@@ -18,6 +18,7 @@ export const FACETS = [
   { id: "framework", label: "Framework and data access", group: "stack" },
   { id: "sqlFeature", label: "SQL feature", group: "main" },
   { id: "start", label: "Start with", group: "more" },
+  { id: "browser", label: "Browser", group: "more" },
   { id: "runsOn", label: "Runs on", group: "more" },
   { id: "deploysTo", label: "Deploys to", group: "more" },
   { id: "verifiedWith", label: "Verified with", group: "more" },
@@ -146,6 +147,43 @@ export function badges(item) {
 // ---------------------------------------------------------------------------------------------
 // Facets, filtering, search, sort
 
+// Browser releases are independent of the desktop starter. The release registry and
+// publisher are separate from this display selector. A catalog cannot supply a URL.
+export function browserVariant(descriptor, templateId) {
+  if (descriptor?.schema !== 1 || !Array.isArray(descriptor.items) || descriptor.items.length !== 1) return null;
+  const entry = descriptor.items[0];
+  if (templateId !== "task-board" || entry?.id !== templateId || !Array.isArray(entry.variants) || entry.variants.length !== 1) return null;
+  const v = entry.variants[0];
+  if (v?.id !== "react-dab" || v.status !== "preview" || v.release !== "task-board/react-dab/1.0.0" ||
+      v.evidenceId !== "task-board-react-dab-1.0.0" || typeof v.stack !== "string" || !v.stack.trim() || v.stack.length > 100 ||
+      !Array.isArray(v.capabilities) || !["design", "code", "fixtures"].every((c) => v.capabilities.includes(c))) return null;
+  return { id: v.id, release: v.release, stack: v.stack, evidenceId: v.evidenceId };
+}
+
+/** Join the optional browser sidecar without mutating the v1 catalog or changing prompt defaults. */
+export function withBrowser(catalog, descriptor) {
+  return { ...catalog, items: catalog.items.map(({ browser: ignored, ...item }) => {
+    const browser = browserVariant(descriptor, item.id);
+    return browser ? { ...item, browser } : item;
+  }) };
+}
+
+/** The host supplies an operator-approved origin. No app name, free text or provider data. */
+export function workspaceLink(origin, descriptor, templateId, intent = "edit") {
+  const v = browserVariant(descriptor, templateId);
+  if (!v || !["edit", "agent"].includes(intent)) return null;
+  try {
+    const u = new URL(origin);
+    if (u.origin !== origin || (u.protocol !== "https:" && !(u.protocol === "http:" && u.hostname === "127.0.0.1"))) return null;
+    u.searchParams.set("template", templateId);
+    u.searchParams.set("variant", v.id);
+    if (intent === "agent") u.searchParams.set("intent", intent);
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
 /** The facet values an item has, keyed by facet id. */
 export function itemFacetValues(item) {
   const runsOn = item.requires && item.requires.azure ? ["free"] : ["local", "free"];
@@ -154,7 +192,8 @@ export function itemFacetValues(item) {
     for: item.for || [],
     level: [item.level],
     language: [item.stack.language],
-    framework: item.stack.frameworks || [],
+    framework: [...new Set([...(item.stack.frameworks || []), ...(item.browser ? ["react", "dab"] : [])])],
+    browser: item.browser ? ["preview"] : [],
     sqlFeature: item.sqlFeatures || [],
     start: item.starter ? ["starter", "generate"] : ["generate"],
     runsOn,
@@ -173,6 +212,7 @@ export function facetValues(catalog, facetId) {
     case "framework": return t.frameworks;
     case "sqlFeature": return t.sqlFeatures;
     case "start": return t.startModes;
+    case "browser": return catalog.items.some((item) => item.browser) ? [{ id: "preview", label: "Runs in browser" }] : [];
     case "runsOn": return t.runsOn;
     case "deploysTo": return t.deploysTo;
     case "verifiedWith":
@@ -201,7 +241,7 @@ function normalizeQuery(q) {
 /** The text a search runs over: title, tagline, stack, SQL features, category. */
 export function searchText(catalog, item) {
   const feats = (item.sqlFeatures || []).map((f) => labelOf(catalog, "sqlFeatures", f));
-  return [item.title, item.tagline, item.stack.label, labelOf(catalog, "categories", item.category), ...feats, item.promptBar]
+  return [item.title, item.tagline, item.stack.label, item.browser?.stack || "", labelOf(catalog, "categories", item.category), ...feats, item.promptBar]
     .join(" ")
     .toLowerCase();
 }
@@ -215,6 +255,7 @@ export function matchesQuery(catalog, item, q) {
 
 function matchesFacets(item, facets, skipFacet) {
   const values = itemFacetValues(item);
+  if (item.browser && facets?.browser?.includes("preview") && skipFacet !== "browser") values.framework = ["react", "dab"];
   for (const [facet, chosen] of Object.entries(facets || {})) {
     if (facet === skipFacet || !chosen || chosen.length === 0) continue;
     const have = values[facet] || [];
@@ -256,7 +297,7 @@ export function facetCounts(catalog, state) {
     );
     const counts = {};
     for (const v of facetValues(catalog, f.id)) {
-      counts[v.id] = base.filter((i) => (itemFacetValues(i)[f.id] || []).includes(v.id)).length;
+      counts[v.id] = base.filter((i) => matchesFacets(i, { ...state.facets, [f.id]: [v.id] })).length;
     }
     out[f.id] = counts;
   }

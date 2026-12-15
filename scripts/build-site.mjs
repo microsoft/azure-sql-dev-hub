@@ -7,6 +7,12 @@ const serve = process.argv.includes("--serve");
 const jekyllArgs = serve
   ? ["serve", "--baseurl", "", "--host", process.env.JEKYLL_HOST || "127.0.0.1", "--livereload", "--force_polling"]
   : ["build"];
+if (process.argv.includes("--workspace")) {
+  if (telemetryPreview || process.env.JEKYLL_ENV === "production") {
+    throw new Error("The loopback workspace is only for local development");
+  }
+  jekyllArgs.push("--config", "_config.yml,hosted/hub.local.yml");
+}
 const rubyCompatibility = [
   "class Object",
   "  def tainted?; false; end unless method_defined?(:tainted?)",

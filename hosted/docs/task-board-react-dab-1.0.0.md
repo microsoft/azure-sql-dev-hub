@@ -1,0 +1,18 @@
+# Task board browser preview 1.0.0
+
+This preview runs on synthetic data. Its evidence ID identifies the set of checks below. Deployment targets remain empty until hosted qualification. Build output uses an embedded file digest so the host only loads its own packaged version.
+
+| Local evidence | How to reproduce |
+| --- | --- |
+| Eligible package, restricted file list, deterministic bytes, unsupported model changes and protocol checks | `npm run check` and `npm test` |
+| Browser behavior, package corruption, local edits, storage denial, concurrent draft recovery, compiler restart and accessibility | `npm run build` and `npm run test:browser` |
+| Vite and preview renderer parity with a fixed clock | `npm run test:parity` |
+| Clean customization, install, tests and package build | `npm run test:export` |
+| SQL Server 2022 and DAB including migrations, permissions, identity guard, ownership, replay and concurrency | `npm run test:sql` |
+| Server-rendered gallery, supported stacks, mobile entry, keyboard return and handoff | Hub `npm test`, `npm run build:site -- --workspace`, `npm run check:links` and hosted `npm run test:hub` |
+
+On 15 December 2026 the local checks covered Chromium, Firefox and WebKit for the workspace and Chromium for the Hub at the site root and a project base path. The local SQL tests use a simulated ingress proxy, loopback SQL authentication and synthetic users.
+
+## Before enabling a public origin
+
+Repeat these checks on the proposed immutable commit, archive its package digest and test results, and perform accessibility and device review. Confirm headers, separate origins, ability to withdraw the release and correct privacy configuration on the deployed hosts. Verify GitHub App consent and least-privilege access separately. Require the Azure test profile to pass real subscription, human approval, identity, network, quota, cold-start, rollback and cleanup checks before offering a deployment action.

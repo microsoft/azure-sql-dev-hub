@@ -197,7 +197,7 @@ function init() {
     clearTimeout(lateTimer);
     hideAll();
     actions.hidden = false;
-    if (focus) mainCopy.focus();
+    if (focus) (actions.querySelector(".sa-split").hidden ? actions.querySelector("[data-sa-vscode]") : mainCopy).focus();
   }
   function showCoach() {
     hideAll();
@@ -309,6 +309,35 @@ function init() {
     } catch (e) {
       console.warn("[sqlapp] data model diagram", e);
     }
+  }
+
+  // Use the existing form for both desktop paths. The browser works with a
+  // separate stack and sample data and never reads the prompt or business name.
+  const modes = [...document.querySelectorAll('input[name="sa-mode"]')];
+  if (modes.length) {
+    const stack = $("[data-sa-stack-label]");
+    const browserLabel = stack.textContent;
+    const changeMode = () => {
+      const mode = modes.find((input) => input.checked)?.value || "browser";
+      const inBrowser = mode === "browser";
+      const code = mode === "vscode";
+      stack.textContent = inBrowser ? browserLabel : item.stack.label;
+      $("[data-sa-browser-start]").hidden = !inBrowser;
+      $("[data-sa-other-start]").hidden = inBrowser;
+      $(".sa-workspace-mobile").hidden = !inBrowser;
+      $("[data-sa-mobile-code]").hidden = !code;
+      mCopy.hidden = inBrowser || code;
+      const launch = actions.querySelector("[data-sa-vscode]");
+      launch.hidden = !code;
+      launch.classList.toggle("sa-desk", !code);
+      launch.classList.toggle("sa-btn-p", code);
+      launch.classList.toggle("sa-btn-s", !code);
+      actions.querySelector(".sa-split").hidden = code;
+      showActions(false);
+    };
+    if (location.hash === "#prompt") modes.find((input) => input.value === "prompt").checked = true;
+    modes.forEach((input) => input.addEventListener("change", changeMode));
+    changeMode();
   }
 
   // The prompt bar on tiles links here at #prompt; show the composed prompt there.

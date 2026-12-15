@@ -1,0 +1,6 @@
+---
+layout: null
+sitemap: false
+---
+{% include sqlapp-browser.html %}
+{% if sa_live %}{{ site.data.sqlapp.browser | jsonify }}{% else %}{"schema":1,"items":[]}{% endif %}

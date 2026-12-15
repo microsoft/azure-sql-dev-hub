@@ -39,6 +39,25 @@
 :where(.sa) :is(ul,ol){margin:0;padding:0}
 :where(.sa) :where(button,input,select,textarea){font:inherit;color:inherit}
 .sa [hidden]{display:none!important}
+.sa .sa-flag-live{background:var(--accent);color:var(--on-accent)}
+.sa-edit-actions{grid-row:6;display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;position:relative;z-index:1}
+.sa-edit-actions .sa-btn{padding-inline:12px}
+.sa .sa-browser-filter[aria-pressed=true]{background:var(--bg-muted);color:var(--accent);border-color:var(--accent)}
+.sa-match{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px}
+.sa-match small{font-size:13px;color:var(--text-2)}
+.sa-mode{min-width:0;margin:0;padding:0;border:0}
+.sa-mode legend,.sa-browser-start h3{font-size:14px;font-weight:600}
+.sa-mode .sa-seg{display:flex;margin-top:6px}
+.sa-mode .sa-seg-o{flex:1;padding-inline:3px}
+.sa-browser-start,.sa-other-start{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sa-browser-start p{font-size:14px;line-height:1.5;color:var(--text-2)}
+.sa-browser-start h3{margin:4px 0 -8px}
+.sa-browser-start .sa-help{font-size:13px}
+@media(max-width:950px){
+  .sa-idea-box:has(#sa-find){flex-direction:column;align-items:stretch}
+  .sa-idea-act:has(#sa-find){flex-wrap:wrap}
+  .sa-idea-act #sa-find{min-width:max-content}
+}
 .sa [id]{scroll-margin-top:calc(var(--sa-top) + 24px)}
 .sa-vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 :root:not(.js) [data-js-only]{display:none!important}

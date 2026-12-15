@@ -3,6 +3,7 @@
   tiles, and a link to the whole gallery. It brings its own stylesheet and the
   tiles' script, so the home layout only includes this file.
 {%- endcomment -%}
+{% include sqlapp-browser.html %}
 {%- assign c = site.data.sqlapp.catalog %}
 {%- assign start = c.collections | where: 'id', 'start-here' | first %}
 <link rel="stylesheet" href="{{ '/assets/css/sqlapp.css' | relative_url }}?v={{ site.time | date: '%s' }}">
@@ -11,7 +12,7 @@
     <div class="sa-strip-head">
       <div>
         <h2 id="sa-strip-h">Build a SQL app</h2>
-        <p>Pick a template and copy one prompt. Your coding agent builds the app on Azure SQL, on your machine first.</p>
+        <p>{% if sa_live %}Try a template in your browser with sample data, or copy a prompt for your coding agent.{% else %}Pick a template and copy one prompt. Your coding agent builds the app on Azure SQL, on your machine first.{% endif %}</p>
       </div>
       <a class="sa-btn sa-btn-s" href="{{ '/templates/' | relative_url }}" data-event="site/action" data-event-action="pathSelected" data-event-path-id="sqlapp-gallery">Browse all {{ c.items | size }} templates{% include sqlapp-icon.html name="arrow" size=16 %}</a>
     </div>

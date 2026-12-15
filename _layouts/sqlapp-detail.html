@@ -8,6 +8,7 @@
   the Start card's options, the composed prompt, copy, the handoff coach, the
   VS Code hand-off and the prompt cards, all through sqlapp-core.mjs.
 {%- endcomment -%}
+{% include sqlapp-browser.html %}
 {%- assign c = site.data.sqlapp.catalog %}
 {%- assign t = c.items | where: 'id', page.template_id | first %}
 {%- assign months = 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec' | split: ',' %}
@@ -20,6 +21,8 @@
 <body class="sa-body" data-view="sqlappDetail" data-scenario="{{ page.template_id }}">
 {% include nav.html %}
 {%- if t %}
+{%- assign runs = false %}
+{%- if sa_live and sa_package.id == t.id %}{% assign runs = true %}{% endif %}
 {%- assign d = t.detail %}
 {%- assign cat = c.taxonomy.categories | where: 'id', t.category | first %}
 {%- assign lv = c.taxonomy.levels | where: 'id', t.level | first %}
@@ -45,7 +48,7 @@
       <header class="sa-dhead">
         <h1>{{ t.title }}</h1>
         <p class="sa-dtag">{{ t.tagline }}</p>
-        <p class="sa-dmeta"><span>{{ t.stack.label }}</span><span class="sa-level" data-dots="{{ lv.dots }}"><span class="sa-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ lv.label }}</span></p>
+        <p class="sa-dmeta"><span data-sa-stack-label>{% if runs %}{{ sa_release.stack | escape }}{% else %}{{ t.stack.label }}{% endif %}</span><span class="sa-level" data-dots="{{ lv.dots }}"><span class="sa-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ lv.label }}</span></p>
         <ul class="sa-dchips" aria-label="SQL features and badges">
           {%- for f in t.sqlFeatures %}{% assign fl = c.taxonomy.sqlFeatures | where: 'id', f | first %}
           <li class="sa-feat">{{ fl.label | default: f }}</li>
@@ -54,7 +57,7 @@
           {%- if t.status == 'preview' %}<li class="sa-badge sa-badge-o">Preview</li>{% endif %}
           {%- if t.requires.aiModel %}<li class="sa-badge">{% include sqlapp-icon.html name="info" size=15 %}Needs an AI model</li>{% endif %}
           {%- if t.requires.azure %}<li class="sa-badge">{% include sqlapp-icon.html name="info" size=15 %}Needs Azure</li>{% endif %}
-          {%- if t.verified %}<li class="sa-badge sa-badge-v">{% include sqlapp-icon.html name="check" size=15 %}Verified {{ vmonth }}</li>{% endif %}
+          {%- if runs %}<li class="sa-badge sa-badge-f">Runs in browser</li>{% elsif t.verified %}<li class="sa-badge sa-badge-v">{% include sqlapp-icon.html name="check" size=15 %}Verified {{ vmonth }}</li>{% endif %}
         </ul>
       </header>
 
@@ -70,8 +73,30 @@
       <aside class="sa-start" id="start" aria-labelledby="sa-start-h">
         <div class="sa-card">
           <h2 id="sa-start-h">Start</h2>
+          {%- if runs %}
+          <fieldset class="sa-mode" data-js-only>
+            <legend>Start in</legend>
+            <div class="sa-seg">
+              <label class="sa-seg-o"><input type="radio" name="sa-mode" value="browser" checked><span>Browser</span></label>
+              <label class="sa-seg-o"><input type="radio" name="sa-mode" value="vscode"><span>VS Code</span></label>
+              <label class="sa-seg-o"><input type="radio" name="sa-mode" value="prompt"><span>Prompt</span></label>
+            </div>
+          </fieldset>
+          <div class="sa-browser-start" data-sa-browser-start>
+            <p>Try it here without signing in. GitHub is needed to save or use a hosted agent.</p>
+            <h3>Stack</h3>
+            <p>{{ sa_release.stack | escape }}</p>
+            <p class="sa-help">VS Code and prompts use {{ t.stack.label }}.</p>
+            <h3>Sample data</h3>
+            <p>Explore the Contoso board with sample tasks, projects and members. You can change the name in the workspace.</p>
+            {% include sqlapp-workspace-link.html item=t variant=sa_release label="Open workspace" %}
+            {% include sqlapp-workspace-link.html item=t variant=sa_release agent=true %}
+            <p class="sa-help">No installs or Azure subscription needed to start. Preview 1.0.0 uses sample data in this browser.</p>
+          </div>
+          {%- endif %}
           <p class="sa-nojs-only sa-help">Copy the prompt from this page's <a href="{{ twin }}">Markdown version</a> and paste it into your coding agent in an empty folder.</p>
 
+          {%- if runs %}<div class="sa-other-start" data-sa-other-start hidden>{% endif %}
           <form class="sa-form" data-sa-form data-js-only>
             {%- if t.starter %}
             <fieldset class="sa-field">
@@ -100,7 +125,7 @@
 
             <div class="sa-field">
               <label class="sa-label" for="sa-bn">Business name</label>
-              <input class="sa-input" id="sa-bn" type="text" maxlength="40" value="{{ t.sampleBusiness | escape }}" autocomplete="organization" aria-describedby="sa-bn-help">
+              <input class="sa-input" data-clarity-mask="true" id="sa-bn" type="text" maxlength="40" value="{{ t.sampleBusiness | escape }}" autocomplete="organization" aria-describedby="sa-bn-help">
               <p class="sa-help" id="sa-bn-help">Up to 40 characters. Shown on every page of the app.</p>
             </div>
 
@@ -211,6 +236,7 @@
             <p class="sa-vline">{% include sqlapp-icon.html name="check" size=14 %}<span data-sa-vline>Verified {{ vmonth }} with {% assign vn = t.verified.agents.size %}{% for a in t.verified.agents %}{{ c.verifiedAgentLabels[a] | default: a }}{% if forloop.rindex == 2 and vn > 2 %}, and {% elsif forloop.rindex == 2 %} and {% elsif forloop.last == false %}, {% endif %}{% endfor %}</span></p>
           </div>
           {%- endif %}
+          {%- if runs %}</div>{% endif %}
         </div>
       </aside>
 
@@ -325,7 +351,11 @@
   </div>
 
   <div class="sa-mbar" data-js-only>
-    <button class="sa-btn sa-btn-p" type="button" data-sa-mcopy
+    {%- if runs %}
+    {% include sqlapp-workspace-link.html item=t variant=sa_release mobile=true label="Open workspace" %}
+    <a class="sa-btn sa-btn-p" data-sa-vscode data-sa-mobile-code hidden target="_blank" rel="noopener">Open in VS Code</a>
+    {%- endif %}
+    <button class="sa-btn sa-btn-p" type="button" data-sa-mcopy{% if runs %} hidden{% endif %}
             data-event="site/action" data-event-action="copyPrompt" data-event-action-location="scenario"
             data-event-scenario="{{ t.id }}">{% include sqlapp-icon.html name="copy" size=16 %}<span>Copy prompt</span></button>
     <button class="sa-btn sa-btn-s" type="button" data-sa-share hidden>{% include sqlapp-icon.html name="share" size=16 %}<span>Share</span></button>

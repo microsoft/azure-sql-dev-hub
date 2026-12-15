@@ -20,6 +20,10 @@ export function loadCatalog() {
     catalogPromise = fetch(root.dataset.saCatalog, { credentials: "same-origin" }).then((r) => {
       if (!r.ok) throw new Error(`catalog ${r.status}`);
       return r.json();
+    }).then((catalog) => {
+      let descriptor;
+      try { descriptor = JSON.parse(root.dataset.saBrowser || "null"); } catch { /* optional sidecar */ }
+      return core.withBrowser(catalog, descriptor);
     });
   }
   return catalogPromise;

@@ -1,0 +1,7 @@
+{%- assign sa_browser = site.data.sqlapp.browser -%}
+{%- assign sa_package = sa_browser.items | where: 'id', 'task-board' | first -%}
+{%- assign sa_release = sa_package.variants | where: 'status', 'preview' | first -%}
+{%- assign sa_live = false -%}
+{%- if site.sqlapp_workspace != '' and site.sqlapp_workspace and sa_browser.schema == 1 and sa_release.release == 'task-board/react-dab/1.0.0' and sa_release.evidenceId == 'task-board-react-dab-1.0.0' and sa_release.id == 'react-dab' -%}
+  {%- assign sa_live = true -%}
+{%- endif -%}
