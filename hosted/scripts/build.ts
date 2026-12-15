@@ -31,6 +31,7 @@ for (const app of ["web", "preview"]) {
     ),
   );
 }
+copyFileSync("apps/web/index.html", "dist/web/github.html");
 writeFileSync("dist/web/starter.json", JSON.stringify({ manifest, files }));
 copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", "dist/web/esbuild.wasm");
 const vendor = "node_modules/monaco-editor/esm/vs";
