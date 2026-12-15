@@ -237,7 +237,11 @@ export class GitHub {
                     : "provider";
         throw new GitHubError(issue, status, response);
       }
-      return obj(await boundedJson(response));
+      const payload = await boundedJson(response);
+      if (/^\/repos\/[^/]+\/[^/]+\/actions\/runs\/[1-9][0-9]*\/approvals$/.test(route)) {
+        return { reviews: list(payload) };
+      }
+      return obj(payload);
     } catch (error) {
       if (error instanceof GitHubError) throw error;
       throw new GitHubError(signal?.aborted || this.#stop.signal.aborted ? "cancel" : "network");

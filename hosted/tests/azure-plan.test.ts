@@ -136,7 +136,7 @@ test("preflight is read-only, counts use, checks region, permissions and identit
   const plan = await approve(input, other, { ...consent, allowCrossRegion: true });
   assert.equal(plan.allowCrossRegion, true);
   assert.notEqual(addresses(other.target).rg, addresses(discovery.target).rg);
-  assert.equal(qualified(repo, other.target), undefined);
+  assert.equal(await qualified(repo, other.target, plan.workflow), undefined);
   assert.equal(
     permits(
       [{ actions: ["Microsoft.*/read"], notActions: ["*/roleAssignments/*"] }],

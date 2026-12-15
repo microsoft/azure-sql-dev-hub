@@ -16,6 +16,8 @@ type Commit = { sha: string; tree: { sha: string }; parents: { sha: string }[]; 
 export interface MockRun {
   id: number;
   started: number;
+  inputs?: Record<string, string>;
+  approval?: string;
   display_title: string;
   workflow_id: number;
   path: string;
@@ -46,6 +48,7 @@ export interface Repository {
   commits: Record<string, Commit>;
   trees: Record<string, Files>;
   runs: MockRun[];
+  ledger?: string;
   pulls: MockPull[];
   tasks: MockTask[];
 }
@@ -187,6 +190,20 @@ export function simulation({
       const { id, default_branch: branch } = repo.meta;
       const action = parts.join("/");
       if (!action) return reply(repo.meta);
+      const ledger = "refs/heads/sql-app-releases";
+      if (action === "git/ref/heads/sql-app-releases" && repo.ledger)
+        return reply({ ref: ledger, object: { sha: repo.ledger, type: "commit" } });
+      if (action === "git/refs" && method === "POST") {
+        if (data.ref !== ledger || repo.ledger || !repo.commits[data.sha]) return reject(422);
+        repo.ledger = data.sha;
+        return reply({ ref: ledger, object: { sha: repo.ledger, type: "commit" } }, 201);
+      }
+      if (action === "git/refs/heads/sql-app-releases" && method === "PATCH") {
+        if (!repo.ledger || data.force !== false || repo.commits[data.sha]?.parents[0]?.sha !== repo.ledger)
+          return reject(409);
+        repo.ledger = data.sha;
+        return reply({ ref: ledger, object: { sha: repo.ledger, type: "commit" } });
+      }
       if (action === "git/ref/heads/" + branch)
         return reply({ ref: "refs/heads/" + branch, object: { sha: repo.head, type: "commit" } });
       if (action === "git/refs/heads/" + branch && method === "PATCH") {
@@ -197,7 +214,7 @@ export function simulation({
       }
       if (action === "git/trees" && method === "POST") {
         const files = { ...repo.trees[data.base_tree] };
-        if (!repo.trees[data.base_tree]) return reject(422);
+        if (data.base_tree !== undefined && !repo.trees[data.base_tree]) return reject(422);
         for (const item of data.tree) {
           if (item.mode !== "100644" || item.type !== "blob" || typeof item.content !== "string")
             return reject(422);
@@ -206,7 +223,8 @@ export function simulation({
         return reply({ sha: await addTree(repo, files) }, 201);
       }
       if (action === "git/commits" && method === "POST") {
-        if (!repo.trees[data.tree] || !repo.commits[data.parents[0]]) return reject(422);
+        if (!repo.trees[data.tree] || (data.parents.length && !repo.commits[data.parents[0]]))
+          return reject(422);
         return reply(await addCommit(repo, data.tree, data.parents, data.message), 201);
       }
       const hash = parts[2];
@@ -222,10 +240,12 @@ export function simulation({
             return reply({ sha: hash, size: hit.size, encoding: "base64", content: base64(files[hit.path]) });
         }
       }
-      if (action.startsWith("actions/workflows/verify.yml")) {
-        const workflow = ".github/workflows/verify.yml";
+      if (["verify.yml", "deploy.yml"].includes(parts[2]) && action.startsWith("actions/workflows/")) {
+        const isDeploy = parts[2] === "deploy.yml";
+        const workflow = ".github/workflows/" + parts[2];
+        const requestedId = isDeploy ? 202 : workflowId;
         if (!contents(repo)[workflow]) return reject();
-        if (!parts[3]) return reply({ id: workflowId, state: "active", path: workflow });
+        if (!parts[3]) return reply({ id: requestedId, state: "active", path: workflow });
         if (parts[3] === "dispatches" && method === "POST") {
           const { inputs, ref } = data;
           if (
@@ -237,8 +257,9 @@ export function simulation({
           const run: MockRun = {
             id: world.next++,
             started: now(),
-            display_title: "Verify " + inputs.publish_id,
-            workflow_id: workflowId,
+            display_title: (isDeploy ? "Deploy " : "Verify ") + inputs.publish_id,
+            workflow_id: requestedId,
+            ...(isDeploy ? { inputs } : {}),
             path: workflow,
             event: "workflow_dispatch",
             head_sha: repo.head,
@@ -248,7 +269,7 @@ export function simulation({
             actor: simulatedOwner,
             triggering_actor: simulatedOwner,
             run_attempt: 1,
-            status: "queued",
+            status: isDeploy ? "waiting" : "queued",
             conclusion: null,
           };
           repo.runs.push(run);
@@ -257,6 +278,7 @@ export function simulation({
         if (parts[3] === "runs") {
           const runs = repo.runs.filter(
             (run) =>
+              run.workflow_id === requestedId &&
               run.head_sha === url.searchParams.get("head_sha") &&
               run.event === url.searchParams.get("event"),
           );
@@ -266,6 +288,27 @@ export function simulation({
       if (action.startsWith("actions/runs/")) {
         const run = repo.runs.find((item) => item.id === Number(parts[2]));
         if (!run) return reject();
+        if (run.inputs) {
+          if (parts[3] === "approvals")
+            return reply(
+              run.approval
+                ? [
+                    {
+                      state: "approved",
+                      comment: run.approval,
+                      environments: [{ name: "sql-app-test" }],
+                      user: { type: "User", id: 202 },
+                    },
+                  ]
+                : [],
+            );
+          if (method === "POST" && parts[3] === "cancel" && !run.conclusion) {
+            run.status = "completed";
+            run.conclusion = "cancelled";
+            return reply({}, 202);
+          }
+          return reply(run);
+        }
         if (parts[3] === "attempts" && parts[4] === String(run.run_attempt) && parts[5] === "jobs") {
           return reply({
             total_count: 1,

@@ -66,6 +66,7 @@ export async function deliver(
   binding: Assignment,
   appCreated: string,
   site: string,
+  expectedTag: string,
   bundle: Bundle,
   previous?: Published,
   rollback?: Published,
@@ -88,6 +89,7 @@ export async function deliver(
     : await transfer(arm, plan, bundle);
   const app = await currentApp(arm, binding);
   ensure(app.created === appCreated, "ownership");
+  ensure(app.resource.etag === expectedTag, "changed");
   guard(app, previous?.receipt);
   await enforceAuth(arm, binding);
   const initial = await repeat(arm, () =>

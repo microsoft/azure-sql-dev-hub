@@ -1,5 +1,7 @@
 !packages/
 !packages/**
+!scripts/release/
+!scripts/release/*.ts
 node_modules/
 dist/
 *.tsbuildinfo

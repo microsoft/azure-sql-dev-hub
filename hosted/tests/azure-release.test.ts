@@ -170,6 +170,7 @@ test("unexpected policies, identities and endpoints stop deployment before handi
     ["moved", "activation"],
     ["origin", "activation"],
     ["revision", "activation"],
+    ["etagDrift", "changed"],
     ["etag", "conflict"],
   ] as const) {
     const provider = newCloud();
@@ -200,6 +201,8 @@ test("unexpected policies, identities and endpoints stop deployment before handi
           return json(data);
         }
         if (p.endsWith("/beginSourceUpload")) {
+          if (scenario === "etagDrift")
+            provider.resources[p.slice(0, -"/beginSourceUpload".length)].etag = "altered";
           const data = await r.json();
           if (scenario === "external") data.uploadUrl = "https://example.org/steal";
           if (scenario === "expired") data.uploadDeadline = "2020-01-01T00:00:00Z";

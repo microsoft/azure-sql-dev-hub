@@ -185,15 +185,22 @@ async function changeAdmin(arm: Arm, binding: Assignment, login: string, tempora
   if (current === expected) return;
   ensure(current === admin(binding, login, !temporary).sid, "ownership");
   const path = addresses(plan).admin;
-  const reply = await arm.request("PUT", path, "sql", { properties });
-  if (reply.response.status === 202) await arm.wait(retrySeconds(reply.response));
+  try {
+    const reply = await arm.request("PUT", path, "sql", { properties });
+    if (reply.response.status === 202) await arm.wait(retrySeconds(reply.response));
+  } catch (e) {
+    // A timeout can mean the change is already in flight. Do not interpret
+    // a single stale read as a successful owner restoration.
+    if (!(e instanceof AzureError) || (!["timeout", "network"].includes(e.issue) && e.status < 500)) throw e;
+    await arm.wait(5);
+  }
   for (let i = 0; i < 60; i++) {
     const sid = await administrator(arm, plan);
     if (sid === expected) return;
     ensure(sid === current, "ownership");
     await arm.wait(5);
   }
-  throw new AzureError("timeout");
+  throw new AzureError("cleanup");
 }
 
 export async function inspectDatabase(

@@ -128,7 +128,8 @@ function match(raw: Record<string, unknown>, repo: Repo, run: Run) {
     "stale",
   );
 }
-async function locate(connection: Connection, repo: Repo, run: Run) {
+type Observer = Pick<Connection, "owner" | "api">;
+async function locate(connection: Observer, repo: Repo, run: Run) {
   if (run.id) return identifier(run.id);
   requireThat(run.result === "unconfirmed", "failed");
   const rows = await connection.api.get(
@@ -142,7 +143,7 @@ async function locate(connection: Connection, repo: Repo, run: Run) {
   return identifier(matches[0].id);
 }
 
-async function verifyJob(connection: Connection, route: string, attempt: number, revision: string) {
+async function verifyJob(connection: Observer, route: string, attempt: number, revision: string) {
   const jobs = await connection.api.get(route + "/attempts/" + attempt + "/jobs?per_page=100");
   const all = list(jobs.jobs);
   requireThat(jobs.total_count === 1 && all.length === 1, "failed");
@@ -165,7 +166,7 @@ async function verifyJob(connection: Connection, route: string, attempt: number,
   }
 }
 
-export async function refreshRun(connection: Connection, revision: Revision, run: Run): Promise<Run> {
+export async function refreshRun(connection: Observer, revision: Revision, run: Run): Promise<Run> {
   const { repo } = revision;
   requireThat(
     run.repoId === repo.id &&

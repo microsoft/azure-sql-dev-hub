@@ -70,7 +70,16 @@ export async function execute(execution: Execution): Promise<Published> {
   await confirmAccess(arm, grant);
   await progress("build");
   const configuration = await configure(arm, grant, db, app, current);
-  const live = await deliver(arm, grant, app.created, configuration.site, bundle, current, rollback);
+  const live = await deliver(
+    arm,
+    grant,
+    app.created,
+    configuration.site,
+    configuration.etag,
+    bundle,
+    current,
+    rollback,
+  );
   await progress("probe");
   await verifyDenial(arm, grant, live, execution.probe);
   const receipt: Receipt = parse("Receipt", {

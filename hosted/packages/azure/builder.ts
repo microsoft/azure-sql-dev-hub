@@ -283,7 +283,7 @@ export async function configure(arm: Arm, binding: Assignment, db: Database, app
   ensure(!previous || site === previous.evidence.origin, "ownership");
   if (plan.mode === "rollback") {
     ensure(previous, "history");
-    return { site, configDigest: previous.evidence.configDigest };
+    return { site, configDigest: previous.evidence.configDigest, etag: etag(reply) };
   }
   const desired = variables(db, site, plan.sha);
   const configDigest = await digest(desired);
@@ -294,10 +294,11 @@ export async function configure(arm: Arm, binding: Assignment, db: Database, app
     { properties: { versionConfiguration: { variables: desired } } },
     { "If-Match": etag(reply) },
   );
-  const saved = await currentApp(arm, binding);
+  const changed = await arm.request("GET", path, "builder");
+  const saved = readApp(changed.data, binding);
   verifyNames(saved);
   checkAttached(saved, plan, db.runtime);
   guard(saved, previous?.receipt);
   ensure(saved.created === fresh.created, "ownership");
-  return { site, configDigest };
+  return { site, configDigest, etag: etag(changed) };
 }

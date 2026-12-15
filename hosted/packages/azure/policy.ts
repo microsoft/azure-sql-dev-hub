@@ -1,4 +1,4 @@
-import { digest, type PublishPlan } from "../contracts/index.ts";
+import { canonical, digest, type PublishPlan } from "../contracts/index.ts";
 import { branchName, identifier, sha, type Repo } from "../github/api.ts";
 import { ensure, uuid, versions } from "./arm.ts";
 import { type Target } from "./inventory.ts";
@@ -54,10 +54,30 @@ export interface Pilot {
   adminSid: "principalId" | "clientId";
   workflow: string;
 }
-const approvedPilots: readonly Pilot[] = [];
+type Scope = Pick<Pilot, "owner" | "tenant" | "subscription" | "repoId" | "githubOwnerId" | "branch">;
+type Qualification = Omit<Pilot, keyof Scope | "workflow" | "mode"> & { scopeDigest: string };
+const approvedPilots: readonly Qualification[] = [];
 
-export function qualified(repo: Repo, target: Target) {
-  return approvedPilots.find((policy) => policy.mode === "azure" && matches(policy, repo, target));
+export async function qualified(repo: Repo, target: Target, workflow: string) {
+  // Keep account identifiers out of a public tooling checkout. A release
+  // maintainer enrolls the digest of an independently approved inventory.
+  const scope: Scope = {
+    tenant: target.tenant,
+    owner: target.owner,
+    subscription: target.subscription,
+    repoId: repo.id,
+    githubOwnerId: repo.owner.id,
+    branch: repo.branch,
+  };
+  const hash = await digest(scope);
+  const candidate = approvedPilots.find(
+    (p) => p.scopeDigest === hash && p.sqlRegions.includes(target.sqlRegion),
+  );
+  if (!candidate) return;
+  const { scopeDigest, ...configuration } = candidate;
+  // The workspace obtains this pin from the immutable caller. The job obtains
+  // it independently from the reusable workflow ref in GitHub's OIDC token.
+  return { mode: "azure" as const, ...scope, ...configuration, workflow: sha(workflow) };
 }
 function matches(policy: Pilot, repo: Repo, target: Target) {
   return (
@@ -86,8 +106,10 @@ export async function policyHash(policy: Pilot, repo: Repo, target: Target) {
       /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(policy.appDomain),
     "binding",
   );
-  if (policy.mode === "azure") ensure(qualified(repo, target) === policy, "binding");
-  else
+  if (policy.mode === "azure") {
+    const approved = await qualified(repo, target, policy.workflow);
+    ensure(approved && canonical(approved) === canonical(policy), "binding");
+  } else
     ensure(
       policy.mode === "simulation" &&
         origin.hostname.endsWith(".invalid") &&

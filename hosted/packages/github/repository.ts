@@ -114,7 +114,8 @@ export async function readFile(api: GitHub, repo: Repo, entry: BlobEntry) {
 
 // Reuse known blobs and limit fanout for the uncommon case of a remote change.
 export async function readFiles(api: GitHub, repo: Repo, entries: BlobEntry[], known: Files) {
-  const cache = new Map((await fullTree(known)).map((entry) => [entry.sha, known[entry.path]]));
+  const prior = Object.keys(known).length ? await fullTree(known) : [];
+  const cache = new Map(prior.map((entry) => [entry.sha, known[entry.path]]));
   const result: Record<string, string> = Object.create(null);
   const queue = entries.slice();
   const load = async () => {
