@@ -15,6 +15,7 @@ export async function testRuntime(
   login: sql.config,
   additions: Record<string, unknown> = {},
   cwd = resolve(".artifacts/dab"),
+  exercise?: (origin: string, headers: Record<string, string>) => Promise<void>,
 ) {
   const [deps] = globSync(".store/**/Microsoft.DataApiBuilder.deps.json", { cwd });
   if (!deps) throw new Error("Run npm run package:dab before the HTTP integration suite.");
@@ -141,6 +142,7 @@ export async function testRuntime(
     };
     assert.equal((await (await post(deletion, ok)).json()).value[0].code, "applied");
     assert.equal((await get("tasks", headers())).length, 30);
+    if (exercise) await exercise(origin, headers());
   } finally {
     if (child.exitCode === null) {
       const done = once(child, "exit");

@@ -1,4 +1,4 @@
-import type { Board, Client, Command, Receipt } from "./board.ts";
+import { emptyTask, type Board, type Client, type Command, type Receipt, type Task } from "./board.ts";
 
 export class BoardError extends Error {
   code: string;
@@ -67,7 +67,11 @@ export function deployed(http: typeof fetch = fetch, sleep = wait, now = Date.no
       const projects = await get("/api/projects", onWake);
       if (!projects.length) throw new BoardError("access");
       const [members, tasks] = await Promise.all([get("/api/members", onWake), get("/api/tasks", onWake)]);
-      return { projects, members, tasks };
+      // A retained UI may read a newer additive view. Only send columns this
+      // version understands. The command preserves omitted extension fields.
+      const known = Object.keys(emptyTask(1));
+      const visible = tasks.map((row) => Object.fromEntries(known.map((key) => [key, row[key]])) as Task);
+      return { projects, members, tasks: visible };
     },
     async write(command: Command): Promise<Receipt> {
       // Never replay an uncertain POST automatically. The caller can resend

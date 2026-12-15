@@ -15,6 +15,7 @@ import {
   caller,
   asCaller,
 } from "../../templates/task-board/react-dab/tests/sql/local.ts";
+import { verifyPublished } from "./verify.ts";
 import { testRuntime } from "../../templates/task-board/react-dab/tests/sql/runtime.ts";
 
 test(
@@ -60,7 +61,20 @@ test(
       }
       const concurrent = await Promise.all([write({}), write({})]);
       assert.deepEqual(concurrent.sort(), ["applied", "version_conflict"]);
-      await testRuntime(login, changes, join(template, ".artifacts/dab"));
+      // Roll back to a previously built user interface without changing SQL.
+      // An edit from that older build must preserve newer values.
+      const edit = { ...first, title: "Edit from an older UI", version: first.version + 1 };
+      for (const field of fields) delete edit[field.id];
+      const legacyWrite = await asCaller(db)
+        .input("body", JSON.stringify(edit))
+        .query(caller + "DECLARE @rid uniqueidentifier=NEWID(); EXEC app.task_command @rid,'update',@body");
+      assert.equal(legacyWrite.recordset[0].code, "applied");
+      const kept = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1")).recordset[0];
+      for (const field of fields) assert.equal(kept[field.id], changes[field.id as keyof typeof changes]);
+      await testRuntime(login, changes, join(template, ".artifacts/dab"), verifyPublished);
+      assert.equal((await db.request().query("SELECT COUNT(*) n FROM dbo.Tasks")).recordset[0].n, 30);
+      const saved = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1")).recordset[0];
+      for (const field of fields) assert.equal(saved[field.id], changes[field.id as keyof typeof changes]);
     });
   },
 );

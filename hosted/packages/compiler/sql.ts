@@ -57,6 +57,13 @@ export function buildCommand(fields: Field[]) {
     ...fields.map((f) => f.id),
   ];
   const values = columns.map((name) => `JSON_VALUE(@payload, '$.${name}')`);
+  // Retained versions lack newer nullable fields. Omission must preserve
+  // the value, while an explicit JSON null still clears it.
+  const update = columns.map((name, i) =>
+    fields.some((f) => f.id === name)
+      ? `[${name}] = CASE WHEN JSON_PATH_EXISTS(@payload, '$.${name}') = 1 THEN ${values[i]} ELSE [${name}] END`
+      : `[${name}] = ${values[i]}`,
+  );
   return `CREATE OR ALTER PROCEDURE app.task_command
   @requestId uniqueidentifier, @action nvarchar(30), @payload nvarchar(max)
 AS
@@ -119,7 +126,7 @@ BEGIN
           BEGIN
             IF @action = 'update'
               UPDATE dbo.Tasks SET
-                ${columns.map((c, i) => `[${c}] = ${values[i]}`).join(",\n                ")},
+                ${update.join(",\n                ")},
                 version = version + 1
               WHERE id = @id AND version = @version;
             ELSE
