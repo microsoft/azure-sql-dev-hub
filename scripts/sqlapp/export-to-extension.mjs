@@ -9,6 +9,8 @@
 //   src/sharedInterfaces/sqlApp/sqlappCore.types.d.ts     its hand-written types
 //   src/sharedInterfaces/sqlApp/sqlAppCore.ts             a typed facade: import core from it
 //   src/sharedInterfaces/sqlApp/catalog.generated.ts      the catalog snapshot, typed
+//   src/sharedInterfaces/sqlApp/browser.generated.ts      browser release and project format
+//   test/unit/sqlApp/boardFixture.generated.ts             cross-host project fixture
 //   media/sqlApp/briefs/<path with / as __>.md            every brief the catalog points at
 //   media/sqlApp/thumbnails/<id>.svg                      thumbnails that exist
 // Generated files say so at the top. Edit the Hub sources, then run this again.
@@ -75,12 +77,28 @@ writeFileSync(
 );
 
 // An old extension can continue reading catalog.generated.ts unchanged.
+const board = join(hub, "hosted", "templates", "task-board", "react-dab");
+const readBoard = (file) => JSON.parse(readFileSync(join(board, file), "utf8"));
 const browser = JSON.parse(readFileSync(join(hub, "_data", "sqlapp", "browser.json"), "utf8"));
 writeFileSync(
   join(sharedDir, "browser.generated.ts"),
   header("_data/sqlapp/browser.json") +
     "/* eslint-disable */\n" +
-    `export const browserSnapshot = ${JSON.stringify(browser, null, 4)} as const;\n`,
+    `export const browserSnapshot = ${JSON.stringify(browser, null, 4)} as const;\n` +
+    `export const boardProject = ${JSON.stringify(readBoard(".azuresql/project.json"), null, 4)} as const;\n`,
+);
+
+const fixtures = join(target, "test", "unit", "sqlApp");
+mkdirSync(fixtures, { recursive: true });
+writeFileSync(
+  join(fixtures, "boardFixture.generated.ts"),
+  header("hosted/templates/task-board/react-dab") +
+    "/* eslint-disable */\n" +
+    `export const boardFixture = ${JSON.stringify({
+      project: readBoard(".azuresql/project.json"),
+      record: readBoard(".azuresql/quickstart.json"),
+      model: readBoard("model/app.json"),
+    }, null, 4)};\n`,
 );
 
 // 4. Briefs the catalog points at.
