@@ -1,0 +1,10 @@
+{
+  "name": "sql-app-auth",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "dependencies": {
+    "@azure/functions": "4.17.1"
+  }
+}

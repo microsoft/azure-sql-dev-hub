@@ -57,6 +57,8 @@ exclude:
   - LICENSE
   - NOTICE.txt
   - docs
+  # Separate static hosts, Function and release tooling. Never publish through Pages.
+  - hosted
   - scripts
   - tests
   - assets/js/sqlapp/sqlapp-core.d.ts

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AppModel",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "template": {
+      "const": "task-board"
+    },
+    "businessName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 72
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "ocean",
+        "forest",
+        "grape",
+        "clay",
+        "slate"
+      ]
+    },
+    "cardLabel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,59}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "shortText",
+              "date",
+              "integer",
+              "boolean"
+            ]
+          },
+          "card": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "card"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 12
+    },
+    "showMember": {
+      "type": "boolean"
+    },
+    "showDue": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "template",
+    "businessName",
+    "theme",
+    "cardLabel",
+    "fields",
+    "showMember",
+    "showDue"
+  ],
+  "additionalProperties": false
+}

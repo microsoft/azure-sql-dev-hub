@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ModelOp",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "rename"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 72
+        }
+      },
+      "required": [
+        "op",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "theme"
+        },
+        "value": {
+          "type": "string",
+          "enum": [
+            "ocean",
+            "forest",
+            "grape",
+            "clay",
+            "slate"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "label"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        }
+      },
+      "required": [
+        "op",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "addField"
+        },
+        "field": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,59}$"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "shortText",
+                "date",
+                "integer",
+                "boolean"
+              ]
+            },
+            "card": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "label",
+            "kind",
+            "card"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "op",
+        "field"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "showField"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,59}$"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "visible"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

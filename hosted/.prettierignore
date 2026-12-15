@@ -1,0 +1,4 @@
+**/*.generated.*
+**/schemas/*.json
+**/package-lock.json
+templates

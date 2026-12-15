@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PreviewMessage",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "init"
+        },
+        "challenge": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[a-f0-9-]{36}$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "select",
+            "interact"
+          ]
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "challenge",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "ready"
+        },
+        "challenge": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[a-f0-9-]{36}$"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "challenge"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "load"
+        },
+        "buildId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "js": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000000
+        },
+        "css": {
+          "type": "string",
+          "maxLength": 524288
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "buildId",
+        "js",
+        "css"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "setMode"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "select",
+            "interact"
+          ]
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "navigate"
+        },
+        "route": {
+          "type": "string",
+          "enum": [
+            "board",
+            "list",
+            "members",
+            "details"
+          ]
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "route"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "highlight"
+        },
+        "slotId": {
+          "type": "string",
+          "enum": [
+            "header",
+            "card",
+            "editor"
+          ]
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "slotId"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "fixtures.reset"
+        }
+      },
+      "required": [
+        "v",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "rendered"
+        },
+        "buildId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600000
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "buildId",
+        "ms"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "selection"
+        },
+        "slotId": {
+          "type": "string",
+          "enum": [
+            "header",
+            "card",
+            "editor"
+          ]
+        },
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,59}$"
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "slotId",
+        "modelId"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "route"
+        },
+        "route": {
+          "type": "string",
+          "enum": [
+            "board",
+            "list",
+            "members",
+            "details"
+          ]
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "route"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "request"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "enum": [
+            "/api/tasks",
+            "/api/members",
+            "/api/projects",
+            "/api/task-commands"
+          ]
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "method",
+        "path",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "fixture.changed"
+        },
+        "entity": {
+          "const": "tasks"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "type": {
+          "const": "error"
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "file": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "v",
+        "type",
+        "message",
+        "file",
+        "line",
+        "column"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

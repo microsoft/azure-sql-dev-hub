@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BrowserDescriptor",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "const": "task-board"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "const": "react-dab"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "preview",
+                    "disabled"
+                  ]
+                },
+                "release": {
+                  "const": "task-board/react-dab/1.0.0"
+                },
+                "stack": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "capabilities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "design",
+                      "code",
+                      "fixtures",
+                      "addNullableField"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 4
+                },
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "builder-dev"
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 100
+                },
+                "evidenceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "release",
+                "stack",
+                "capabilities",
+                "targets",
+                "evidenceId"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 1
+          }
+        },
+        "required": [
+          "id",
+          "variants"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 1
+    }
+  },
+  "required": [
+    "schema",
+    "items"
+  ],
+  "additionalProperties": false
+}

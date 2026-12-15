@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PackageManifest",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "release": {
+      "const": "task-board/react-dab/1.0.0"
+    },
+    "compiler": {
+      "const": "1.0.0"
+    },
+    "workspace": {
+      "const": "1"
+    },
+    "dab": {
+      "const": "2.1.5"
+    },
+    "esbuild": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "monaco": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "revoked": {
+      "type": "boolean"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 524288
+          },
+          "digest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 71,
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "path",
+          "size",
+          "digest"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 200
+    }
+  },
+  "required": [
+    "schema",
+    "release",
+    "compiler",
+    "workspace",
+    "dab",
+    "esbuild",
+    "monaco",
+    "revoked",
+    "files"
+  ],
+  "additionalProperties": false
+}

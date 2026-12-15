@@ -649,7 +649,7 @@ for (const item of catalog.items) {
   const acc = ACC[item.category];
   const { title, body, right } = fn(acc);
   const svg = frame(item, acc, title, body, right) + '\n';
-  if (/—/.test(svg)) throw new Error('em dash in ' + item.id);
+  if (/\u2014/.test(svg)) throw new Error('em dash in ' + item.id);
   writeFileSync(join(outDir, item.id + '.svg'), svg);
   sizes.push(`${item.id} ${svg.length}`);
 }
