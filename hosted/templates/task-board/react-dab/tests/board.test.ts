@@ -1,0 +1,103 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { command, emptyTask, filterTasks, overdue, validDate, validField } from "../dab/ui/src/data/board.ts";
+import { fixture } from "../dab/ui/src/data/fixture.ts";
+import { deployed } from "../dab/ui/src/data/runtime.ts";
+
+test("combined filters, punctuation, missing dates and a date-only boundary", async () => {
+  const { tasks } = await fixture().read();
+  assert.equal(tasks.length, 30);
+  const today = "2027-03-15";
+  assert.deepEqual(
+    filterTasks(tasks, { projectId: 1, memberId: 3, overdue: true }, today).map((t) => t.id),
+    [8],
+  );
+  assert.deepEqual(
+    filterTasks(tasks, { search: "%" }, today).map((t) => t.id),
+    [13],
+  );
+  assert.deepEqual(
+    filterTasks(tasks, { search: "_" }, today).map((t) => t.id),
+    [19],
+  );
+  assert.equal(overdue(tasks[0], today), false);
+  assert.equal(overdue(tasks[2], today), false);
+  assert.equal(overdue(tasks[5], today), false);
+  assert.equal(overdue(tasks[7], today), true);
+  assert.ok(validDate("2028-02-29"));
+  assert.ok(!validDate("2027-02-29"));
+  assert.ok(!validField("integer", 1.2));
+  assert.ok(!validField("boolean", "true"));
+  assert.ok(!validField("shortText", "x".repeat(81)));
+});
+
+test("fixture creates, moves, replays and rejects stale or changed requests", async () => {
+  const api = fixture();
+  const row = emptyTask(1);
+  row.title = "Call the team";
+  const create = command(row);
+  const receipt = await api.write(create);
+  assert.equal(receipt.code, "applied");
+  assert.deepEqual(await api.write(create), receipt);
+  assert.equal((await api.write({ ...create, payload: create.payload + " " })).code, "request_id_conflict");
+  const task = (await api.read()).tasks.find((t) => t.id === receipt.id)!;
+  task.status = "doing";
+  assert.equal((await api.write(command(task))).code, "applied");
+  assert.equal((await api.write(command(task))).code, "version_conflict");
+  assert.equal((await api.read()).tasks.find((t) => t.id === task.id)?.status, "doing");
+  assert.equal((await api.write(command({ ...task, version: 2 }, true))).code, "applied");
+  assert.equal((await api.read()).tasks.length, 30);
+});
+
+test("cold reads retry for at most 90 seconds and stop on denial or exhaustion", async () => {
+  let time = 0,
+    wakes = 0,
+    calls = 0;
+  const cold = deployed(
+    async () => {
+      calls++;
+      return calls < 3 ? new Response(null, { status: 503 }) : Response.json({ value: [{ id: 1 }] });
+    },
+    async (ms) => {
+      time += ms;
+    },
+    () => time,
+  );
+  assert.equal((await cold.read(() => wakes++)).projects.length, 1);
+  assert.equal(wakes, 2);
+  assert.equal(calls, 5);
+  assert.equal(time, 3000);
+  time = 0;
+  const paused = deployed(
+    async () => new Response(null, { status: 502 }),
+    async (ms) => {
+      time += ms;
+    },
+    () => time,
+  );
+  await assert.rejects(paused.read(), /waking/);
+  assert.equal(time, 90000);
+  for (const status of [401, 403, 429]) {
+    let requests = 0;
+    const blocked = deployed(async () => {
+      requests++;
+      return Response.json({ error: { code: "FREE_ALLOWANCE_EXHAUSTED" } }, { status });
+    });
+    await assert.rejects(blocked.read(), status === 429 ? /allowance/ : /access/);
+    assert.equal(requests, 1);
+  }
+});
+
+test("writes use the guard header and are sent once even if a response is lost", async () => {
+  const c = command(emptyTask(1));
+  const requests: RequestInit[] = [];
+  const api = deployed(async (url, options) => {
+    assert.equal(url, "/api/task-commands");
+    requests.push(options!);
+    throw new Error("lost");
+  });
+  await assert.rejects(api.write(c), /lost/);
+  assert.equal(requests.length, 1);
+  assert.equal(new Headers(requests[0].headers).get("X-Board-Command"), "1");
+  assert.deepEqual(JSON.parse(requests[0].body as string), c);
+});

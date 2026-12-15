@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "template": "task-board",
+  "businessName": "Contoso",
+  "theme": "ocean",
+  "cardLabel": "Due",
+  "fields": [],
+  "showMember": true,
+  "showDue": true
+}

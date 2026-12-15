@@ -1,0 +1,66 @@
+import { test } from "node:test";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { generate, apply, getModel, type Field } from "../../packages/compiler/model.ts";
+import { starter, template } from "../../scripts/starter.ts";
+import {
+  migrate,
+  migrationFiles,
+  grantRuntime,
+} from "../../templates/task-board/react-dab/scripts/migrate.ts";
+import {
+  withLocalSql,
+  owner,
+  caller,
+  asCaller,
+} from "../../templates/task-board/react-dab/tests/sql/local.ts";
+import { testRuntime } from "../../templates/task-board/react-dab/tests/sql/runtime.ts";
+
+test(
+  "typed additive migrations preserve real edits, protected grants and read/write parity",
+  { timeout: 300000 },
+  async () => {
+    await withLocalSql(async (db, login) => {
+      const base = migrationFiles(template);
+      await migrate(db, owner, base);
+      await db.request().query("UPDATE dbo.Tasks SET title=N'Existing edit' WHERE id=1");
+      const fields: Field[] = [
+        { id: "customerRef", label: "Customer reference", kind: "shortText", card: true },
+        { id: "renewal", label: "Renewal date", kind: "date", card: true },
+        { id: "approved", label: "Approved", kind: "boolean", card: true },
+        { id: "score", label: "Score", kind: "integer", card: true },
+      ];
+      const model = fields.reduce((m, field) => apply(m, { op: "addField", field }), getModel(starter()));
+      const added = { ...base, ...generate(model) };
+      assert.equal(await migrate(db, owner, added), 4);
+      assert.equal(await migrate(db, owner, added), 0);
+      await assert.rejects(migrate(db, owner, base), /missing/);
+      await assert.rejects(grantRuntime(db, randomUUID(), base["db/grants.sql"]), /mismatch/);
+      await db.request().batch(base["db/grants.sql"]);
+      const first = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1")).recordset[0];
+      assert.equal(first.title, "Existing edit");
+      for (const f of fields) assert.equal(first[f.id], null);
+      const changes = { customerRef: "Café 🌲", renewal: "2027-03-31", approved: true, score: 12 };
+      const write = async (patch: Record<string, unknown>) =>
+        (
+          await asCaller(db)
+            .input("body", JSON.stringify({ ...first, ...changes, ...patch }))
+            .query(
+              caller + "DECLARE @rid uniqueidentifier=NEWID(); EXEC app.task_command @rid,'update',@body",
+            )
+        ).recordset[0].code;
+      for (const patch of [
+        { renewal: "2027-02-29" },
+        { score: 12.5 },
+        { approved: "true" },
+        { customerRef: "x".repeat(81) },
+      ]) {
+        assert.equal(await write(patch), "invalid_request");
+      }
+      const concurrent = await Promise.all([write({}), write({})]);
+      assert.deepEqual(concurrent.sort(), ["applied", "version_conflict"]);
+      await testRuntime(login, changes, join(template, ".artifacts/dab"));
+    });
+  },
+);

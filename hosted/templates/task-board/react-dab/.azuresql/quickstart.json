@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "template": {
+    "id": "task-board",
+    "title": "Team task board",
+    "version": "1.0.0",
+    "mode": "starter"
+  },
+  "options": {
+    "start": "starter",
+    "database": "local",
+    "businessName": "Contoso",
+    "addons": [],
+    "stack": "typescript"
+  },
+  "tasks": {},
+  "appUrl": null,
+  "journey": {
+    "setup": "done",
+    "build": "done",
+    "sent": [],
+    "done": []
+  }
+}

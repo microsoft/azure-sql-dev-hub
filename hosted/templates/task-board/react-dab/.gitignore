@@ -1,0 +1,8 @@
+node_modules/
+.env*
+.artifacts/
+dist/
+**/obj/
+**/bin/
+*.log
+.azuresql/checks.json
