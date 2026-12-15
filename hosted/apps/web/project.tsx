@@ -98,6 +98,7 @@ export function Project({ children }: { children?: ReactNode }) {
           </button>
           <button onClick={() => navigate("changes")}>Changes</button>
           <button onClick={() => show("desktop")}>Continue in VS Code</button>
+          <button onClick={() => show("codespaces")}>Open in Codespaces</button>
         </div>
         <p>Team task board · React, TypeScript and Data API builder</p>
         <div className="line status-line">

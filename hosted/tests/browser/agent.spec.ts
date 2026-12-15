@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { downloadBoard } from "./desktop.ts";
+import { parse, sha256 } from "../../packages/contracts/index.ts";
 
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const dialog = (page: Page) => page.locator("dialog[open]");
@@ -121,4 +123,22 @@ test("manual handoff stops tracking without cancelling or losing the project", a
   await btn(page, "Publish").click();
   await expect(dialog(page)).toContainText("Simulated private save");
   await expect(dialog(page)).toContainText("Verify this revision");
+});
+
+test("take the accepted task and base commit to VS Code only with the saved project", async ({ page }) => {
+  await prepare(page);
+  await btn(page, "Keep working in the browser").click();
+  await btn(page, "Project").click();
+  await btn(page, "Continue in VS Code").click();
+  const saved = await downloadBoard(page, "Download saved revision");
+  const requests = Object.keys(saved).filter((k) => k.startsWith(".azuresql/requests/"));
+  expect(requests).toHaveLength(1);
+  const request = parse("AgentRequest", JSON.parse(saved[requests[0]]));
+  expect(saved["BRIEF.md"]).toContain("Due soon");
+  expect(saved["BRIEF.md"]).toContain(request.requestId);
+  expect(await sha256(saved["BRIEF.md"])).toEqual(request.briefDigest);
+  expect(request.baseSha).toMatch(/^[a-f0-9]{40}$/);
+  const local = await downloadBoard(page, "Download project");
+  expect(local["BRIEF.md"]).not.toContain(request.requestId);
+  expect(local[requests[0]]).toBeUndefined();
 });

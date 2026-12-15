@@ -192,15 +192,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                   <button onClick={review} disabled={!ok || !!busy || !!pending}>
                     Compare with GitHub
                   </button>
-                  {!config.simulation && (
-                    <a
-                      target="_blank"
-                      rel="noreferrer"
-                      href={"https://codespaces.new/" + saved.repo.owner.login + "/" + saved.repo.name}
-                    >
-                      Open in Codespaces <ExternalLink />
-                    </a>
-                  )}
+                  <button onClick={() => show("codespaces")}>Open in Codespaces</button>
                 </div>
               </div>
             )}

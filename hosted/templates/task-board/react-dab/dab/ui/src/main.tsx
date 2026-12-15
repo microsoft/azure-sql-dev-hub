@@ -4,7 +4,7 @@ import { Verify } from "./screens/Verify.tsx";
 import { model } from "./generated/model.ts";
 import { fixture, sample } from "./data/fixture.ts";
 import { deployed } from "./data/runtime.ts";
-import { useSample } from "./env.ts";
+import { useSample, localSql } from "./env.ts";
 import "./theme.css";
 
 declare global {
@@ -22,5 +22,14 @@ const client = useSample
   : deployed();
 const root = createRoot(document.getElementById("root")!);
 const verify = location.pathname.replace(/\/$/, "") === "/verify";
-root.render(verify ? <Verify client={client} /> : <TeamBoard client={client} />);
+root.render(
+  <>
+    {localSql && (
+      <aside className="sql-development">
+        Local SQL Server · Simulated owner · Data is removed when you stop the session
+      </aside>
+    )}
+    {verify ? <Verify client={client} /> : <TeamBoard client={client} />}
+  </>,
+);
 window.unmountBoard = () => root.unmount();

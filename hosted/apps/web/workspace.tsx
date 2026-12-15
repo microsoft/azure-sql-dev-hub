@@ -14,7 +14,16 @@ export const tabs = {
 };
 export type Tab = keyof typeof tabs;
 export type DialogName =
-  "publish" | "agent" | "discard" | "reset" | "desktop" | "diagnostics" | "new" | "manage" | "tools";
+  | "publish"
+  | "agent"
+  | "discard"
+  | "reset"
+  | "desktop"
+  | "codespaces"
+  | "diagnostics"
+  | "new"
+  | "manage"
+  | "tools";
 export interface Work {
   base: Files;
   files: Files;

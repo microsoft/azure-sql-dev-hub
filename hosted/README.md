@@ -26,6 +26,20 @@ Use `npx playwright install chromium firefox webkit`, `npm run build` and `npm r
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
 
+### Continue in VS Code or Codespaces
+
+On **Project**, open **Continue in VS Code**. **Download project** contains your current draft. **Download saved revision** includes the approved brief and task records exactly as saved, even if you kept editing the draft. A matching deployment receipt can be included explicitly. The workspace checks repository ID, commit and SHA-256 source digest first. Keep the receipt out of version control. Check the workflow and active Azure state separately.
+
+**Open in Codespaces** reviews GitHub's [default branch link](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/setting-up-your-repository/facilitating-quick-creation-and-resumption-of-codespaces). Check the branch, actual commit, access and costs before creating a Codespace. Simulation offers no live link. In either environment follow the [starter guide](templates/task-board/react-dab/README.md) to use the in-memory preview or `npm run dev:sql` with a real disposable SQL Server database and a simulated owner. Stop the session from the terminal. Keep all ports private.
+
+For cross-repository verification build both origins, install Playwright and run this from `hosted/`.
+
+```sh
+npm run test:browser -- --grep "desktop handoff|accepted task" --output test-results/handoff
+```
+
+The test prints `SQLAPP_BOARD_FIXTURE` for Chromium's extracted personalized ZIP. Point that environment variable at the printed path while running the SQL app project tests in the matching MSSQL extension checkout. The simulated receipt, generated field and Restricted Mode assertions require no provider tokens. A rerun replaces that test output.
+
 ### Measure preview performance
 
 The build compiles a sample client from the reviewed starter. The worker compares all UI files with that client and regenerates the typed model before using the precompiled code. Visual changes pass validated serialized data. A TSX, CSS or other source change triggers the on-demand WebAssembly compiler. Both paths render in the same isolated frame.

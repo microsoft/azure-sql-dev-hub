@@ -446,6 +446,13 @@ pre {
   justify-items: center;
   gap: 16px;
 }
+.sql-development {
+  padding: 9px 18px;
+  text-align: center;
+  background: #fff4cf;
+  color: #62471a;
+  border-bottom: 1px solid #dabd67;
+}
 main.verify {
   width: min(100% - 24px, 590px);
   margin: clamp(12px, 5vh, 64px) auto;

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { command, emptyTask, type Client } from "../data/board.ts";
 import { describe } from "../data/runtime.ts";
 import { model } from "../generated/model.ts";
-import { useSample, releaseId } from "../env.ts";
+import { useSample, releaseId, localSql } from "../env.ts";
 
 const steps = [
   "Read the board",
@@ -56,7 +56,9 @@ export function Verify({ client }: { client: Client }) {
       setMessage(
         useSample
           ? "Sample checks passed. No SQL database was contacted."
-          : "Confirmed in the app. Return to your workspace to record this result.",
+          : localSql
+            ? "Local SQL Server check passed. This is a development database."
+            : "Confirmed in the app. Return to your workspace to record this result.",
       );
     } catch (error) {
       setFailed(true);

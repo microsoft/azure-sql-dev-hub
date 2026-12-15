@@ -18,12 +18,20 @@
     }
   },
   "forwardPorts": [
-    5173
+    5173,
+    5174
   ],
   "portsAttributes": {
     "5173": {
       "label": "Task board",
       "onAutoForward": "notify"
+    },
+    "5174": {
+      "label": "Task board with disposable SQL",
+      "onAutoForward": "notify"
     }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
   }
 }

@@ -4,6 +4,7 @@ import { config } from "../config.ts";
 import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
 import { setDraftId } from "./storage.ts";
 import { Agent } from "./agent.tsx";
+import { ContinueProject } from "./desktop.tsx";
 import { Manage } from "./manage.tsx";
 import { Publish } from "./publish.tsx";
 
@@ -78,24 +79,7 @@ export function Dialogs({ name }: { name: DialogName }) {
         </div>
       </Modal>
     );
-  if (name === "desktop")
-    return (
-      <Modal title="Continue with your changes" close={close}>
-        <div className="stack">
-          <p>
-            Download the project and extract it into a new folder. Open the folder in VS Code to continue with
-            your design and source files.
-          </p>
-          <p>
-            Review the code before trusting the folder. The README explains how to run the board, SQL tests
-            and Data API builder.
-          </p>
-          <button onClick={download} className="primary">
-            Download project
-          </button>
-        </div>
-      </Modal>
-    );
+  if (name === "desktop" || name === "codespaces") return <ContinueProject hosted={name === "codespaces"} />;
   if (name === "diagnostics")
     return (
       <Modal title="Diagnostics and privacy" close={close}>

@@ -1,12 +1,8 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { createServer } from "node:net";
-import { globSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import type sql from "mssql";
+import { withDab } from "../../scripts/local-dab.ts";
 import { owner } from "./local.ts";
 
 // Reproduce a proxy-authenticated principal only on our disposable loopback
@@ -17,82 +13,7 @@ export async function testRuntime(
   cwd = resolve(".artifacts/dab"),
   exercise?: (origin: string, headers: Record<string, string>) => Promise<void>,
 ) {
-  const [deps] = globSync(".store/**/Microsoft.DataApiBuilder.deps.json", { cwd });
-  if (!deps) throw new Error("Run npm run package:dab before the HTTP integration suite.");
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const origin = "http://127.0.0.1:" + address.port;
-  server.close();
-  await once(server, "close");
-  assert.equal(login.server, "127.0.0.1");
-  const connection = `Server=tcp:127.0.0.1,${login.port};Initial Catalog=BoardTests;User ID=board_runtime;Password=${login.password};Encrypt=True;TrustServerCertificate=True;Max Pool Size=1`;
-  const child = spawn(
-    "dotnet",
-    [
-      "exec",
-      "--depsfile",
-      deps,
-      "--runtimeconfig",
-      join(dirname(deps), "Microsoft.DataApiBuilder.runtimeconfig.json"),
-      join(dirname(deps), "TeamBoard.DabHost.dll"),
-      "start",
-      "--config",
-      "dab-config.json",
-      "--no-https-redirect",
-    ],
-    {
-      cwd,
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-      env: {
-        ...process.env,
-        ASPNETCORE_URLS: origin,
-        BOARD_ORIGIN: origin,
-        WEBSITE_AUTH_ENABLED: "true",
-        SQL_CONNECTION_STRING: connection,
-      },
-    },
-  );
-  let status = "";
-  const observe = (chunk: Buffer) => {
-    status = (
-      status +
-      chunk.toString().replaceAll(connection, "[connection]").replaceAll(String(login.password), "[removed]")
-    ).slice(-3500);
-  };
-  child.stderr.on("data", observe);
-  child.stdout.on("data", observe);
-  try {
-    let up = false;
-    for (let n = 0; n < 100 && child.exitCode === null; n++) {
-      try {
-        await fetch(origin + "/", { signal: AbortSignal.timeout(1200) });
-        up = true;
-        break;
-      } catch {
-        await delay(300);
-      }
-    }
-    if (!up) throw new Error("DAB did not start on loopback. " + status);
-    const headers = (actor = owner.actor, tenant = owner.tenant) => ({
-      "x-ms-client-principal": Buffer.from(
-        JSON.stringify({
-          auth_typ: "aad",
-          name_typ: "name",
-          role_typ: "roles",
-          claims: [
-            { typ: "http://schemas.microsoft.com/identity/claims/objectidentifier", val: actor },
-            { typ: "http://schemas.microsoft.com/identity/claims/tenantid", val: tenant },
-            { typ: "name", val: "Fixture owner" },
-          ],
-        }),
-      ).toString("base64"),
-      "x-ms-client-principal-id": actor,
-      "x-ms-client-principal-idp": "aad",
-    });
+  await withDab(login, cwd, async (origin, headers) => {
     async function get(path: string, identity: Record<string, string>) {
       const res = await fetch(origin + "/api/" + path, { headers: identity });
       assert.equal(res.status, 200, "Expected signed-in read of " + path);
@@ -143,11 +64,5 @@ export async function testRuntime(
     assert.equal((await (await post(deletion, ok)).json()).value[0].code, "applied");
     assert.equal((await get("tasks", headers())).length, 30);
     if (exercise) await exercise(origin, headers());
-  } finally {
-    if (child.exitCode === null) {
-      const done = once(child, "exit");
-      child.kill();
-      await done;
-    }
-  }
+  });
 }

@@ -14,6 +14,18 @@ npm run dev
 
 Open the local URL from Vite. In development the sample client keeps task changes in memory. Reload to reset. UI changes live under `dab/ui/src/components`, `screens` and `theme.css`. The browser workspace applies model changes to `model/app.json` and regenerates the field types, views, command and numbered migrations. Adding a nullable field keeps previous rows. Preserve migration history and the generated files together. Keep the template release and runtime dependencies pinned for managed deployment.
 
+## Run the board with a disposable SQL database
+
+Use this option for an interactive database session in VS Code, GitHub Codespaces or a terminal. It runs the built app with synthetic sign-in, a local Data API builder host and a restricted SQL login. It uses no Azure subscription, GitHub token or cloud database. Use synthetic data only. Changes survive reloads and disappear when you end the session.
+
+1. Review the source, dev container and package scripts. In Codespaces check the default branch and current commit against the revision you intended to use. Review cost and repository permissions. The dev container provides Node 24, .NET 10, Docker and MSSQL for VS Code. Choose a machine with space for the SQL Server image and memory for the database and builds. The [SQL Server Linux image](https://learn.microsoft.com/sql/linux/quickstart-install-connect-docker) requires an x86-64 Linux container host. For local Podman set `BOARD_CONTAINER_ENGINE` to `podman` in the terminal.
+2. Run `npm ci` and `npm run setup` from the root. Stop the sample preview. Run `npm run dev:sql`. Review the [SQL Server terms](https://go.microsoft.com/fwlink/?LinkId=746388) and enter `yes` only if you accept them. The command packages DAB, builds a separate UI and prepares a fresh database. Use `npm run dev:sql -- --automatic-port` for another local port if 5174 is busy.
+3. Use the URL printed by the command. In Codespaces confirm [port 5174 is private](https://docs.github.com/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace) and open it in your browser. Keep SQL Server and DAB on loopback. Never forward their ports. The supported Codespaces forwarding domain is `app.github.dev`.
+4. Type the ten characters from **your own browser** into that terminal within five minutes. Select **Continue**. Only the latest approved browser stays paired. Use the SQL banner to confirm the session. Save a task and reload, or visit `/verify/` and select **Run the check**. This proves local behavior under the simulated owner. Deployed sign-in requires separate verification.
+5. Type `stop` in the terminal before closing it. Wait for the end message. An abrupt task termination can leave the container running. In that case check the exact container name printed at startup and use the displayed stop command on that container only. The container is created with automatic removal on exit. Stop your Codespace and delete it when done to avoid ongoing compute or storage charges.
+
+A downloaded saved revision may include `.azuresql/receipt.json` if you chose to include it. This ignored local file records a prior deployment or simulation. Check the source and run history independently before relying on it. Keep the file out of source control.
+
 ## Verify
 
 ```sh

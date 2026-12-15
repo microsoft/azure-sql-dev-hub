@@ -9,6 +9,8 @@
   "scripts": {
     "setup": "npm ci --prefix dab/ui",
     "dev": "npm run dev --prefix dab/ui",
+    "predev:sql": "npm run package:dab && npm run build:local --prefix dab/ui",
+    "dev:sql": "node scripts/dev.ts",
     "check": "npm run check --prefix dab/ui && npm test",
     "test": "node --test \"tests/*.test.ts\"",
     "build": "npm run build --prefix dab/ui",

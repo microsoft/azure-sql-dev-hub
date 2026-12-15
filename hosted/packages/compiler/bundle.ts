@@ -39,7 +39,7 @@ function vfs(files: Files): Plugin {
       build.onLoad({ filter: /.*/, namespace: "board" }, (args) => ({
         contents:
           args.path === uiRoot + "env.ts"
-            ? 'export const useSample=true;export const releaseId="Browser preview";'
+            ? 'export const useSample=true;export const localSql=false;export const releaseId="Browser preview";'
             : files[args.path],
         loader: args.path.split(".").at(-1) as "tsx" | "ts" | "css" | "json",
       }));

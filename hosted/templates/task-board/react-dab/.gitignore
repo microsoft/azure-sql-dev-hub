@@ -6,3 +6,5 @@ dist/
 **/bin/
 *.log
 .azuresql/checks.json
+.azuresql/receipt.json
+dab/ui/.local-sql/

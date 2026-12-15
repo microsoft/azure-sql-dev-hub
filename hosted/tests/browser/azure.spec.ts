@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { downloadBoard, verifyDesktopProject } from "./desktop.ts";
 import { test, expect, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -6,9 +7,17 @@ const dialog = (page: Page) => page.locator("dialog[open]");
 const fit = async (page: Page) =>
   expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
 
-async function verified(page: Page) {
+async function verified(page: Page, personalize = false) {
   await page.goto("/");
   await expect(page.locator("footer")).toContainText("Running on sample data");
+  if (personalize) {
+    await page.getByLabel("Business name").fill("Desktop handoff");
+    await page.getByLabel("Business name").press("Enter");
+    await page.locator("nav.tabs > button").filter({ hasText: "Data" }).click();
+    await page.getByLabel("Label", { exact: true }).fill("Customer reference");
+    await button(page, "Apply field").click();
+    await expect(page.locator("footer")).toContainText("Running on sample data");
+  }
   await button(page, "Publish").click();
   await button(page, "Connect demo account").click();
   await page.getByLabel("Run verification after saving").check();
@@ -374,4 +383,42 @@ test("visitor consent can be blocked on an active app and cleared by a later che
   await expect(dialog(page)).toContainText("Simulated check ·");
   await expect(dialog(page)).not.toContainText("Simulated issue ·");
   expect(await proof(page)).toMatchObject({ runs: 2, manual: true, grants: 0, ledger: before.ledger });
+});
+
+test("desktop handoff downloads the matching saved project and opt-in receipt separately from the draft", async ({
+  page,
+}, info) => {
+  await verified(page, true);
+  await target(page);
+  await authorize(page);
+  await approve(page);
+  const result = await proof(page);
+  await button(page, "Back to workspace").click();
+  await button(page, "Design").click();
+  await page.getByLabel("Business name").fill("Newer local draft");
+  await page.getByLabel("Business name").press("Enter");
+  await button(page, "Project").click();
+  await button(page, "Open in Codespaces").click();
+  await expect(dialog(page)).toContainText("missing from your last save");
+  await expect(dialog(page)).toContainText("no Codespace");
+  await expect(dialog(page).locator("a")).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Continue in VS Code" }).click();
+  await expect(dialog(page)).toContainText("Your newer draft edits will stay here");
+  const check = dialog(page).getByLabel(/Include the simulated deployment receipt/);
+  await expect(check).not.toBeChecked();
+  const draft = await downloadBoard(page, "Download project");
+  expect(draft["model/app.json"]).toContain("Newer local draft");
+  expect(draft[".azuresql/receipt.json"]).toBeUndefined();
+  const saved = await downloadBoard(page, "Download saved revision");
+  expect(saved["model/app.json"]).toContain("Desktop handoff");
+  expect(saved[".azuresql/receipt.json"]).toBeUndefined();
+  await check.check();
+  const files = await downloadBoard(page, "Download saved revision");
+  const output = info.outputPath("project");
+  const receipt = await verifyDesktopProject(files, output);
+  expect(receipt).toEqual(result.receipt);
+  expect(files).toEqual({ ...saved, ".azuresql/receipt.json": JSON.stringify(receipt, null, 2) + "\n" });
+  await page.setViewportSize({ width: 320, height: 660 });
+  await fit(page);
+  if (info.project.name === "chromium") console.log("SQLAPP_BOARD_FIXTURE=" + output);
 });
