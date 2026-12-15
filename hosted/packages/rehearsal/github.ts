@@ -1,0 +1,287 @@
+// Loopback only. Exercise the regular REST client and persist provider state
+// independently from the workspace journal. No outbound requests or credentials.
+import type { Files } from "../contracts/index.ts";
+import { GitHub, apiVersion } from "../github/api.ts";
+import { blobId, fullTree, snapshotDigest } from "../github/source.ts";
+import { checkSteps } from "../github/actions.ts";
+import type { GitHubGrant } from "../github/auth.ts";
+
+export const simulatedOwner = { login: "demo-owner", id: 41, type: "User" };
+const fake = "local-placeholder";
+export const simulatedGrant = (): GitHubGrant => ({ token: fake, expiresAt: Date.now() + 1800000 });
+export const simulatedSlug = "sql-app-workspace-demo";
+const workflowId = 201;
+type Commit = { sha: string; tree: { sha: string }; parents: { sha: string }[]; message: string };
+export interface MockRun {
+  id: number;
+  started: number;
+  display_title: string;
+  workflow_id: number;
+  path: string;
+  event: string;
+  head_sha: string;
+  head_branch: string;
+  repository: { id: number };
+  head_repository: { id: number };
+  actor: typeof simulatedOwner;
+  triggering_actor: typeof simulatedOwner;
+  run_attempt: number;
+  conclusion: string | null;
+  status: string;
+}
+export interface Repository {
+  meta: {
+    id: number;
+    name: string;
+    owner: typeof simulatedOwner;
+    default_branch: string;
+    private: boolean;
+    visibility: string;
+    permissions: { push: boolean };
+    description: string;
+    created_at: string;
+  };
+  head: string;
+  commits: Record<string, Commit>;
+  trees: Record<string, Files>;
+  runs: MockRun[];
+}
+export interface World {
+  next: number;
+  repos: Repository[];
+}
+export const newWorld = (): World => ({ next: 1000, repos: [] });
+const reply = (value: unknown, status = 200) => Response.json(value, { status });
+const reject = (status = 404) => reply({}, status);
+const encoder = new TextEncoder();
+function base64(data: string) {
+  const bytes = encoder.encode(data);
+  let raw = "";
+  for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(raw);
+}
+async function addTree(repo: Repository, files: Files) {
+  const id = await blobId(JSON.stringify(await fullTree(files)));
+  repo.trees[id] = files;
+  return id;
+}
+async function addCommit(repo: Repository, tree: string, parents: string[], message: string) {
+  const id = await blobId(JSON.stringify([tree, parents, message]));
+  const commit = { sha: id, tree: { sha: tree }, parents: parents.map((sha) => ({ sha })), message };
+  repo.commits[id] = commit;
+  return commit;
+}
+export async function commitFiles(
+  repo: Repository,
+  files: Files,
+  parents = [repo.head],
+  message = "Reviewed update",
+) {
+  return (await addCommit(repo, await addTree(repo, files), parents, message)).sha;
+}
+export const contents = (repo: Repository, sha = repo.head) => repo.trees[repo.commits[sha].tree.sha];
+export async function initRepo(world: World, name: string, description = "", created = Date.now()) {
+  const repo: Repository = {
+    meta: {
+      id: world.next++,
+      name,
+      owner: simulatedOwner,
+      private: true,
+      visibility: "private",
+      description,
+      default_branch: "trunk",
+      created_at: new Date(created).toISOString(),
+      permissions: { push: true },
+    },
+    head: "",
+    commits: {},
+    trees: {},
+    runs: [],
+  };
+  repo.head = await commitFiles(repo, { "README.md": "# " + name + "\n" }, [], "Initial commit");
+  world.repos.push(repo);
+  return repo;
+}
+
+export interface Scenario {
+  world?: World;
+  persist?: (world: World) => Promise<void>;
+  now?: () => number;
+  delay?: number;
+  intercept?: (method: string, path: string, response: Response) => Promise<Response> | Response;
+}
+export function simulation({
+  world = newWorld(),
+  persist,
+  now = Date.now,
+  delay = 1200,
+  intercept,
+}: Scenario = {}) {
+  const send: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const headers = new Headers(init?.headers);
+    if (
+      url.origin !== "https://api.github.com" ||
+      headers.get("authorization") !== "Bearer " + fake ||
+      headers.get("x-github-api-version") !== apiVersion ||
+      init?.redirect !== "error" ||
+      init?.credentials !== "omit"
+    )
+      return reject(401);
+    const method = init?.method || "GET";
+    const path = decodeURIComponent(url.pathname);
+    const data = JSON.parse(String(init?.body || "{}"));
+    const route = async () => {
+      if (path === "/user") return reply(simulatedOwner);
+      if (path === "/user/installations")
+        return reply({
+          installations: [
+            {
+              id: 30,
+              account: simulatedOwner,
+              repository_selection: "selected",
+              app_slug: simulatedSlug,
+              permissions: {
+                contents: "write",
+                workflows: "write",
+                actions: "write",
+                pull_requests: "read",
+                agent_tasks: "write",
+              },
+            },
+          ],
+        });
+      if (path === "/user/installations/30/repositories")
+        return reply({ repositories: world.repos.map((r) => r.meta) });
+      if (path === "/user/repos" && method === "POST") {
+        if (
+          !data.private ||
+          !data.auto_init ||
+          world.repos.some((r) => r.meta.name.toLowerCase() === data.name.toLowerCase())
+        )
+          return reject(422);
+        return reply((await initRepo(world, data.name, data.description, now())).meta, 201);
+      }
+      const [, prefix, account, name, ...parts] = path.split("/");
+      if (prefix !== "repos" || account !== simulatedOwner.login) return reject();
+      const repo = world.repos.find((r) => r.meta.name.toLowerCase() === name.toLowerCase());
+      if (!repo) return reject();
+      const { id, default_branch: branch } = repo.meta;
+      const action = parts.join("/");
+      if (!action) return reply(repo.meta);
+      if (action === "git/ref/heads/" + branch)
+        return reply({ ref: "refs/heads/" + branch, object: { sha: repo.head, type: "commit" } });
+      if (action === "git/refs/heads/" + branch && method === "PATCH") {
+        const commit = repo.commits[data.sha];
+        if (data.force !== false || !commit || commit.parents[0]?.sha !== repo.head) return reject(409);
+        repo.head = data.sha;
+        return reply({ object: { sha: repo.head } });
+      }
+      if (action === "git/trees" && method === "POST") {
+        const files = { ...repo.trees[data.base_tree] };
+        if (!repo.trees[data.base_tree]) return reject(422);
+        for (const item of data.tree) {
+          if (item.mode !== "100644" || item.type !== "blob" || typeof item.content !== "string")
+            return reject(422);
+          files[item.path] = item.content;
+        }
+        return reply({ sha: await addTree(repo, files) }, 201);
+      }
+      if (action === "git/commits" && method === "POST") {
+        if (!repo.trees[data.tree] || !repo.commits[data.parents[0]]) return reject(422);
+        return reply(await addCommit(repo, data.tree, data.parents, data.message), 201);
+      }
+      const hash = parts[2];
+      if (action.startsWith("commits/") && repo.commits[parts[1]])
+        return reply({ sha: parts[1], author: simulatedOwner });
+      if (action.startsWith("git/commits/") && repo.commits[hash]) return reply(repo.commits[hash]);
+      if (action.startsWith("git/trees/") && repo.trees[hash] && url.searchParams.get("recursive") === "1")
+        return reply({ sha: hash, truncated: false, tree: await fullTree(repo.trees[hash]) });
+      if (action.startsWith("git/blobs/")) {
+        for (const files of Object.values(repo.trees)) {
+          for (const text of Object.values(files)) {
+            if ((await blobId(text)) === hash)
+              return reply({
+                sha: hash,
+                size: encoder.encode(text).length,
+                encoding: "base64",
+                content: base64(text),
+              });
+          }
+        }
+      }
+      if (action.startsWith("actions/workflows/verify.yml")) {
+        const workflow = ".github/workflows/verify.yml";
+        if (!contents(repo)[workflow]) return reject();
+        if (!parts[3]) return reply({ id: workflowId, state: "active", path: workflow });
+        if (parts[3] === "dispatches" && method === "POST") {
+          const { inputs, ref } = data;
+          if (
+            ref !== branch ||
+            inputs.expected_sha !== repo.head ||
+            inputs.snapshot_digest !== (await snapshotDigest(contents(repo)))
+          )
+            return reject(422);
+          const run: MockRun = {
+            id: world.next++,
+            started: now(),
+            display_title: "Verify " + inputs.publish_id,
+            workflow_id: workflowId,
+            path: workflow,
+            event: "workflow_dispatch",
+            head_sha: repo.head,
+            head_branch: branch,
+            repository: { id },
+            head_repository: { id },
+            actor: simulatedOwner,
+            triggering_actor: simulatedOwner,
+            run_attempt: 1,
+            status: "queued",
+            conclusion: null,
+          };
+          repo.runs.push(run);
+          return reply({ workflow_run_id: run.id });
+        }
+        if (parts[3] === "runs") {
+          const runs = repo.runs.filter(
+            (run) =>
+              run.head_sha === url.searchParams.get("head_sha") &&
+              run.event === url.searchParams.get("event"),
+          );
+          return reply({ total_count: runs.length, workflow_runs: runs });
+        }
+      }
+      if (action.startsWith("actions/runs/")) {
+        const run = repo.runs.find((item) => item.id === Number(parts[2]));
+        if (!run) return reject();
+        if (parts[3] === "attempts" && parts[4] === String(run.run_attempt) && parts[5] === "jobs") {
+          return reply({
+            total_count: 1,
+            jobs: [
+              {
+                name: "verify",
+                run_attempt: run.run_attempt,
+                head_sha: run.head_sha,
+                status: "completed",
+                conclusion: "success",
+                steps: checkSteps.map((name) => ({ name, status: "completed", conclusion: "success" })),
+              },
+            ],
+          });
+        }
+        const done = now() - run.started >= delay;
+        if (run.conclusion) return reply(run);
+        return reply({
+          ...run,
+          status: done ? "completed" : "in_progress",
+          conclusion: done ? "success" : null,
+        });
+      }
+      return reject();
+    };
+    const response = await route();
+    if (response.ok && method !== "GET" && persist) await persist(world);
+    return intercept ? await intercept(method, path, response) : response;
+  };
+  return { api: new GitHub(simulatedGrant(), send), world, send };
+}

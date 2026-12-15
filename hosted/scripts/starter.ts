@@ -20,7 +20,7 @@ const allowed = [
   /^dab\/ui\/src\/(?:(?:components|screens|data|generated)\/)?[A-Za-z-]+\.(?:css|ts|tsx|json)$/,
   /^model\/app\.json$/,
   /^db\/(?:migrations\/0001_init|generated\/(?:task-command|views)|seed|grants)\.sql$/,
-  /^scripts\/(?:migrate|package-dab)\.ts$/,
+  /^scripts\/(?:migrate|package-dab|snapshot)\.ts$/,
   /^tests\/(?:sql\/)?[a-z.-]+\.ts$/,
 ];
 const roots = [

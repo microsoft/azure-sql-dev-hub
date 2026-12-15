@@ -1,12 +1,23 @@
 name: Verify task board
+run-name: Verify ${{ inputs.publish_id || github.sha }}
 on:
   workflow_dispatch:
     inputs:
+      publish_id:
+        description: Workspace operation ID, if launched from the browser
+        type: string
+        required: false
+      snapshot_digest:
+        description: SHA-256 of the reviewed source, if launched from the browser
+        type: string
+        required: false
       expected_sha:
         description: Full approved commit on this branch
         type: string
         required: true
-  pull_request:
+concurrency:
+  group: verify-${{ github.repository_id }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -15,7 +26,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Confirm requested commit
-        if: github.event_name == 'workflow_dispatch'
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: test "$EXPECTED_SHA" = "$GITHUB_SHA"
@@ -26,6 +36,10 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Compare the checkout to the reviewed files
+        env:
+          SNAPSHOT_DIGEST: ${{ inputs.snapshot_digest }}
+        run: node scripts/snapshot.ts
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
