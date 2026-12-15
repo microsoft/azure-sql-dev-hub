@@ -91,6 +91,7 @@ export async function verifyRelease(
     release: target.release,
     confirmedAt: new Date().toISOString(),
     manualAt: environment.manualAt,
+    visitor: environment.visitor,
   };
   await book.commit({ environment: observed });
   return observed;
@@ -115,7 +116,7 @@ export async function adoptRecord(book: Journal, setup: Setup, connection: Conne
         release,
         confirmedAt: release.receipt.observedAt,
         imported: true,
-        ...(known ? { manualAt: environment?.manualAt } : {}),
+        ...(known ? { manualAt: environment?.manualAt, visitor: environment?.visitor } : {}),
       },
       interrupted: undefined,
       inventory: undefined,

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { operatorOf } from "../../packages/github/api.ts";
 import { ExternalLink } from "lucide-react";
 import { available } from "../../packages/checks/controls.ts";
+import { CopyAction } from "./copy.tsx";
 import { config } from "../config.ts";
 import { milestone, note } from "./diagnostics.ts";
 import { useWorkspace } from "./workspace.tsx";
@@ -51,31 +52,6 @@ export function Cost({ provider }: { provider: AgentRequest["provider"] }) {
         The agent gets no Azure access from this workspace.
       </p>
     </div>
-  );
-}
-export function CopyAction({ text, label }: { text: string; label: string }) {
-  const [manual, display] = useState(false);
-  const [copied, setCopied] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(text);
-      display(false);
-    } catch {
-      display(true);
-    }
-  }
-  return (
-    <>
-      <button onClick={() => void copy()}>{label}</button>
-      {text === copied && <span role="status">Copied</span>}
-      {manual && (
-        <label>
-          Copy this text
-          <textarea readOnly value={text} onFocus={(e) => e.target.select()} />
-        </label>
-      )}
-    </>
   );
 }
 function Guidance({ op, request, saved }: { op: AgentOperation; request: AgentRequest; saved: Revision }) {

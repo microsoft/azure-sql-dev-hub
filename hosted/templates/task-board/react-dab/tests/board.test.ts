@@ -54,9 +54,11 @@ test("cold reads retry for at most 90 seconds and stop on denial or exhaustion",
     wakes = 0,
     calls = 0;
   const cold = deployed(
-    async () => {
+    async (path) => {
       calls++;
-      return calls < 3 ? new Response(null, { status: 503 }) : Response.json({ value: [{ id: 1 }] });
+      return calls < 3
+        ? new Response(null, { status: 503 })
+        : Response.json({ value: path === "/api/tasks" ? [] : [{ id: 1, name: "Board" }] });
     },
     async (ms) => {
       time += ms;
@@ -96,7 +98,7 @@ test("writes use the guard header and are sent once even if a response is lost",
     requests.push(options!);
     throw new Error("lost");
   });
-  await assert.rejects(api.write(c), /lost/);
+  await assert.rejects(api.write(c), /unknown/);
   assert.equal(requests.length, 1);
   assert.equal(new Headers(requests[0].headers).get("X-Board-Command"), "1");
   assert.deepEqual(JSON.parse(requests[0].body as string), c);

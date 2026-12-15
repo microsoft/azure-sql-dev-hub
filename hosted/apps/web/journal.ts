@@ -23,11 +23,13 @@ import {
 } from "../../packages/github/api.ts";
 import { validateSource } from "../../packages/github/source.ts";
 import { config } from "../config.ts";
+import { type VisitorReport, validReport } from "./check-issue.ts";
 
 export interface Environment {
   release: Published;
   confirmedAt: string;
   manualAt?: string;
+  visitor?: VisitorReport;
   imported?: true;
 }
 export interface ProjectState {
@@ -152,7 +154,8 @@ export async function journal(id: string, base: Files, changed: (item: ProjectSt
       published(env.release, data.saved.repo, config.simulation);
       requireThat(
         Number.isFinite(Date.parse(env.confirmedAt)) &&
-          (!env.manualAt || Number.isFinite(Date.parse(env.manualAt))),
+          (!env.manualAt || Number.isFinite(Date.parse(env.manualAt))) &&
+          (env.visitor === undefined || (!env.manualAt && validReport(env.visitor))),
       );
     }
     if (data.interrupted) {

@@ -71,7 +71,25 @@ test(
       assert.equal(legacyWrite.recordset[0].code, "applied");
       const kept = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1")).recordset[0];
       for (const field of fields) assert.equal(kept[field.id], changes[field.id as keyof typeof changes]);
-      await testRuntime(login, changes, join(template, ".artifacts/dab"), verifyPublished);
+      await testRuntime(login, changes, join(template, ".artifacts/dab"), async (origin, principal) => {
+        // Exceed the DAB page size. Real nextLink handling must work while a
+        // previous UI release reads views with newer nullable columns.
+        await db.request().query(`
+          INSERT dbo.Tasks(title,status,priority,projectId)
+          SELECT TOP (80) CONCAT(N'Paging fixture ',ROW_NUMBER() OVER(ORDER BY a.id,b.id)),'todo','normal',2
+          FROM dbo.Tasks a CROSS JOIN dbo.Tasks b
+        `);
+        const before = (await db.request().query("SELECT version FROM dbo.Tasks WHERE id=1")).recordset[0]
+          .version;
+        await verifyPublished(origin, principal);
+        const after = (await db.request().query("SELECT version FROM dbo.Tasks WHERE id=1")).recordset[0]
+          .version;
+        assert.equal(after, before + 3, "each engine updates exactly once, including a lost response");
+        const rows = await db
+          .request()
+          .query("DELETE FROM dbo.Tasks WHERE title LIKE N'Paging fixture %' AND projectId=2");
+        assert.equal(rows.rowsAffected[0], 80);
+      });
       assert.equal((await db.request().query("SELECT COUNT(*) n FROM dbo.Tasks")).recordset[0].n, 30);
       const saved = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1")).recordset[0];
       for (const field of fields) assert.equal(saved[field.id], changes[field.id as keyof typeof changes]);

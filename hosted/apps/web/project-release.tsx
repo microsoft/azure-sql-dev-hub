@@ -6,6 +6,7 @@ import { config } from "../config.ts";
 import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
 import { Region } from "./azure.tsx";
+import { checkIssues } from "./check-issue.ts";
 import { DownloadReceipt } from "./receipt.tsx";
 import type { ProjectState } from "./journal.ts";
 import "./project-release.css";
@@ -17,6 +18,7 @@ export function cloudLabel({ environment, inventory, deployment, interrupted }: 
   if (inventory?.state.database === "absent" && environment) return prefix + "Database removed";
   if (inventory?.state.app === "absent" && environment) return prefix + "App removed";
   if (inventory?.state.app === "stopped") return prefix + "App stopped";
+  if (environment?.visitor) return prefix + checkIssues[environment.visitor.issue].label;
   if (environment?.manualAt) return prefix + (config.simulation ? "App check rehearsed" : "Confirmed by you");
   if (environment) return prefix + "App check needed";
   if (interrupted) return prefix + "Check resources";
@@ -192,7 +194,13 @@ export function ProjectRelease() {
                   ? (config.simulation ? "Simulated check" : "Confirmed by you") +
                     " · " +
                     new Date(environment.manualAt).toLocaleString()
-                  : "Check a signed-in read, save, reload and cleanup."}
+                  : environment.visitor
+                    ? (config.simulation ? "Simulated issue" : "Reported by you") +
+                      " · " +
+                      checkIssues[environment.visitor.issue].label +
+                      " · " +
+                      new Date(environment.visitor.reportedAt).toLocaleString()
+                    : "Check a signed-in read, save, reload and cleanup."}
               </p>
               <button disabled={!!deployment || !currentApp} className="link" onClick={open}>
                 Check deployment

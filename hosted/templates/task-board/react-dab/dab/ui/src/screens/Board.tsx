@@ -36,6 +36,7 @@ export function TeamBoard({ client }: { client: Client }) {
 
   async function refresh(message = "") {
     setBusy(true);
+    setStatus("");
     try {
       const next = await client.read(() => setStatus("Waking the database…"));
       setBoard(next);
@@ -76,7 +77,9 @@ export function TeamBoard({ client }: { client: Client }) {
         setError(
           receipt.code === "version_conflict"
             ? "This task changed. Close the editor and refresh before trying again."
-            : "The change was declined. Check your fields and access.",
+            : receipt.code === "access_denied"
+              ? "You no longer have permission to change this board. Sign in with the owner account."
+              : "The change was declined. Check your fields and access.",
         );
         return;
       }
@@ -88,11 +91,9 @@ export function TeamBoard({ client }: { client: Client }) {
           setFilters({ projectId: next.projectId });
       }
       await refresh(input.action === "delete" ? "Task deleted." : "Task saved.");
-    } catch {
+    } catch (e) {
       setPending(input);
-      setError(
-        "We couldn't confirm the change. Retry with the same request, or close and refresh the board.",
-      );
+      setError(describe(e) + " Retry with the same request, or close and refresh the board.");
     } finally {
       setBusy(false);
     }

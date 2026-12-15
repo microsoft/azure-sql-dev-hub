@@ -177,6 +177,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await press("Simulate reviewer approval");
     await expect(button("Simulate app check")).toBeEnabled();
     await auditStep(page, "Receipt");
+    await press("Trouble checking the app?");
+    await auditStep(page, "Visitor consent");
+    await press("Hide check help");
     await press("Open project");
     await press("Manage resources");
     await press("Refresh resources");

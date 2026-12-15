@@ -9,6 +9,8 @@ import { useWorkspace } from "./workspace.tsx";
 import { reviewBy } from "../../packages/azure/inventory.ts";
 import { ensure } from "../../packages/azure/arm.ts";
 import { Detail } from "./azure.tsx";
+import { CheckHelp } from "./check-help.tsx";
+import { checkIssues } from "./check-issue.ts";
 
 export function DownloadReceipt({ environment }: { environment: Environment }) {
   function exportReceipt() {
@@ -49,15 +51,24 @@ export function Receipt({ observed }: { observed: Environment }) {
   }, [observed]);
   const { release } = observed;
   const { receipt, plan } = release;
-  const verified = environment?.release.receipt.operationId === receipt.operationId && environment.manualAt;
+  const current = environment?.release.receipt.operationId === receipt.operationId ? environment : undefined;
+  const verified = current?.manualAt;
+  const report = current?.visitor;
   const enabled =
-    !expired && !!azure && azure.member.owner === plan.owner && azure.member.tenant === plan.tenant;
+    !!current &&
+    !expired &&
+    !!azure &&
+    azure.member.owner === plan.owner &&
+    azure.member.tenant === plan.tenant;
   function confirm() {
     if (!enabled || (!config.simulation && !checked)) return;
     void run("sql", async (book) => {
       const current = book.current().environment;
       ensure(current && current.release.receipt.operationId === receipt.operationId, "stale");
-      await book.commit({ environment: { ...current, manualAt: new Date().toISOString() } });
+      await book.commit({
+        environment: { ...current, visitor: undefined, manualAt: new Date().toISOString() },
+      });
+      note("visitorCheck", config.simulation ? "simulated" : "manual");
     });
   }
   return (
@@ -92,7 +103,9 @@ export function Receipt({ observed }: { observed: Environment }) {
               ? (config.simulation ? "Simulated check" : "Confirmed by you") +
                 " · " +
                 new Date(verified).toLocaleString()
-              : "Waiting for you"}
+              : report
+                ? checkIssues[report.issue].label
+                : "Waiting for you"}
           </Detail>
         </dl>
         <ProviderMessage />
@@ -117,8 +130,9 @@ export function Receipt({ observed }: { observed: Environment }) {
         ) : (
           <>
             <p>
-              Open a separate tab, sign in and choose <strong>Run the check</strong>. It writes, reloads and
-              removes a marked test row. The first read can take longer while SQL wakes up.
+              Open a separate tab, sign in and check that the revision starts with{" "}
+              <code>{receipt.sha.slice(0, 10)}</code>. Choose <strong>Run the check</strong>. It writes,
+              reloads and removes a marked test row. A read can take up to 90 seconds while SQL wakes up.
             </p>
             <a target="_blank" rel="noreferrer" href={release.evidence.origin + "/verify/"}>
               Open test app check <ExternalLink />
@@ -136,6 +150,7 @@ export function Receipt({ observed }: { observed: Environment }) {
             )}
           </>
         )}
+        {enabled && current && <CheckHelp current={current} reset={() => setChecked(false)} />}
         <div className="line">
           <button
             className={verified ? "primary" : ""}

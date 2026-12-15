@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { command, emptyTask, type Client } from "../data/board.ts";
 import { describe } from "../data/runtime.ts";
+import { model } from "../generated/model.ts";
 import { useSample, releaseId } from "../env.ts";
 
 const steps = [
@@ -14,27 +15,42 @@ export function Verify({ client }: { client: Client }) {
   const [completed, setCompleted] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   async function verify() {
+    if (busy) return;
     setBusy(true);
+    setFailed(false);
     setCompleted(0);
     setMessage("Reading the board…");
     const title = "Verification " + crypto.randomUUID().slice(0, 8);
     let created = false;
+    const read = () => client.read(() => setMessage("Waking the database… This can take up to 90 seconds."));
     try {
-      const board = await client.read(() => setMessage("Waking the database…"));
+      const board = await read();
       setCompleted(1);
       setMessage("Saving a temporary task…");
       const task = emptyTask(board.projects[0].id);
       task.title = title;
       created = true;
       const receipt = await client.write(command(task));
-      if (receipt.code !== "applied") throw new Error("Write failed");
+      if (receipt.code !== "applied") {
+        created = false;
+        throw new Error("Write failed");
+      }
       setCompleted(2);
-      const row = (await client.read()).tasks.find((t) => t.id === receipt.id && t.title === title);
+      setMessage("Reading the saved task…");
+      const row = (await read()).tasks.find(
+        (t) => t.id === receipt.id && t.title === title && t.version === receipt.version,
+      );
       if (!row) throw new Error("Read failed");
       setCompleted(3);
+      setMessage("Removing the temporary task…");
       const removed = await client.write(command(row, true));
-      if (removed.code !== "applied" || (await client.read()).tasks.some((t) => t.id === receipt.id))
+      if (
+        removed.code !== "applied" ||
+        removed.id !== receipt.id ||
+        (await read()).tasks.some((t) => t.id === receipt.id)
+      )
         throw new Error("Cleanup failed");
       setCompleted(4);
       setMessage(
@@ -43,6 +59,7 @@ export function Verify({ client }: { client: Client }) {
           : "Confirmed in the app. Return to your workspace to record this result.",
       );
     } catch (error) {
+      setFailed(true);
       setMessage(
         describe(error) + (created ? " Look for " + title + " on the board and remove it if present." : ""),
       );
@@ -52,24 +69,55 @@ export function Verify({ client }: { client: Client }) {
   }
   return (
     <main className="verify">
-      <div className="eyebrow">
-        {useSample ? "Sample data" : "Signed-in app"} · {releaseId}
+      <div className="verify-head">
+        <strong>{model.businessName}</strong>
+        <span>{useSample ? "Sample data" : "App check"}</span>
       </div>
-      <h1>Check that your app can save a task</h1>
-      <p>This check creates and removes one temporary task. Your existing tasks stay in place.</p>
-      <ol>
-        {steps.map((label, i) => (
-          <li key={label}>
-            {label} <b>{completed > i ? "Passed" : busy && completed === i ? "Checking…" : "Pending"}</b>
-          </li>
-        ))}
-      </ol>
-      <p role="status">{message}</p>
-      <div className="row">
-        <a href="/">Open the board</a>
-        <button disabled={busy} className="primary" onClick={verify}>
-          Run the check
-        </button>
+      <div className="verify-body">
+        <h1>Check that your app can save a task</h1>
+        <div className="eyebrow">
+          Revision <code>{releaseId}</code>
+        </div>
+        <p>This check creates and removes one temporary task. Your existing tasks stay in place.</p>
+        <ol>
+          {steps.map((label, i) => (
+            <li
+              key={label}
+              aria-current={completed === i && busy ? "step" : undefined}
+              data-state={
+                completed > i
+                  ? "passed"
+                  : completed === i && failed
+                    ? "failed"
+                    : completed === i && busy
+                      ? "active"
+                      : "pending"
+              }
+            >
+              <div>
+                <span>{label}</span>
+                <b>
+                  {completed > i
+                    ? "Passed"
+                    : busy && completed === i
+                      ? "Checking…"
+                      : failed && completed === i
+                        ? "Couldn’t confirm"
+                        : "Pending"}
+                </b>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p role="status" className={failed ? "issue" : busy ? "working" : "complete"}>
+          {message}
+        </p>
+        <div className="row">
+          {busy ? <span>Keep this tab open</span> : <a href="/">Open the board</a>}
+          <button disabled={busy} className="primary" onClick={verify}>
+            {busy ? "Checking…" : "Run the check"}
+          </button>
+        </div>
       </div>
     </main>
   );

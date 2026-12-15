@@ -327,3 +327,51 @@ test("manage a test app on a phone, recheck its inventory and require individual
   expect(fresh.receipt.previousAppVersionId).toBeUndefined();
   expect(fresh.mode).toBe("create");
 });
+
+test("visitor consent can be blocked on an active app and cleared by a later check", async ({ page }) => {
+  test.setTimeout(90000);
+  await verified(page);
+  await target(page);
+  await authorize(page);
+  await approve(page);
+  const before = await proof(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await button(page, "Trouble checking the app?").click();
+  await expect(dialog(page)).toContainText("Request for your administrator");
+  await expect(dialog(page)).toContainText("https://app.example.invalid");
+  await expect(dialog(page)).toContainText("Nothing is sent from here");
+  await fit(page);
+  await button(page, "Record problem on this device").click();
+  await expect(dialog(page)).toContainText("Simulated issue · Administrator approval required");
+  await expect(dialog(page)).toContainText("Deployment rehearsal complete");
+  await button(page, "Open project").click();
+  await expect(page.locator(".project-release")).toContainText("Administrator approval required");
+  expect(await proof(page)).toMatchObject({ runs: 2, manual: false, grants: 0, ledger: before.ledger });
+  await page.reload();
+  await page.setViewportSize({ width: 1350, height: 900 });
+  await page.locator("nav.tabs>button").filter({ hasText: "Project" }).click();
+  await expect(page.locator(".project-release")).toContainText("Administrator approval required");
+  await button(page, "Check deployment").click();
+  await button(page, "Connect demo account").click();
+  await button(page, "Connect demo Azure").click();
+  await button(page, "Refresh resources").click();
+  await button(page, "Verify active release").click();
+  await expect(dialog(page)).toContainText("Simulated issue · Administrator approval required");
+  const choice = page.getByLabel("What happened?");
+  for (const [value, advice] of [
+    ["access", "Keep anonymous access disabled"],
+    ["waking", "90 seconds"],
+    ["allowance", "pause at limit"],
+    ["version", "displayed commit"],
+    ["data", "remove it if present"],
+  ]) {
+    await choice.selectOption(value);
+    await expect(dialog(page)).toContainText(advice);
+  }
+  await button(page, "Record problem on this device").click();
+  await expect(dialog(page)).toContainText("Simulated issue · Read, write or cleanup failed");
+  await button(page, "Simulate app check").click();
+  await expect(dialog(page)).toContainText("Simulated check ·");
+  await expect(dialog(page)).not.toContainText("Simulated issue ·");
+  expect(await proof(page)).toMatchObject({ runs: 2, manual: true, grants: 0, ledger: before.ledger });
+});

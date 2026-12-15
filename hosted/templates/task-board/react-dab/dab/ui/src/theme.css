@@ -446,21 +446,81 @@ pre {
   justify-items: center;
   gap: 16px;
 }
-.verify {
-  max-width: 540px;
-  margin: 5vh auto;
-  padding: 26px;
+main.verify {
+  width: min(100% - 24px, 590px);
+  margin: clamp(12px, 5vh, 64px) auto;
+  padding: 0;
+}
+.verify-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 15px clamp(16px, 5vw, 28px);
+  background: var(--accent);
+  color: white;
+  overflow-wrap: anywhere;
+}
+.verify-head strong {
+  font-size: 17px;
+}
+.verify-body {
+  padding: clamp(16px, 5vw, 28px);
+}
+.verify h1 {
+  padding-top: 0;
 }
 .verify ol {
-  padding-left: 18px;
+  padding-left: 20px;
+  margin: 16px 0 20px;
 }
 .verify li {
-  padding: 9px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
+.verify li div {
+  display: flex;
+  gap: 4px 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
 .verify b {
-  float: right;
+  color: var(--sub);
+  font-weight: 500;
+}
+.verify [data-state="passed"] b,
+.verify .complete {
   color: #126045;
+}
+.verify [data-state="failed"] b,
+.verify .issue {
+  color: #813505;
+}
+.verify [data-state="active"] b,
+.verify .working {
+  color: var(--accent);
+}
+.verify p[role="status"]:not(:empty) {
+  background: var(--wash);
+  border-left: 3px solid currentColor;
+  padding: 12px;
+  margin-bottom: 20px;
+}
+.verify .row {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.verify button {
+  min-height: 40px;
+}
+@media (max-width: 480px) {
+  .verify li div {
+    flex-direction: column;
+  }
+  .verify b {
+    font-size: 13px;
+  }
 }
 .eyebrow {
   font-size: 13px;
