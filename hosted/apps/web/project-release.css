@@ -1,0 +1,36 @@
+.project-release {
+  overflow-wrap: anywhere;
+}
+.release-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+}
+.release-cards article {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.release-cards h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.release-cards svg {
+  color: var(--link);
+  width: 17px;
+  height: 17px;
+}
+.project-drift {
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--wash);
+}
+.project-drift p,
+.project-drift span {
+  color: var(--ink);
+}

@@ -4,12 +4,14 @@ import { config } from "../config.ts";
 import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
 import { setDraftId } from "./storage.ts";
 import { Agent } from "./agent.tsx";
+import { Manage } from "./manage.tsx";
 import { Publish } from "./publish.tsx";
 
 export function Dialogs({ name }: { name: DialogName }) {
   const { show, base, replace, download, flush } = useWorkspace();
   const [consent, setConsent] = useState(sharingMetrics);
   const close = () => show(null);
+  if (name === "manage") return <Manage />;
   if (name === "publish") return <Publish />;
   if (name === "discard" || name === "new")
     return (

@@ -51,6 +51,7 @@ export async function launch(
 ) {
   const { base, azure, connection } = accounts;
   const { saved, check, task, pending, deployment } = book.current();
+  ensure(!book.current().changing, "cleanup");
   ensure(
     saved &&
       check &&
@@ -123,6 +124,6 @@ export async function act(
   const release = await job.settle();
   if (!release) return;
   const environment = { release, confirmedAt: new Date().toISOString() };
-  await book.commit({ deployment: undefined, environment, interrupted: undefined });
+  await book.commit({ deployment: undefined, environment, interrupted: undefined, inventory: undefined });
   return environment;
 }

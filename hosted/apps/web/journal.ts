@@ -7,6 +7,7 @@ import {
   release,
 } from "../../packages/contracts/index.ts";
 import { type Revision, type SaveIntent, confirmId } from "../../packages/github/repository.ts";
+import { operations, type Request, type Scan } from "../../packages/azure/resources.ts";
 import { published } from "../../packages/azure/history.ts";
 import { validateOperation, type Operation } from "../../packages/azure/operation.ts";
 import type { Published } from "../../packages/azure/plan.ts";
@@ -19,11 +20,18 @@ export interface Environment {
   release: Published;
   confirmedAt: string;
   manualAt?: string;
+  imported?: true;
 }
 export interface ProjectState {
   deployment?: Operation;
   environment?: Environment;
   interrupted?: Operation;
+  changing?: Request;
+  inventory?: {
+    operation: string;
+    checkedAt: number;
+    state: Omit<Scan["state"], "etag">;
+  };
   saved?: Revision;
   pending?: SaveIntent;
   check?: Run;
@@ -139,6 +147,27 @@ export async function journal(id: string, base: Files, changed: (item: ProjectSt
         { ...data.saved, head: previous.sha, digest: previous.digest },
         config.simulation,
       );
+    }
+    if (data.inventory || data.changing) {
+      const op = (data.environment?.release || data.interrupted)?.plan.operationId;
+      if (data.changing) {
+        requireThat(
+          data.changing.operation === op &&
+            operations.includes(data.changing.action) &&
+            typeof data.changing.started === "string" &&
+            Number.isFinite(Date.parse(data.changing.started)),
+        );
+      }
+      if (data.inventory) {
+        const { state, operation, checkedAt } = data.inventory;
+        requireThat(
+          operation === op &&
+            Number.isSafeInteger(checkedAt) &&
+            ["absent", "running", "stopped", "checking", "deleting", "unconfirmed"].includes(state.app) &&
+            ["absent", "online", "paused", "busy"].includes(state.database) &&
+            typeof state.review === "string",
+        );
+      }
     }
     if (data.task) {
       const op = parse("AgentOperation", data.task);

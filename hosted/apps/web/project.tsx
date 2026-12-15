@@ -13,6 +13,7 @@ import { config } from "../config.ts";
 import { taskLabels } from "./agent-run.tsx";
 import { names } from "../../packages/agent-handoff/request.ts";
 import { labels } from "./verification.tsx";
+import { ProjectRelease, cloudLabel } from "./project-release.tsx";
 import { cardPath } from "../../packages/compiler/model.ts";
 
 const stages = ["Set up", "Build", "Make it yours", "Run and debug", "Secure", "Ship"];
@@ -67,9 +68,8 @@ function Card({
 
 export function Project({ children }: { children?: ReactNode }) {
   const { model, preview, download, show, navigate, code, files } = useWorkspace();
-  const {
-    project: { saved, pending, check, task, proposal, lastProposal },
-  } = useRemote();
+  const { project } = useRemote();
+  const { saved, pending, check, task, proposal, lastProposal, environment } = project;
   const [stage, setStage] = useState(2);
   const [proof, setProof] = useState<{ source: typeof files; results: boolean[] }>();
   async function checkSamples() {
@@ -104,7 +104,7 @@ export function Project({ children }: { children?: ReactNode }) {
           <span className="badge">
             This browser · {preview.healthy ? "Running on samples" : "Check preview"}
           </span>
-          <span className="badge">Azure SQL · Unverified</span>
+          <span className="badge">{cloudLabel(project)}</span>
         </div>
         {(saved || pending) && (
           <section className="panel line">
@@ -125,6 +125,7 @@ export function Project({ children }: { children?: ReactNode }) {
             </button>
           </section>
         )}
+        <ProjectRelease />
         {task && (
           <section className="panel line">
             <div>
@@ -261,11 +262,16 @@ export function Project({ children }: { children?: ReactNode }) {
               ))}
               <div className="test-row">
                 Save, reload and remove a task in your deployed app
-                <span className="badge">Requires Azure SQL</span>
+                <span className="badge">{environment ? cloudLabel(project) : "Requires Azure SQL"}</span>
               </div>
             </section>
             <div className="panel stack small">
               <h2>Tools</h2>
+              {!environment && (
+                <button className="link" onClick={() => show("manage")}>
+                  Manage resources
+                </button>
+              )}
               <button className="link" onClick={() => navigate("data")}>
                 Data model and sample rows
               </button>

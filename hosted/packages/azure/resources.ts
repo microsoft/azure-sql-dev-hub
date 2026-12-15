@@ -23,7 +23,7 @@ import {
   type Assignment,
   type Binding,
 } from "./access.ts";
-import { active, checkAttached, currentApp, enforceAuth, origin, readApp, verifyNames } from "./builder.ts";
+import { checkAttached, currentApp, enforceAuth, origin, readApp, verifyNames } from "./builder.ts";
 import { running } from "./delivery.ts";
 import { addresses, database, firewall, manifest } from "./inventory.ts";
 import { type Operation } from "./operation.ts";

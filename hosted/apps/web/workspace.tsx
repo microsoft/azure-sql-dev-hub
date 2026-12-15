@@ -13,7 +13,8 @@ export const tabs = {
   project: "Project",
 };
 export type Tab = keyof typeof tabs;
-export type DialogName = "publish" | "agent" | "discard" | "reset" | "desktop" | "diagnostics" | "new";
+export type DialogName =
+  "publish" | "agent" | "discard" | "reset" | "desktop" | "diagnostics" | "new" | "manage";
 export interface Work {
   base: Files;
   files: Files;

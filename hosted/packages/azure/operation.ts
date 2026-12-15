@@ -42,6 +42,7 @@ export interface Operation {
   revokedAt?: string;
   cancelledAt?: string;
   phase?: Phase;
+  recovered?: true;
 }
 export interface Owner {
   base: Files;
@@ -70,6 +71,7 @@ export async function validateOperation(state: Operation, saved: Revision, simul
       plan.digest === saved.digest,
     "history",
   );
+  if (state.recovered !== undefined) ensure(state.recovered === true && run, "history");
   if (parent) sha(parent);
   if (history.current) published(history.current, repo, simulation);
   if (history.rollback) published(history.rollback, repo, simulation);
@@ -176,7 +178,7 @@ export async function openOperation(context: Owner, initial: Operation, progress
   // Explicit owner action. Start at most once. If dispatch was interrupted,
   // refreshRun locates the same operation and never dispatches a second one.
   async function launch() {
-    ensure(!state.cancelledAt && !state.revokedAt, "operation");
+    ensure(!state.recovered && !state.cancelledAt && !state.revokedAt, "operation");
     await checkApproval();
     if (!state.intent) {
       const before = await readLedger(api, repo);

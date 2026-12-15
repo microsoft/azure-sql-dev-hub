@@ -112,7 +112,8 @@ export function Deployment({
   const enabled = github && matched && !busy;
   const expired = clock >= Date.parse(plan.expiresAt);
   const tracking = workflow && active(workflow);
-  const canLaunch = !expired && !op.grantedAt && !op.revokedAt && !op.cancelledAt && (!workflow || tracking);
+  const canLaunch =
+    !op.recovered && !expired && !op.grantedAt && !op.revokedAt && !op.cancelledAt && (!workflow || tracking);
   const canClose =
     !workflow || (!tracking && workflow.result !== "passed") || workflow.result === "unconfirmed";
   const canSimulate = config.simulation && op.grantedAt && !op.revokedAt && !op.cancelledAt && tracking;
@@ -176,6 +177,12 @@ export function Deployment({
             {workflow && " · Checked " + new Date(workflow.observedAt).toLocaleTimeString()}
           </p>
         </div>
+        {op.recovered && (
+          <p className="warning">
+            Recovered from GitHub. Check or cancel the existing run here. Only the original browser can finish
+            granting access.
+          </p>
+        )}
         {!github && <Account intent="publish" />}
         {!matched && <AzureAccount />}
         {azure && !matched && <p className="warning">Reconnect the Azure owner shown in this plan.</p>}

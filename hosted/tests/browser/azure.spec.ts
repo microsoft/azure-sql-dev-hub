@@ -227,3 +227,67 @@ test("an additive migration retains newer columns when the previous app is resto
     previousAppVersionId: after.receipt.activeAppVersionId,
   });
 });
+
+async function resource(page: Page, name: string, typed = false) {
+  await button(page, name).click();
+  const confirmation = button(page, "Confirm " + name.toLowerCase());
+  if (typed) {
+    const phrase = await page.locator(".resource-confirm strong").innerText();
+    const field = page.locator(".resource-confirm input");
+    await expect(confirmation).toBeDisabled();
+    await field.fill(phrase + "-other");
+    await expect(confirmation).toBeDisabled();
+    await field.fill(phrase);
+  }
+  await confirmation.click();
+  await expect(page.locator(".management-state")).toContainText(name + " · Change confirmed");
+}
+test("manage a test app on a phone, recheck its inventory and require individual resource confirmations", async ({
+  page,
+}) => {
+  test.setTimeout(105000);
+  await verified(page);
+  await target(page);
+  await authorize(page);
+  await approve(page);
+  await button(page, "Open project").click();
+  await expect(page.locator(".project-release")).toContainText("Simulated test environment");
+  await button(page, "Manage resources").click();
+  await button(page, "Find release on GitHub").click();
+  await button(page, "Load release record").click();
+  await expect(dialog(page)).toContainText("Release record loaded");
+  await button(page, "Refresh resources").click();
+  await expect(button(page, "Stop app")).toBeEnabled();
+  await button(page, "Verify active release").click();
+  await button(page, "Simulate app check").click();
+  await expect(dialog(page)).toContainText("Simulated check ·");
+  await button(page, "Back to resources").click();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await fit(page);
+  await expect(button(page, "Remove empty group")).toBeDisabled();
+  await expect(button(page, "Delete database")).toBeDisabled();
+  await resource(page, "Stop app");
+  await resource(page, "Start app");
+  await resource(page, "Stop app");
+  await resource(page, "Close network rule", true);
+  await expect(button(page, "Start app")).toBeDisabled();
+  await resource(page, "Remove app", true);
+  await button(page, "Delete database").click();
+  await fit(page);
+  await button(page, "Cancel").click();
+  await expect(page.locator(".resource-rows")).toContainText("online");
+  await resource(page, "Delete database", true);
+  await resource(page, "Remove SQL server", true);
+  await resource(page, "Remove app identity", true);
+  await resource(page, "Remove deploy identity", true);
+  await resource(page, "Remove empty group", true);
+  await expect(dialog(page)).toContainText("dedicated group is absent");
+  await button(page, "Back to workspace").click();
+  await expect(page.locator("section.project")).toContainText("Group removed");
+  await expect(button(page, "Publish update")).toBeDisabled();
+  expect(await proof(page)).toMatchObject({ private: true, runs: 2, grants: 0, secret: false });
+  await page.reload();
+  await button(page, "Publish").click();
+  await button(page, "Connect demo account").click();
+  await expect(dialog(page)).toContainText("Simulated private save");
+});

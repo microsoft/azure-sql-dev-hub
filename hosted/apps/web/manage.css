@@ -1,0 +1,85 @@
+.account-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.resource-rows {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.resource-rows article {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 14px 16px;
+}
+.resource-rows article + article {
+  border-top: 1px solid var(--line);
+}
+.resource-rows p {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.resource-rows button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.resource-grid.confirming {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 2.4fr) minmax(240px, 1fr);
+  gap: 16px;
+}
+.resource-confirm {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  border-color: var(--input);
+  box-shadow: 0 6px 20px #0001;
+}
+.remove-confirm {
+  background: #ac202b;
+  color: white;
+  border-color: #ac202b;
+}
+button.remove-confirm:not(:disabled):hover {
+  background: #86121b;
+  border-color: #86121b;
+}
+.management .warning p {
+  color: inherit;
+}
+.management-state:empty {
+  display: none;
+}
+.management-state {
+  scroll-margin-top: 30px;
+}
+@media (max-width: 820px) {
+  .account-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .resource-grid.confirming {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .resource-confirm {
+    position: static;
+  }
+}
+@media (max-width: 575px) {
+  .resource-rows article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    padding: 13px;
+  }
+  .inventory-actions .push {
+    margin-left: 0;
+  }
+  .resource-rows button.link {
+    min-height: 34px;
+  }
+}
