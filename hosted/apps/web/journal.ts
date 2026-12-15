@@ -7,12 +7,23 @@ import {
   release,
 } from "../../packages/contracts/index.ts";
 import { type Revision, type SaveIntent, confirmId } from "../../packages/github/repository.ts";
+import { published } from "../../packages/azure/history.ts";
+import { validateOperation, type Operation } from "../../packages/azure/operation.ts";
+import type { Published } from "../../packages/azure/plan.ts";
 import { type Run } from "../../packages/github/actions.ts";
 import { branchName, identifier, repoRoute, requireThat, sha, type Repo } from "../../packages/github/api.ts";
 import { validateSource } from "../../packages/github/source.ts";
 import { config } from "../config.ts";
 
+export interface Environment {
+  release: Published;
+  confirmedAt: string;
+  manualAt?: string;
+}
 export interface ProjectState {
+  deployment?: Operation;
+  environment?: Environment;
+  interrupted?: Operation;
   saved?: Revision;
   pending?: SaveIntent;
   check?: Run;
@@ -105,6 +116,28 @@ export async function journal(id: string, base: Files, changed: (item: ProjectSt
       if (data.pending.repo) validateRepo(data.pending.repo);
       requireThat(
         data.pending.digest === (await validateSource(base, data.pending.files, data.saved?.files)),
+      );
+    }
+    if (data.deployment) {
+      requireThat(data.saved && !data.task && !data.pending);
+      await validateOperation(data.deployment, data.saved, config.simulation);
+    }
+    if (data.environment) {
+      requireThat(data.saved);
+      const env = data.environment;
+      published(env.release, data.saved.repo, config.simulation);
+      requireThat(
+        Number.isFinite(Date.parse(env.confirmedAt)) &&
+          (!env.manualAt || Number.isFinite(Date.parse(env.manualAt))),
+      );
+    }
+    if (data.interrupted) {
+      requireThat(data.saved);
+      const previous = data.interrupted.plan;
+      await validateOperation(
+        data.interrupted,
+        { ...data.saved, head: previous.sha, digest: previous.digest },
+        config.simulation,
       );
     }
     if (data.task) {

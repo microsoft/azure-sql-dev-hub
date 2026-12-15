@@ -4,7 +4,7 @@ import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
 import { ProviderMessage } from "./github.tsx";
 import { AzureAccount } from "./azure-account.tsx";
-import { inspectTarget, type Selection } from "./azure-target.ts";
+import { inspectTarget, type Selection, type ReviewedTarget } from "./azure-target.ts";
 import { appLimit, sqlLimit, subscriptions, type Subscription } from "../../packages/azure/preflight.ts";
 import { type Target } from "../../packages/azure/inventory.ts";
 import { recent } from "../../packages/azure/history.ts";
@@ -62,7 +62,7 @@ function CostGuide() {
     </aside>
   );
 }
-export function AzureStage({ back, next }: { back: () => void; next: (choice: Selection) => void }) {
+export function AzureStage({ back, next }: { back: () => void; next: (choice: ReviewedTarget) => void }) {
   const { base } = useWorkspace();
   const {
     azure,
@@ -233,7 +233,7 @@ export function AzureStage({ back, next }: { back: () => void; next: (choice: Se
             <button
               className="primary push"
               disabled={!!busy || !network || (choice.discovery.crossRegion && !cross) || expired}
-              onClick={() => next(choice)}
+              onClick={() => next({ ...choice, allowAzureServices: network, allowCrossRegion: cross })}
             >
               Review deployment
             </button>

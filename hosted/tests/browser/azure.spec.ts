@@ -60,3 +60,170 @@ test("a phone can check access, decline a region and review only after consentin
   await expect(dialog(page)).toContainText("Connected as demo-owner");
   expect(outside).toEqual([]);
 });
+
+async function target(page: Page, rollback = false) {
+  await select(page);
+  await page.getByLabel(/I accept the public SQL/).check();
+  await button(page, "Review deployment").click();
+  if (rollback) await page.getByLabel(/Restore the previous app/).check();
+}
+async function authorize(page: Page, buttonName = "Deploy test app") {
+  await expect(button(page, buttonName)).toBeDisabled();
+  await page.getByLabel(/I reviewed the code/).check();
+  await expect(button(page, buttonName)).toBeDisabled();
+  await page.getByLabel(/Simulate cost approval/).check();
+  await button(page, buttonName).click();
+  await expect(button(page, "Simulate reviewer approval")).toBeEnabled();
+  await expect(dialog(page).locator(".review-digest")).toHaveText(/^Deploy sha256:[a-f0-9]{64}$/);
+}
+async function approve(page: Page) {
+  await button(page, "Simulate reviewer approval").click();
+  await expect(dialog(page)).toContainText("Deployment rehearsal complete");
+  await expect(dialog(page)).toContainText("Temporary role and trust removed");
+  await expect(dialog(page)).toContainText("No app was hosted");
+  await expect(dialog(page).locator("a[href*='.invalid']")).toHaveCount(0);
+  await expect(button(page, "Simulate app check")).toBeEnabled();
+}
+async function proof(page: Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((res, rej) => {
+      const req = indexedDB.open("azure-sql-work-v1");
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+    const records = await new Promise<any[]>((res, rej) => {
+      const req = db.transaction("projects").objectStore("projects").getAll();
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+    db.close();
+    const project = records.find((x) => x.data.saved).data;
+    const account = records.find((x) => x.data.resources).data;
+    const repo = records.find((x) => x.data.repos).data.repos[0];
+    return {
+      head: repo.head,
+      runs: repo.runs.length,
+      ledger: repo.ledger,
+      private: repo.meta.private,
+      columnCount: project.environment?.release.evidence.columnCount,
+      receipt: project.environment?.release.receipt,
+      mode: project.environment?.release.plan.mode,
+      manual: !!project.environment?.manualAt,
+      grants: Object.keys(account.resources).filter(
+        (k) => k.includes("federatedIdentityCredentials/") || k.includes("/roleAssignments/"),
+      ).length,
+      secret: /demo-azure"|local-placeholder|Bearer demo/.test(JSON.stringify(records)),
+    };
+  });
+}
+async function reconnect(page: Page) {
+  await page.reload();
+  await button(page, "Publish").click();
+  await button(page, "Connect demo account").click();
+  await button(page, "Connect demo Azure").click();
+}
+test("recover protected approval after reload and download a version receipt without recording a SQL claim", async ({
+  page,
+}) => {
+  await verified(page);
+  await target(page);
+  await authorize(page);
+  const state = await proof(page);
+  expect(state).toMatchObject({ runs: 2, private: true, grants: 2, secret: false, manual: false });
+  const hash = await dialog(page).locator(".review-digest").innerText();
+  await reconnect(page);
+  await expect(dialog(page).locator(".review-digest")).toHaveText(hash);
+  await approve(page);
+  const result = await proof(page);
+  expect(result).toMatchObject({
+    head: state.head,
+    runs: 2,
+    mode: "create",
+    manual: false,
+    grants: 0,
+    secret: false,
+  });
+  expect(result.ledger).not.toBe(state.ledger);
+  const available = page.waitForEvent("download");
+  await button(page, "Download receipt").click();
+  const exportFile = await available;
+  expect(exportFile.suggestedFilename()).toBe("receipt.json");
+  const chunks: Buffer[] = [];
+  for await (const chunk of await exportFile.createReadStream()) chunks.push(chunk);
+  const record = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  expect(record).toEqual(result.receipt);
+  expect(record).toMatchObject({ environment: "simulation", sha: state.head });
+  await button(page, "Simulate app check").click();
+  await expect(dialog(page)).toContainText("Simulated check ·");
+  expect((await proof(page)).manual).toBeTruthy();
+});
+test("cancel before approval, confirm the grant was removed and keep the saved revision", async ({
+  page,
+}) => {
+  await verified(page);
+  await target(page);
+  await authorize(page);
+  const initial = await proof(page);
+  await button(page, "Stop deployment").click();
+  await expect(dialog(page)).toContainText("Anything already created remains");
+  await button(page, "Request cancellation").click();
+  await expect(dialog(page)).toContainText("Workflow cancelled");
+  await button(page, "Close deployment").click();
+  await button(page, "Confirm close").click();
+  await expect(button(page, "Continue to Azure")).toBeEnabled();
+  expect(await proof(page)).toMatchObject({ head: initial.head, runs: 2, grants: 0, secret: false });
+});
+
+test("an additive migration retains newer columns when the previous app is restored", async ({ page }) => {
+  test.setTimeout(105000);
+  await verified(page);
+  await target(page);
+  await authorize(page);
+  await approve(page);
+  const before = await proof(page);
+  await button(page, "Simulate app check").click();
+  await expect(dialog(page)).toContainText("Simulated check ·");
+  await button(page, "Back to workspace").click();
+  await page.locator("nav.tabs>button").filter({ hasText: "Data" }).click();
+  await page.getByLabel("Label", { exact: true }).fill("Customer reference");
+  await button(page, "Apply field").click();
+  await button(page, "Publish").click();
+  await page.getByLabel("Run verification after saving").check();
+  await page.getByLabel(/Simulate accepting/).check();
+  await button(page, "Save and verify").click();
+  await button(page, "Continue to Azure").click();
+  await target(page);
+  await expect(dialog(page)).toContainText("Add 1 nullable field");
+  await authorize(page, "Apply migration and deploy");
+  await approve(page);
+  const after = await proof(page);
+  expect(after).toMatchObject({
+    mode: "migrate",
+    columnCount: before.columnCount + 1,
+    runs: 4,
+    grants: 0,
+    manual: false,
+  });
+  expect(after.head).not.toBe(before.head);
+  expect(after.receipt.previousAppVersionId).toBe(before.receipt.activeAppVersionId);
+  await button(page, "Back to workspace").click();
+  await button(page, "Publish").click();
+  await button(page, "Continue to Azure").click();
+  await target(page, true);
+  await authorize(page, "Restore previous app");
+  await approve(page);
+  const restored = await proof(page);
+  expect(restored).toMatchObject({
+    head: after.head,
+    mode: "rollback",
+    columnCount: after.columnCount,
+    runs: 5,
+    grants: 0,
+    manual: false,
+  });
+  expect(restored.receipt).toMatchObject({
+    sha: before.head,
+    activeAppVersionId: before.receipt.activeAppVersionId,
+    previousAppVersionId: after.receipt.activeAppVersionId,
+  });
+});

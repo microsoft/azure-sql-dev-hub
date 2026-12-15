@@ -1,0 +1,59 @@
+.review-digest {
+  display: block;
+  user-select: all;
+  font-size: 12px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 6px;
+}
+.release-progress {
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.release-progress li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  padding: 13px;
+  gap: 14px;
+}
+.release-progress li + li {
+  border-top: 1px solid var(--line);
+}
+.release-progress li > span {
+  background: var(--plane);
+  color: var(--muted);
+  border-radius: 24px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 7px;
+}
+.release-progress [data-progress="complete"] > span {
+  background: var(--add);
+  color: var(--ok);
+}
+.release-progress [data-progress="now"] {
+  background: var(--bg);
+}
+.release-progress [data-progress="now"] > span {
+  background: var(--wash);
+  color: var(--link);
+}
+.release-progress p {
+  font-size: 13px;
+  margin-top: 2px;
+}
+@media (max-width: 520px) {
+  .release-progress li {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 9px;
+    padding: 10px;
+  }
+  .release-progress li > span {
+    font-size: 11px;
+  }
+}

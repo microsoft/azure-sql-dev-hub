@@ -325,7 +325,15 @@ export function Agent() {
     <Modal wide title={task ? "Agent work" : "Build with an agent"} close={() => show(null)}>
       <div className="stack publish-flow agent-flow">
         <ProviderInfo />
-        {task && saved ? (
+        {project.deployment ? (
+          <section className="stack">
+            <h3>A deployment is still in progress</h3>
+            <p>Keep editing your local draft. Finish the deployment before starting another remote change.</p>
+            <button className="primary" onClick={() => show("publish")}>
+              Open deployment
+            </button>
+          </section>
+        ) : task && saved ? (
           request && request.requestId === task.requestId ? (
             <AgentRun op={task} saved={saved} request={request} />
           ) : (

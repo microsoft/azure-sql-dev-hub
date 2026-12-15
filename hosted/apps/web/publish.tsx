@@ -22,8 +22,12 @@ import {
   SuggestName,
 } from "./github.tsx";
 import { beginCheck, Terms, Verification } from "./verification.tsx";
-import { AzureStage, Resources } from "./azure.tsx";
-import type { Selection } from "./azure-target.ts";
+import { AzureStage } from "./azure.tsx";
+import { Deployment } from "./deploy.tsx";
+import { ReleaseReview } from "./release-review.tsx";
+import { Receipt } from "./receipt.tsx";
+import type { Environment } from "./journal.ts";
+import type { ReviewedTarget } from "./azure-target.ts";
 import "./publish.css";
 
 function Instructions() {
@@ -407,9 +411,13 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
 
 export function Publish() {
   const { model, show } = useWorkspace();
-  const { busy, clear } = useRemote();
-  const [step, setStep] = useState(0);
-  const [choice, setChoice] = useState<Selection>();
+  const {
+    project: { deployment },
+    clear,
+  } = useRemote();
+  const [observed, setObserved] = useState<Environment>();
+  const [step, setStep] = useState(deployment ? 2 : 0);
+  const [choice, setChoice] = useState<ReviewedTarget>();
   const stage = useRef<HTMLOListElement>(null);
   useEffect(() => {
     if (stage.current) {
@@ -423,7 +431,7 @@ export function Publish() {
         <ProviderInfo />
         <ol className="publish-steps" ref={stage} tabIndex={-1} aria-label="Publish steps">
           {["Save to GitHub", "Deploy to Azure", "Review and deploy"].map((label, i) => (
-            <li key={label} aria-current={step === i ? "step" : undefined}>
+            <li key={label} aria-current={(deployment || observed ? 2 : step) === i ? "step" : undefined}>
               <span>
                 Step {i + 1}
                 {i === 1 ? ", optional" : ""}
@@ -432,7 +440,19 @@ export function Publish() {
             </li>
           ))}
         </ol>
-        {step === 0 ? (
+        {deployment ? (
+          <Deployment
+            op={deployment}
+            complete={setObserved}
+            close={() => {
+              clear();
+              setChoice(undefined);
+              setStep(0);
+            }}
+          />
+        ) : observed ? (
+          <Receipt observed={observed} />
+        ) : step === 0 ? (
           <GitHubStage
             intent="publish"
             onNext={() => {
@@ -453,18 +473,13 @@ export function Publish() {
             }}
           />
         ) : (
-          <section className="stack">
-            <Resources target={choice.discovery.target} />
-            <button
-              disabled={!!busy}
-              onClick={() => {
-                clear();
-                setStep(1);
-              }}
-            >
-              Back to subscription
-            </button>
-          </section>
+          <ReleaseReview
+            choice={choice}
+            back={() => {
+              clear();
+              setStep(1);
+            }}
+          />
         )}
         <div className="line">
           <button className="push" onClick={() => show(null)}>

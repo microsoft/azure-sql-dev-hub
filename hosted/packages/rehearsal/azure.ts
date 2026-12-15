@@ -5,6 +5,7 @@ import { setupEndpoint } from "./infrastructure.ts";
 import { releaseActions, setupOperations } from "../azure/access.ts";
 import { Arm, management, versions, type Data } from "../azure/arm.ts";
 import { freeSku, region, type Account, type Target } from "../azure/inventory.ts";
+import type { Published } from "../azure/plan.ts";
 import { type Pilot } from "../azure/policy.ts";
 import type { Repo } from "../github/api.ts";
 
@@ -39,6 +40,7 @@ export const json = (data: unknown, status = 200, headers?: HeadersInit) =>
 export const reject = (code = 404) => json({ error: { code: "rehearsal" } }, code);
 
 export interface Cloud {
+  completed?: Published;
   builder: BuilderWorld;
   resources: Record<string, Data>;
 }
@@ -212,6 +214,7 @@ function identities({ resources }: Cloud, url: URL, method: string, headers: Hea
   return reject(400);
 }
 
+export const environments = new WeakMap<Arm, { cloud: Cloud; persist?: AzureScenario["persist"] }>();
 export function azureSimulation({ cloud = newCloud(), persist, intercept, wait }: AzureScenario = {}) {
   const send: typeof fetch = async (input, init = {}) => {
     const url = new URL(String(input));
@@ -239,5 +242,6 @@ export function azureSimulation({ cloud = newCloud(), persist, intercept, wait }
     { send, wait: wait || (async () => {}) },
     uploadOrigin,
   );
+  environments.set(arm, { cloud, persist });
   return { arm, cloud, send };
 }

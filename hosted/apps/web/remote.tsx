@@ -128,7 +128,7 @@ export async function commitReviewed(
   extra?: (saved: Revision) => ProjectState,
 ) {
   const { saved, pending } = book.current();
-  if (book.current().task) throw new GitHubError("policy");
+  if (book.current().task || book.current().deployment) throw new GitHubError("policy");
   if (pending && pending.key !== intent.key) throw new JournalError("concurrent");
   if (!pending) await book.commit({ pending: intent });
   const revision = await save(connection, base, saved, intent, async (pending) => book.commit({ pending }));
@@ -230,7 +230,12 @@ function useConnection(callback?: Callback) {
         if (draftId() !== id) throw new JournalError("concurrent");
         await entry.exclusive(() => work(entry, abort.signal));
       }
-      note(action, config.simulation ? "simulated" : "pass", "none", performance.now() - start);
+      note(
+        action,
+        config.simulation ? "simulated" : action === "sql" ? "manual" : "pass",
+        "none",
+        performance.now() - start,
+      );
       return true;
     } catch (e) {
       const detail = failure(e);

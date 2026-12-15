@@ -42,7 +42,7 @@ const help: Record<AzureIssue, string> = {
   name: "The proposed resource group or SQL server name is already in use. Check for an earlier deployment.",
   approval:
     "An approval or a required check is missing or out of date. Check the exact revision and reviewer in GitHub.",
-  consent: "Review all four choices for this environment before publishing.",
+  consent: "Review all required choices for this environment before publishing.",
   binding:
     "Deployment is unavailable for this repository, account or workflow. Check the approved host configuration.",
   changed: "The reviewed files or environment changed. Refresh the plan and review it again.",

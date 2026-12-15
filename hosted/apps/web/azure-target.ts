@@ -10,6 +10,7 @@ import type { Target } from "../../packages/azure/inventory.ts";
 import type { AzureSession } from "../../packages/azure/signin.ts";
 import { config } from "../config.ts";
 
+export type ReviewedTarget = Selection & { allowAzureServices: boolean; allowCrossRegion: boolean };
 export interface Selection {
   discovery: Discovery;
   policy?: Pilot;
