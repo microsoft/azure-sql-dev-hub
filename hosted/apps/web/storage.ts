@@ -13,6 +13,7 @@ interface Stored {
   release: string;
   revision: number;
   edits: Files;
+  cleared?: true;
 }
 const store = "drafts";
 const database = "azure-sql-board-v1";
@@ -68,7 +69,12 @@ export async function loadDraft(base: Files): Promise<Draft> {
     if (!record) return { id, revision: 0, files: base, status: "saved" };
     if (record.release !== release || !Number.isSafeInteger(record.revision))
       throw new Error("Different release");
-    return { id, revision: record.revision, files: restore(base, record.edits), status: "saved" };
+    return {
+      id,
+      revision: record.revision,
+      files: record.cleared === true ? base : restore(base, record.edits),
+      status: "saved",
+    };
   } catch {
     note("draft", "fail", "unavailable");
     return { id, revision: 0, files: base, status: "memory" };
@@ -148,4 +154,28 @@ export function draftWriter(initial: Draft, report: (draft: Draft) => void) {
     flush,
     read: () => current,
   };
+}
+
+// Leave a new revision with no edited content. An older tab that saves later
+// forks to a new draft instead of silently recreating the removed one.
+export async function clearEdits(draft: Draft) {
+  if (draftId() !== draft.id || draft.status === "memory") return false;
+  const db = await open();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction(store, "readwrite", { durability: "strict" });
+      const table = tx.objectStore(store);
+      const req = table.get(draft.id);
+      let changed = false;
+      tx.oncomplete = () => resolve(changed);
+      tx.onabort = () => reject(tx.error);
+      req.onsuccess = () => {
+        if ((req.result?.revision ?? 0) !== draft.revision) return;
+        table.put({ release, revision: draft.revision + 1, edits: {}, cleared: true }, draft.id);
+        changed = true;
+      };
+    });
+  } finally {
+    db.close();
+  }
 }

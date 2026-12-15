@@ -22,7 +22,8 @@ export function ProviderInfo() {
   );
 }
 export function ProviderMessage() {
-  const { busy, error, cancel, clear } = useRemote();
+  const { busy, error, cancel, clear, outdated } = useRemote();
+  const { show } = useWorkspace();
   return (
     <>
       {busy && (
@@ -65,6 +66,7 @@ export function ProviderMessage() {
             </span>
           )}
           <div className="line">
+            {outdated && <button onClick={() => show("manage")}>Review local data</button>}
             {error.issue === "concurrent" && <button onClick={() => location.reload()}>Reload</button>}
             <button className="link" onClick={clear}>
               Dismiss

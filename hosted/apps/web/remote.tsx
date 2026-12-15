@@ -4,9 +4,17 @@ import { azureCause, azureFailure, useAzure } from "./azure-session.ts";
 import { currentRequest, initialOperation } from "../../packages/agent-handoff/request.ts";
 import { config } from "../config.ts";
 import { useWorkspace } from "./workspace.tsx";
-import { draftId } from "./storage.ts";
+import { draftId, clearEdits, loadDraft } from "./storage.ts";
 import { note } from "./diagnostics.ts";
-import { journal, read, write, JournalError, type ProjectState, type Journal } from "./journal.ts";
+import {
+  journal,
+  read,
+  write,
+  clearProject,
+  JournalError,
+  type ProjectState,
+  type Journal,
+} from "./journal.ts";
 import { GitHub, GitHubError, sameOwner, type Installation, type Owner } from "../../packages/github/api.ts";
 import {
   AuthError,
@@ -53,7 +61,7 @@ const messages: Record<string, string> = {
     "The project no longer matches the approved files. Check generated files, dependencies and workflows.",
   concurrent: "Another tab has changed this project. Keep your changes and reload to see its latest state.",
   version:
-    "This saved project uses different starter files. Download your local draft and start a separate project.",
+    "This project record could not be verified with the current starter. Download your draft, then review local data or start a separate draft.",
   unconfirmed:
     "The provider may have accepted this action. Check its status before starting another request.",
   pending: "GitHub is still indexing the workflow. Wait a moment, then check again.",
@@ -156,6 +164,7 @@ export async function commitReviewed(
 function useConnection(callback?: Callback) {
   const { draft, base, flush } = useWorkspace();
   const id = draft.id;
+  const [outdated, setOutdated] = useState<number>();
   const [entry, setEntry] = useState<Journal>();
   const [project, setProject] = useState<ProjectState>({});
   const [session, setSession] = useState<Session>();
@@ -179,6 +188,7 @@ function useConnection(callback?: Callback) {
   useEffect(() => {
     let live = true;
     setProject({});
+    setOutdated(undefined);
     setEntry(undefined);
     setError(undefined);
     void journal(id, base, (data) => {
@@ -191,7 +201,10 @@ function useConnection(callback?: Callback) {
         }
       })
       .catch((e) => {
-        if (live) setError(failure(e));
+        if (live) {
+          setError(failure(e));
+          if (e instanceof JournalError && e.issue === "version") setOutdated(e.counter);
+        }
       });
     return () => {
       live = false;
@@ -278,6 +291,34 @@ function useConnection(callback?: Callback) {
       }
     });
   }
+  async function resetLocal(remove: boolean, removeDemo: boolean) {
+    const expected = entry?.version() ?? outdated;
+    if (expected === undefined || active.current) return;
+    const abort = new AbortController();
+    active.current = abort;
+    setBusy("reset");
+    setError(undefined);
+    try {
+      await flush();
+      if (id !== draftId() || abort.signal.aborted) throw new JournalError("concurrent");
+      if (remove) {
+        const stored = await loadDraft(base);
+        if (stored.id !== draft.id || stored.status === "memory" || stored.revision !== draft.revision)
+          throw new JournalError("concurrent");
+      }
+      await clearProject(id, expected, removeDemo);
+      if (remove && !(await clearEdits(draft))) throw new JournalError("concurrent");
+      sessionRef.current?.api.disconnect();
+      azureSession.azure?.arm.close();
+      note("reset", "pass");
+      location.reload();
+    } catch (e) {
+      note("reset", "fail", "unavailable");
+      setError(failure(e));
+      active.current = undefined;
+      setBusy(undefined);
+    }
+  }
   function recheck() {
     return run("auth", async () => {
       if (!session) return;
@@ -300,6 +341,8 @@ function useConnection(callback?: Callback) {
   return {
     ...azureSession,
     ready: !!entry,
+    outdated: outdated !== undefined,
+    resetLocal,
     project,
     session,
     connection,

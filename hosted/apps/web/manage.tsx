@@ -9,6 +9,7 @@ import { Modal, useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
 import { ProviderInfo, ProviderMessage, Account } from "./github.tsx";
 import { AzureAccount } from "./azure-account.tsx";
+import { LocalCopy } from "./local-copy.tsx";
 import { Receipt } from "./receipt.tsx";
 import { type Environment } from "./journal.ts";
 import { ResourceTable, actionText } from "./resource-table.tsx";
@@ -319,6 +320,7 @@ export function Manage() {
                 )}
               </>
             )}
+            <LocalCopy />
             <div className="line">
               <button onClick={download}>Download local draft</button>
               <button className="push" onClick={close}>

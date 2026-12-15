@@ -43,9 +43,11 @@ export interface ProjectState {
 }
 export class JournalError extends Error {
   issue: "concurrent" | "storage" | "version";
-  constructor(issue: JournalError["issue"]) {
+  counter?: number;
+  constructor(issue: JournalError["issue"], counter?: number) {
     super(issue);
     this.issue = issue;
+    this.counter = counter;
   }
 }
 
@@ -188,10 +190,11 @@ export async function journal(id: string, base: Files, changed: (item: ProjectSt
       );
     }
   } catch {
-    throw new JournalError("version");
+    throw new JournalError("version", counter);
   }
   return {
     key,
+    version: () => counter,
     current: () => data,
     async commit(patch: Partial<ProjectState>) {
       const next = { ...data, ...patch };
@@ -209,3 +212,38 @@ export async function journal(id: string, base: Files, changed: (item: ProjectSt
   };
 }
 export type Journal = Awaited<ReturnType<typeof journal>>;
+
+// A reset belongs to one exact draft and profile. Never clear site data,
+// credentials, another project's record or anything at a remote provider.
+export async function clearProject(id: string, expected: number, removeDemo: boolean) {
+  if (!navigator.locks) throw new JournalError("storage");
+  const key = projectKey(id);
+  return navigator.locks.request(key, { mode: "exclusive", ifAvailable: true }, async (lock) => {
+    if (!lock) throw new JournalError("concurrent");
+    const db = await open();
+    try {
+      return await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(store, "readwrite", { durability: "strict" });
+        const table = tx.objectStore(store);
+        const req = table.get(key);
+        let conflict = false;
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(new JournalError(conflict ? "concurrent" : "storage"));
+        req.onsuccess = () => {
+          if ((req.result?.counter ?? 0) !== expected) {
+            conflict = true;
+            tx.abort();
+            return;
+          }
+          table.put({ counter: expected + 1, data: {} }, key);
+          if (config.simulation && removeDemo) {
+            table.delete("rehearsal:" + id);
+            table.delete("demo-azure:" + id);
+          }
+        };
+      });
+    } finally {
+      db.close();
+    }
+  });
+}
