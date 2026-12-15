@@ -7,6 +7,7 @@ export interface Deployment {
   simulation: boolean;
   githubClientId: string;
   githubInstall: string;
+  copilotTasks: boolean;
   azureClientId: string;
   azureTenant: string;
   diagnostics: boolean;

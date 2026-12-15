@@ -1,5 +1,6 @@
 // Loopback only. Exercise the regular REST client and persist provider state
 // independently from the workspace journal. No outbound requests or credentials.
+import { agentEndpoint, type MockPull, type MockTask } from "./requests.ts";
 import type { Files } from "../contracts/index.ts";
 import { GitHub, apiVersion } from "../github/api.ts";
 import { blobId, fullTree, snapshotDigest } from "../github/source.ts";
@@ -45,6 +46,8 @@ export interface Repository {
   commits: Record<string, Commit>;
   trees: Record<string, Files>;
   runs: MockRun[];
+  pulls: MockPull[];
+  tasks: MockTask[];
 }
 export interface World {
   next: number;
@@ -97,6 +100,8 @@ export async function initRepo(world: World, name: string, description = "", cre
     commits: {},
     trees: {},
     runs: [],
+    pulls: [],
+    tasks: [],
   };
   repo.head = await commitFiles(repo, { "README.md": "# " + name + "\n" }, [], "Initial commit");
   world.repos.push(repo);
@@ -110,6 +115,7 @@ export interface Scenario {
   delay?: number;
   intercept?: (method: string, path: string, response: Response) => Promise<Response> | Response;
 }
+export const providers = new WeakMap<GitHub, { world: World; persist?: Scenario["persist"] }>();
 export function simulation({
   world = newWorld(),
   persist,
@@ -162,6 +168,8 @@ export function simulation({
           return reject(422);
         return reply((await initRepo(world, data.name, data.description, now())).meta, 201);
       }
+      const agent = agentEndpoint(world, method, path, data, now, delay);
+      if (agent) return agent;
       const [, prefix, account, name, ...parts] = path.split("/");
       if (prefix !== "repos" || account !== simulatedOwner.login) return reject();
       const repo = world.repos.find((r) => r.meta.name.toLowerCase() === name.toLowerCase());
@@ -283,5 +291,7 @@ export function simulation({
     if (response.ok && method !== "GET" && persist) await persist(world);
     return intercept ? await intercept(method, path, response) : response;
   };
-  return { api: new GitHub(simulatedGrant(), send), world, send };
+  const api = new GitHub(simulatedGrant(), send);
+  providers.set(api, { world, persist });
+  return { api, world, send };
 }

@@ -191,7 +191,7 @@ export class GitHub {
     if (!grant || grant.expiresAt <= Date.now()) throw new GitHubError("expired");
     requireThat(
       /^\/(?:user|repos|agents|repositories)(?:\/|\?|$)/.test(route) &&
-        !route.includes("..") &&
+        !route.replace(/\/compare\/[0-9a-f]{40}\.\.\.[0-9a-f]{40}(?=\?|$)/, "/compare").includes("..") &&
         !/[\\#\s]/.test(route),
       "invalid",
     );

@@ -17,6 +17,7 @@ import {
   type Task,
 } from "../data/board.ts";
 import { describe } from "../data/runtime.ts";
+import { useSample } from "../env.ts";
 
 const views = { board: "Board", list: "List", members: "People", details: "Under the hood" };
 type View = keyof typeof views;
@@ -31,7 +32,7 @@ export function TeamBoard({ client }: { client: Client }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState<Command>();
-  const today = dateOnly();
+  const today = useSample ? "2027-03-15" : dateOnly();
 
   async function refresh(message = "") {
     setBusy(true);

@@ -109,7 +109,9 @@ export const uiRoot = "dab/ui/src/";
 export const cardPath = uiRoot + "components/TaskCard.tsx";
 
 export function editable(path: string) {
+  if (path === uiRoot + "screens/Verify.tsx") return false;
   return (
+    /^tests\/agent-[a-zA-Z0-9-]{1,60}\.test\.ts$/.test(path) ||
     path === modelPath ||
     path === uiRoot + "theme.css" ||
     /^dab\/ui\/src\/(?:components|screens)\/[A-Za-z][a-zA-Z0-9_-]{0,59}\.tsx?$/.test(path)

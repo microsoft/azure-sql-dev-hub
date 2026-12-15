@@ -40,6 +40,7 @@ export function settings(hash: string, env = process.env): Deployment {
     simulation: local && env.SIMULATE_PROVIDERS !== "off",
     githubClientId: env.GITHUB_APP_CLIENT_ID || "",
     githubInstall: env.GITHUB_APP_SLUG || "",
+    copilotTasks: env.ENABLE_COPILOT_TASKS === "true",
     azureClientId: env.AZURE_SPA_CLIENT_ID || "",
     azureTenant: env.AZURE_TENANT || "",
     diagnostics: env.ENABLE_METRICS === "true",
