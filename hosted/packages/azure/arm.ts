@@ -11,6 +11,7 @@ export const versions = {
 export type Service = keyof typeof versions;
 export type Data = Record<string, unknown>;
 export type AzureIssue =
+  | "popup"
   | "account"
   | "missing"
   | "denied"

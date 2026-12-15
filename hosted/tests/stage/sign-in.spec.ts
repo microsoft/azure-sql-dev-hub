@@ -1,3 +1,4 @@
+import { entra } from "./entra.ts";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve, extname, sep } from "node:path";
@@ -31,6 +32,7 @@ for (const flow of ["popup", "redirect"])
       const token = randomBytes(32).toString("base64url");
       const code = randomBytes(24).toString("base64url");
       const secret = randomBytes(32).toString("hex");
+      const identity = entra(web, failures);
       const app = simulation({ delay: 0 });
       const events: object[] = [];
       let challenge = "",
@@ -63,6 +65,7 @@ for (const flow of ["popup", "redirect"])
           url = new URL(r.url());
         // WebKit also routes the sandbox’s in-memory bundle through Playwright.
         if (url.protocol === "blob:" && url.pathname.startsWith("null/")) return route.continue();
+        if (identity.handles(url)) return identity.respond(route);
         const headers = await r.allHeaders();
         const reject = (why: string) => {
           failures.push(why);
@@ -158,6 +161,26 @@ for (const flow of ["popup", "redirect"])
       await button("Refresh checks").click();
       await expect(page.getByRole("dialog")).toContainText("Actions · Checks passed");
       expect(metrics).toBe(0);
+      await button("Continue to Azure").click();
+      if (flow === "redirect") {
+        identity.state.guest = true;
+        await button("Connect Azure").click();
+        await expect(page.getByRole("alert")).toContainText("member account");
+        expect(identity.state.requests).toBe(0);
+        identity.state.guest = false;
+      }
+      await button("Connect Azure").click();
+      await expect(page.getByRole("dialog")).toContainText("Microsoft Entra member");
+      await expect(page.locator("#subscription option")).toHaveCount(4);
+      await page.locator("#subscription").selectOption({ index: 1 });
+      await button("Check subscription").click();
+      await expect(page.getByRole("dialog")).toContainText("read-only check is complete");
+      expect(identity.state.requests).toBeGreaterThan(7);
+      expect(identity.state.exchanges).toBe(flow === "popup" ? 1 : 2);
+      expect(identity.state.writes).toBe(0);
+      await expect(button("Review deployment")).toHaveCount(0);
+      await button("Disconnect Azure").click();
+      await button("Back to GitHub").click();
       await button("Disconnect").click();
       await button("Back to workspace").click();
       await button("Diagnostics").click();
@@ -177,7 +200,14 @@ for (const flow of ["popup", "redirect"])
         db.close();
         return JSON.stringify([data, localStorage, sessionStorage, document.cookie]);
       });
-      for (const marker of [secret, token, code, "excluded-refresh", "sql-app.github.continue"])
+      for (const marker of [
+        secret,
+        token,
+        code,
+        "excluded-refresh",
+        "sql-app.github.continue",
+        ...identity.privateValues,
+      ])
         expect(!stored.includes(marker)).toBe(true);
       for (const input of [
         secret,
@@ -186,6 +216,7 @@ for (const flow of ["popup", "redirect"])
         "demo-owner",
         "Redacted example",
         "redacted-example-tasks",
+        ...identity.privateValues,
         "excluded-refresh",
       ])
         expect(!JSON.stringify(events).includes(input)).toBe(true);

@@ -27,18 +27,26 @@ export function ProviderMessage() {
     <>
       {busy && (
         <div className="line progress-info" role="status">
-          {busy === "auth"
-            ? "Waiting for GitHub…"
-            : busy === "save"
-              ? "Saving the reviewed files…"
-              : busy === "verify"
-                ? "Checking the workflow…"
-                : busy === "agent"
-                  ? "Waiting for the agent provider…"
-                  : busy === "proposal"
-                    ? "Checking the pull request and generated files…"
-                    : "Checking project status…"}
-          {busy === "auth" && (
+          {busy === "azureAuth"
+            ? "Waiting for Microsoft Entra…"
+            : busy === "subscriptions"
+              ? "Finding Azure subscriptions…"
+              : busy === "preflight"
+                ? "Checking your subscription, region, permissions and limits…"
+                : busy === "deploy" || busy === "rollback"
+                  ? "Preparing the reviewed deployment…"
+                  : busy === "auth"
+                    ? "Waiting for GitHub…"
+                    : busy === "save"
+                      ? "Saving the reviewed files…"
+                      : busy === "verify"
+                        ? "Checking the workflow…"
+                        : busy === "agent"
+                          ? "Waiting for the agent provider…"
+                          : busy === "proposal"
+                            ? "Checking the pull request and generated files…"
+                            : "Checking project status…"}
+          {(busy === "auth" || busy === "azureAuth") && (
             <button className="link push" onClick={cancel}>
               Stop waiting
             </button>
@@ -53,7 +61,7 @@ export function ProviderMessage() {
           </div>
           {error.requestId && (
             <span>
-              GitHub request <code>{error.requestId}</code>
+              {error.provider || "GitHub"} request <code>{error.requestId}</code>
             </span>
           )}
           <div className="line">

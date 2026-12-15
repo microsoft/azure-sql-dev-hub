@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { ExternalLink, GitCommitHorizontal } from "lucide-react";
 import { config } from "../config.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
@@ -22,6 +22,8 @@ import {
   SuggestName,
 } from "./github.tsx";
 import { beginCheck, Terms, Verification } from "./verification.tsx";
+import { AzureStage, Resources } from "./azure.tsx";
+import type { Selection } from "./azure-target.ts";
 import "./publish.css";
 
 function Instructions() {
@@ -407,11 +409,19 @@ export function Publish() {
   const { model, show } = useWorkspace();
   const { busy, clear } = useRemote();
   const [step, setStep] = useState(0);
+  const [choice, setChoice] = useState<Selection>();
+  const stage = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (stage.current) {
+      stage.current.closest("dialog")?.scrollTo(0, 0);
+      if (step) stage.current.focus({ preventScroll: true });
+    }
+  }, [step]);
   return (
     <Modal title={"Publish " + model.businessName + " task board"} close={() => show(null)} wide>
       <div className="stack publish-flow">
         <ProviderInfo />
-        <ol className="publish-steps">
+        <ol className="publish-steps" ref={stage} tabIndex={-1} aria-label="Publish steps">
           {["Save to GitHub", "Deploy to Azure", "Review and deploy"].map((label, i) => (
             <li key={label} aria-current={step === i ? "step" : undefined}>
               <span>
@@ -430,14 +440,31 @@ export function Publish() {
               setStep(1);
             }}
           />
+        ) : step === 1 || !choice ? (
+          <AzureStage
+            back={() => {
+              clear();
+              setStep(0);
+            }}
+            next={(selection) => {
+              clear();
+              setChoice(selection);
+              setStep(2);
+            }}
+          />
         ) : (
-          <div className="stack small">
-            <h3>Your project is saved</h3>
-            <p>Azure deployment is unavailable on this host. No Azure resources were created.</p>
-            <button disabled={!!busy} onClick={() => setStep(0)}>
-              Back to GitHub
+          <section className="stack">
+            <Resources target={choice.discovery.target} />
+            <button
+              disabled={!!busy}
+              onClick={() => {
+                clear();
+                setStep(1);
+              }}
+            >
+              Back to subscription
             </button>
-          </div>
+          </section>
         )}
         <div className="line">
           <button className="push" onClick={() => show(null)}>

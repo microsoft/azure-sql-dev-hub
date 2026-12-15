@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { AzureError } from "../../packages/azure/arm.ts";
+import { azureCause, azureFailure, useAzure } from "./azure-session.ts";
 import { currentRequest, initialOperation } from "../../packages/agent-handoff/request.ts";
 import { config } from "../config.ts";
 import { useWorkspace } from "./workspace.tsx";
@@ -18,7 +20,13 @@ import type { Action, Cause } from "../../packages/checks/events.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 
 type Session = { api: GitHub; owner: Owner; installation?: Installation };
-type Failure = { issue: string; message: string; requestId?: string; retrySeconds?: number };
+type Failure = {
+  provider?: "Azure";
+  issue: string;
+  message: string;
+  requestId?: string;
+  retrySeconds?: number;
+};
 type Callback = Extract<ReturnFlow, { mode: "redirect" }>;
 const messages: Record<string, string> = {
   invalid: "Check the repository name and the files you are saving.",
@@ -53,6 +61,7 @@ const messages: Record<string, string> = {
   unknown: "This step could not finish. Check the project and open Diagnostics for the last completed step.",
 };
 function failure(error: unknown): Failure {
+  if (error instanceof AzureError) return azureFailure(error);
   if (error instanceof GitHubError || error instanceof AuthError || error instanceof JournalError) {
     return {
       issue: error.issue,
@@ -151,6 +160,7 @@ function useConnection(callback?: Callback) {
   const [project, setProject] = useState<ProjectState>({});
   const [session, setSession] = useState<Session>();
   const [error, setError] = useState<Failure>();
+  const azureSession = useAzure(id, (reason) => setError(reason ? failure(reason) : undefined));
   const [busy, setBusy] = useState<Action>();
   const active = useRef<AbortController>();
   const sessionRef = useRef<Session>();
@@ -214,7 +224,7 @@ function useConnection(callback?: Callback) {
     setError(undefined);
     note(action, "start");
     try {
-      if (action === "auth") await work(entry, abort.signal);
+      if (action === "auth" || action === "azureAuth") await work(entry, abort.signal);
       else {
         await flush();
         if (draftId() !== id) throw new JournalError("concurrent");
@@ -224,12 +234,15 @@ function useConnection(callback?: Callback) {
       return true;
     } catch (e) {
       const detail = failure(e);
-      if (detail.issue === "expired") disconnect();
+      if (detail.issue === "expired") {
+        if (e instanceof AzureError) azureSession.disconnectAzure(e);
+        else disconnect();
+      }
       setError(detail);
       note(
         action,
         detail.issue === "cancel" ? "cancel" : detail.issue === "concurrent" ? "conflict" : "fail",
-        cause(detail.issue),
+        e instanceof AzureError ? azureCause(e.issue) : cause(detail.issue),
         performance.now() - start,
       );
       return false;
@@ -280,6 +293,7 @@ function useConnection(callback?: Callback) {
     }
   }, [callback, entry]);
   return {
+    ...azureSession,
     ready: !!entry,
     project,
     session,

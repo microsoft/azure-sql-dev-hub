@@ -15,6 +15,8 @@ const config = settings(
         HUB_URL: "https://hub.example.com/",
         GITHUB_APP_CLIENT_ID: "Iv23TrialExample",
         GITHUB_APP_SLUG: "sql-app-workspace-demo",
+        AZURE_SPA_CLIENT_ID: "81025991-1111-4a01-8b01-111111111111",
+        AZURE_TENANT: "12345678-2222-4222-8222-222222222222",
         BUILD_VERSION: "test-stage",
         ENABLE_METRICS: "true",
       }
@@ -47,13 +49,14 @@ for (const app of ["web", "preview"]) {
   );
 }
 copyFileSync("apps/web/index.html", target + "/web/github.html");
+copyFileSync("apps/web/azure.html", target + "/web/azure.html");
 writeFileSync(target + "/web/starter.json", JSON.stringify({ manifest, files }));
 copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", target + "/web/esbuild.wasm");
 const vendor = "node_modules/monaco-editor/esm/vs";
 await Promise.all([
   build({
     ...common,
-    entryPoints: { app: "apps/web/main.tsx" },
+    entryPoints: { app: "apps/web/main.tsx", azure: "apps/web/azure-bridge.ts" },
     outdir: target + "/web",
     jsx: "automatic",
     format: "esm",
