@@ -1,0 +1,42 @@
+name: Deploy SQL test app
+run-name: Deploy ${{ inputs.publish_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      publish_id:
+        description: Approved operation
+        required: true
+        type: string
+      snapshot_digest:
+        description: Reviewed source digest
+        required: true
+        type: string
+      expected_sha:
+        description: Approved default branch commit
+        required: true
+        type: string
+      review_commit:
+        description: Commit on sql-app-releases
+        required: true
+        type: string
+      review_digest:
+        description: Approved release record digest
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: sql-test-${{ github.repository_id }}
+  cancel-in-progress: false
+jobs:
+  deliver:
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+    uses: microsoft/azure-sql-dev-hub/.github/workflows/sql-app-release.yml@28e5e2b9065ebe01669111f6fe65a495c420849a
+    with:
+      publish_id: ${{ inputs.publish_id }}
+      snapshot_digest: ${{ inputs.snapshot_digest }}
+      expected_sha: ${{ inputs.expected_sha }}
+      review_commit: ${{ inputs.review_commit }}
+      review_digest: ${{ inputs.review_digest }}
