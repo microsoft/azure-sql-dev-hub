@@ -311,6 +311,34 @@ export class Arm {
     }
     throw new AzureError("inventory");
   }
+
+  // Template validation and what-if use the Location polling convention.
+  // Keep those results on the same subscription and resource provider.
+  async templateResult(initial: Reply, subscription: string) {
+    if (initial.response.status !== 202) return initial.data;
+    const link = initial.response.headers.get("Location");
+    ensure(link && link.startsWith(management + "/") && link.length < 4096, "operation");
+    const url = new URL(link);
+    const path = "/subscriptions/" + uuid(subscription) + "/";
+    ensure(
+      url.origin === management &&
+        link.split("?")[0] === management + url.pathname &&
+        url.pathname.toLowerCase().startsWith(path) &&
+        /^(?:resourceGroups\/[a-z0-9-]+\/)?providers\/Microsoft\.Resources\/(?:locations\/[a-z0-9]+\/)?(?:deployments\/[a-z0-9-]+\/)?[a-z]*operation(?:results|statuses|s)\/[a-z0-9-]+$/i.test(
+          url.pathname.slice(path.length),
+        ) &&
+        url.searchParams.get("api-version") === versions.deployments &&
+        !url.hash,
+      "operation",
+    );
+    let reply = initial;
+    for (let i = 0; i < 75; i++) {
+      await this.wait(retrySeconds(reply.response));
+      reply = await this.#call("GET", url);
+      if (reply.response.status !== 202) return reply.data;
+    }
+    throw new AzureError("timeout");
+  }
   async poll(initial: Reply, prefix: string, service: Service, seconds = 1500) {
     const target = continuation(initial.response.headers.get("Azure-AsyncOperation"), prefix, service, true);
     let pause = retrySeconds(initial.response);

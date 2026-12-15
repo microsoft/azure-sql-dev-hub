@@ -1,5 +1,7 @@
 // Independent loopback-only Azure state. Exercise the production request parser,
 // authorization checks and orchestration without sending any network traffic.
+import { setupEndpoint } from "./infrastructure.ts";
+import { releaseActions, setupOperations } from "../azure/access.ts";
 import { Arm, management, versions, type Data } from "../azure/arm.ts";
 import { freeSku, region, type Account, type Target } from "../azure/inventory.ts";
 import { type Pilot } from "../azure/policy.ts";
@@ -146,6 +148,68 @@ function preflight(cloud: Cloud, url: URL, method: string, data: Data) {
   }
 }
 
+function identities({ resources }: Cloud, url: URL, method: string, headers: Headers, body: Data) {
+  const { pathname: path } = url;
+  const api = url.searchParams.get("api-version");
+  const existing = resources[path];
+  const get = method === "GET";
+  if (get && path.endsWith("/resources") && api === versions.resources) {
+    const prefix = path.slice(0, -"resources".length) + "providers/";
+    return json({
+      value: Object.keys(resources)
+        .filter((key) => key.startsWith(prefix) && !key.includes("Microsoft.Authorization/"))
+        .map((id) => ({ id })),
+    });
+  }
+  if (
+    get &&
+    path.includes("/providers/Microsoft.Authorization/roleDefinitions/") &&
+    api === versions.authorization
+  ) {
+    const actions = path.endsWith("000000000001") ? setupOperations : releaseActions;
+    return json({
+      id: path,
+      properties: {
+        type: "CustomRole",
+        permissions: [{ actions, notActions: [], dataActions: [], notDataActions: [] }],
+      },
+    });
+  }
+  const assignment = path.includes("/providers/Microsoft.Authorization/roleAssignments");
+  const credential = path.includes("/federatedIdentityCredentials");
+  if (get && (path.endsWith("/roleAssignments") || path.endsWith("/federatedIdentityCredentials"))) {
+    return json({
+      value: Object.keys(resources)
+        .filter((id) => id.startsWith(path + "/"))
+        .map((id) => resources[id]),
+    });
+  }
+  const group = /\/resourceGroups\/[^/]+$/.test(path);
+  const uami = /\/providers\/Microsoft.ManagedIdentity\/userAssignedIdentities\/[^/]+$/.test(path);
+  if (!group && !uami && !assignment && !credential) return;
+  if (api !== (group ? versions.resources : assignment ? versions.authorization : versions.identity))
+    return reject(400);
+  if (get) return existing ? json(existing) : reject();
+  if (method === "PUT") {
+    if (headers.get("if-none-match") !== "*" || existing) return reject(412);
+    const properties = group
+      ? { provisioningState: "Succeeded" }
+      : uami
+        ? { clientId: crypto.randomUUID(), principalId: crypto.randomUUID(), tenantId: demoAccount.tenant }
+        : assignment
+          ? { ...(body.properties as Data), scope: path.split("/providers/Microsoft.Authorization/")[0] }
+          : body.properties;
+    const created = { ...body, id: path, properties };
+    resources[path] = created;
+    return json(created, 201);
+  }
+  if (method === "DELETE" && existing && (credential || assignment)) {
+    delete resources[path];
+    return new Response(null, { status: 204 });
+  }
+  return reject(400);
+}
+
 export function azureSimulation({ cloud = newCloud(), persist, intercept, wait }: AzureScenario = {}) {
   const send: typeof fetch = async (input, init = {}) => {
     const url = new URL(String(input));
@@ -161,6 +225,8 @@ export function azureSimulation({ cloud = newCloud(), persist, intercept, wait }
     const data = typeof init.body === "string" ? JSON.parse(init.body) : {};
     const response =
       preflight(cloud, url, method, data) ||
+      identities(cloud, url, method, headers, data) ||
+      setupEndpoint(cloud, url, method, data, demoAccount.tenant) ||
       (method === "GET" && cloud.resources[url.pathname] ? json(cloud.resources[url.pathname]) : reject());
     if (persist && response.ok && method !== "GET") await persist(cloud);
     return intercept ? await intercept(method, url, init, response) : response;

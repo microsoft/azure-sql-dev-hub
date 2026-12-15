@@ -56,3 +56,39 @@ export async function staged(options: AzureScenario = {}) {
   const input = await review(discovery);
   return { ...provider, discovery, input };
 }
+
+import { type Run } from "../packages/github/actions.ts";
+import { addresses } from "../packages/azure/inventory.ts";
+import { approve } from "../packages/azure/plan.ts";
+import { prepareIdentity, type Setup } from "../packages/azure/access.ts";
+export async function prepare(options: AzureScenario = {}) {
+  const { arm, input, cloud, discovery } = await staged(options);
+  const plan = await approve(input, discovery, consent);
+  const { policy } = input;
+  const binding = { policy, repo, plan };
+  let saved: Setup = {};
+  const provision = () =>
+    prepareIdentity(arm, binding, undefined, saved, async (checkpoint) => {
+      saved = structuredClone(checkpoint);
+    });
+  const run: Run = {
+    ...input.verify,
+    id: "303",
+    workflowId: "202",
+    operation: plan.operationId,
+    result: "waiting",
+    kind: "deploy",
+  };
+  return {
+    arm,
+    input,
+    cloud,
+    discovery,
+    plan,
+    binding,
+    paths: addresses(plan),
+    provision,
+    run,
+    saved: () => saved,
+  };
+}
