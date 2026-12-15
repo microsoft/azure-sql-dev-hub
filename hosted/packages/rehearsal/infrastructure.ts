@@ -6,6 +6,14 @@ export function setupEndpoint(cloud: Cloud, url: URL, method: string, data: Data
   const api = url.searchParams.get("api-version");
   const state = cloud.resources;
   if (api === versions.sql) {
+    if (
+      method === "DELETE" &&
+      /\/(?:firewallRules\/AllowAzureServices|databases\/board)$/.test(path) &&
+      state[path]
+    ) {
+      delete state[path];
+      return new Response(null, { status: 204 });
+    }
     if (method === "GET" && path.endsWith("/firewallRules")) {
       return json({
         value: Object.keys(state)

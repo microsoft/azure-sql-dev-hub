@@ -86,7 +86,21 @@ export async function builderEndpoint(
     cloud.resources[authPath] = auth;
     return json(created, 201);
   }
+  if (method === "GET" && !app && suffix.startsWith("/operationStatuses/")) {
+    const operation = Object.values(operations).find(
+      (o) => o.app === id && o.signature === "delete" && suffix === "/operationStatuses/" + o.id,
+    );
+    if (operation) return json({ status: "Succeeded", properties: operation.result });
+  }
   if (!app) return fail(404);
+  if (method === "DELETE" && !suffix) {
+    if (headers.get("if-match") !== app.etag) return fail(412);
+    const op = { id: crypto.randomUUID(), app: id, signature: "delete", result: { phase: "Completed" } };
+    operations[op.id] = op;
+    delete cloud.resources[id];
+    delete cloud.resources[authPath];
+    return pending(id + "/operationStatuses/", op);
+  }
   const props = record(app.properties);
   const runtime = record(props.runtime);
   if (method === "GET") {
