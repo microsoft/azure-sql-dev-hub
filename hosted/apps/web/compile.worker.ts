@@ -3,12 +3,25 @@ import { options } from "../../packages/compiler/bundle.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 import { checkFiles } from "../../packages/contracts/integrity.ts";
 
-const ready = esbuild.initialize({ wasmURL: "/esbuild.wasm", worker: false });
+import { substitute, type Prebuilt } from "../../packages/compiler/prebuilt.ts";
+
+declare const __BOARD_PREVIEW__: Prebuilt;
+let ready: Promise<void> | undefined;
 self.onmessage = async ({ data }: { data: { id: number; files: Files } }) => {
   const { id, files } = data;
   try {
     checkFiles(files);
-    await ready;
+    const preset = await substitute(files, __BOARD_PREVIEW__);
+    if (preset) {
+      self.postMessage({ id, ...preset });
+      return;
+    }
+    ready ??= esbuild.initialize({ wasmURL: "/esbuild.wasm", worker: false });
+    try {
+      await ready;
+    } catch {
+      throw new Error("The source compiler could not load. Check your connection and restart the preview.");
+    }
     const output = await esbuild.build(options(files));
     const js = output.outputFiles.find((f) => f.path.endsWith(".js"))?.text;
     const css = output.outputFiles.find((f) => f.path.endsWith(".css"))?.text;

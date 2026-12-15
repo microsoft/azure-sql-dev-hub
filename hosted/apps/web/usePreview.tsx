@@ -28,6 +28,7 @@ export function usePreview(files: Files, title = "Sample app") {
   const compiler = useRef<ReturnType<typeof createCompiler> | null>(null);
   const watchdog = useRef(0);
   const restart = () => {
+    compiler.current?.stop();
     bridge.current?.close();
     setReady(false);
     setProblem(null);
@@ -162,6 +163,7 @@ export function usePreview(files: Files, title = "Sample app") {
   }
   function pause() {
     if (!paused) {
+      compiler.current?.stop();
       window.clearTimeout(watchdog.current);
       bridge.current?.close();
       setReady(false);

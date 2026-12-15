@@ -95,7 +95,13 @@ test("opaque origin, sample storage, blocked network and button submission", asy
 });
 
 test("Monaco loads, a broken TSX draft keeps the last good preview and can be repaired", async ({ page }) => {
+  const wasm: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/esbuild.wasm")) wasm.push(r.url());
+  });
   await launch(page);
+  await name(page, `Studio 'A' · "Q"`);
+  expect(wasm).toHaveLength(0);
   await go(page, "Code");
   await expect(page.locator(".view-line").first()).toContainText("import");
   await button(page, "Text editor").click();
@@ -104,6 +110,7 @@ test("Monaco loads, a broken TSX draft keeps the last good preview and can be re
   const edit = source.replace("{task.title}", "Card · {task.title}");
   await editor.fill(edit);
   await expect(frame(page).getByText("Card · Sketch the launch page")).toBeVisible();
+  expect(wasm).toHaveLength(1);
   await editor.fill(edit + "\nconst broken = ;");
   await expect(page.locator(".warning")).toContainText("last version");
   await expect(frame(page).getByText("Card · Sketch the launch page")).toBeVisible();

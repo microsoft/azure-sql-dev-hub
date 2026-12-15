@@ -26,6 +26,14 @@ Use `npx playwright install chromium firefox webkit`, `npm run build` and `npm r
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
 
+### Measure preview performance
+
+The build compiles a sample client from the reviewed starter. The worker compares all UI files with that client and regenerates the typed model before using the precompiled code. Visual changes pass validated serialized data. A TSX, CSS or other source change triggers the on-demand WebAssembly compiler. Both paths render in the same isolated frame.
+
+With the local server running and other test suites stopped, use `npm run test:performance` for 20 Chromium profiles or `npm run test:performance -- 5` for a short run. This reads the same bounded diagnostics as the local export. The output includes time to first preview, edit-to-preview latency, reload and uncompressed initial response bytes. Loopback timing excludes production network conditions.
+
+Builds stage both sites and the bundled Function before replacing their generated directories. Failed builds leave the previous output in place. An unrecognized prior file is kept outside the served roots under `.cache`. Check the build warning before clearing that directory.
+
 ## Try the Developer Hub gallery
 
 The public site offers the editor only when the site owner has set `sqlapp_workspace` to a trusted HTTPS origin and published an eligible release. To test locally, run `npm ci` and `npm run build:site -- --workspace` at the repository root with Ruby, Bundler and the gems installed. The flag uses `hosted/hub.local.yml` with analytics disabled. Run `npm run check:links`. From this directory run `npm run serve:hub` alongside `npm start`. Open [Templates](http://127.0.0.1:4175/templates/) and choose **Runs in browser**. Select the task board and try Browser, VS Code and Prompt. The existing desktop prompt and its Next.js stack are separate from this preview.

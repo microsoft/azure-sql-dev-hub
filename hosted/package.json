@@ -22,6 +22,7 @@
     "test:hub": "playwright test --config playwright.hub.config.ts",
     "serve:hub": "node scripts/serve-hub.ts",
     "test:pins": "node scripts/pins.ts",
+    "test:performance": "node scripts/performance.ts",
     "test:parity": "node --test tests/browser/parity.test.ts",
     "test:export": "node --test tests/browser/export.test.ts",
     "setup:starter": "npm ci --prefix templates/task-board/react-dab && npm run setup --prefix templates/task-board/react-dab",

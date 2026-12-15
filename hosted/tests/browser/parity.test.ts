@@ -8,6 +8,8 @@ import { join, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { build } from "esbuild";
 import { starter, template } from "../../scripts/starter.ts";
+import { precompile } from "../../scripts/precompile.ts";
+import { substitute } from "../../packages/compiler/prebuilt.ts";
 import { options } from "../../packages/compiler/bundle.ts";
 
 test("the workspace compiler and Vite fixture build render the same board and handle real changes", async () => {
@@ -15,6 +17,8 @@ test("the workspace compiler and Vite fixture build render the same board and ha
   mkdirSync(dir, { recursive: true });
   const files = starter();
   const preview = await build(options(files));
+  const baked = await substitute(files, await precompile(files));
+  assert.ok(baked);
   const vendor = await build({
     entryPoints: ["apps/preview/runtime.ts"],
     bundle: true,
@@ -34,6 +38,9 @@ test("the workspace compiler and Vite fixture build render the same board and ha
     ["node_modules/vite/bin/vite.js", "build", "--mode", "fixture", "--outDir", dir],
     { cwd: join(template, "dab/ui") },
   );
+  source["/prebuilt"] = source["/preview"].replaceAll("preview.", "prebuilt.");
+  source["/prebuilt.js"] = baked.js;
+  source["/prebuilt.css"] = baked.css;
   const server = createServer((req, res) => {
     const path = req.url || "/";
     const content =
@@ -75,10 +82,12 @@ test("the workspace compiler and Vite fixture build render the same board and ha
     page.on("pageerror", (e) => errors.push(e.message));
     await page.clock.setFixedTime(new Date("2027-03-15T12:00:00Z"));
     const images: Buffer[] = [];
-    for (const path of ["/", "/preview"]) {
+    for (const path of ["/", "/preview", "/prebuilt"]) {
       await page.goto(base + path);
       await page.getByText("Sketch the launch page").waitFor();
-      images.push(await page.screenshot({ path: join(dir, path === "/" ? "vite.png" : "preview.png") }));
+      images.push(
+        await page.screenshot({ path: join(dir, path === "/" ? "vite.png" : path.slice(1) + ".png") }),
+      );
       assert.equal(await page.locator(".task").count(), 10);
       await page.getByRole("button", { name: "+ New task" }).click();
       await page.getByLabel("Title", { exact: true }).fill("Check from browser");
@@ -108,7 +117,10 @@ test("the workspace compiler and Vite fixture build render the same board and ha
       await page.setViewportSize({ width: 930, height: 690 });
     }
     assert.deepEqual(errors, []);
-    assert.ok(images[0].equals(images[1]), "Compare the Vite and esbuild screenshots under .cache/parity");
+    assert.ok(
+      images.every((image) => image.equals(images[0])),
+      "Compare Vite, esbuild and prebuilt screenshots under .cache/parity",
+    );
   } finally {
     await browser.close();
     server.close();
