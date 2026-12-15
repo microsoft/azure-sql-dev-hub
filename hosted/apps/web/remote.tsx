@@ -15,7 +15,14 @@ import {
   type ProjectState,
   type Journal,
 } from "./journal.ts";
-import { GitHub, GitHubError, sameOwner, type Installation, type Owner } from "../../packages/github/api.ts";
+import {
+  GitHub,
+  GitHubError,
+  login,
+  sameOwner,
+  type Installation,
+  type Owner,
+} from "../../packages/github/api.ts";
 import {
   AuthError,
   connect,
@@ -27,7 +34,7 @@ import { save, type Connection, type SaveIntent, type Revision } from "../../pac
 import type { Action, Cause } from "../../packages/checks/events.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 
-type Session = { api: GitHub; owner: Owner; installation?: Installation };
+type Session = { api: GitHub; owner: Owner; installation?: Installation; organization?: string };
 type Failure = {
   provider?: "Azure";
   issue: string;
@@ -55,7 +62,8 @@ const messages: Record<string, string> = {
   policy:
     "This project needs review. Check for sensitive values, unsupported files or repository rules. You can still export it.",
   access: "Grant the GitHub App access to this repository and check its permissions.",
-  account: "This project belongs to another account or repository. Reconnect with the original owner.",
+  account:
+    "The signed-in user or repository changed. Reconnect with the original account and check the repository owner.",
   stale: "The remote branch, workflow or review has changed. Compare the latest version before continuing.",
   integrity:
     "The project no longer matches the approved files. Check generated files, dependencies and workflows.",
@@ -281,10 +289,12 @@ function useConnection(callback?: Callback) {
       );
       try {
         const owner = await api.user();
-        const installation = await api.installation(owner, slug);
+        const repo = project.saved?.repo || project.pending?.repo;
+        const organization = repo?.operator ? repo.owner.login : undefined;
+        const installation = await api.installation(owner, slug, organization);
         if (signal.aborted) throw new AuthError("cancel");
         sessionRef.current?.api.disconnect();
-        attach({ api, owner, installation });
+        attach({ api, owner, installation, organization });
       } catch (error) {
         api.disconnect();
         throw error;
@@ -319,16 +329,28 @@ function useConnection(callback?: Callback) {
       setBusy(undefined);
     }
   }
-  function recheck() {
+  function recheck(requested = session?.organization || "") {
     return run("auth", async () => {
       if (!session) return;
+      const organization = requested ? login(requested) : undefined;
+      if ((project.saved || project.pending) && session.organization !== organization)
+        throw new GitHubError("account");
       const owner = await session.api.user();
       if (!sameOwner(owner, session.owner)) throw new GitHubError("account");
       const installation = await session.api.installation(
         owner,
         config.simulation ? "sql-app-workspace-demo" : config.githubInstall,
+        organization,
       );
-      attach({ ...session, installation });
+      if (config.simulation && installation?.organization) {
+        const { providers, ensurePilot } = await import("../../packages/rehearsal/github.ts");
+        const demo = providers.get(session.api);
+        if (demo) {
+          await ensurePilot(demo.world);
+          await demo.persist?.(demo.world);
+        }
+      }
+      attach({ ...session, installation, organization });
       if (!installation) throw new GitHubError("access");
     });
   }

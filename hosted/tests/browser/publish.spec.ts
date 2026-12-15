@@ -134,3 +134,40 @@ test("callback error is redacted before loading project data", async ({ page }) 
   expect(new URL(page.url()).search).toBe("");
   expect(urls.some((url) => url.includes("starter.json"))).toBe(false);
 });
+
+test("an organization requires an explicit private repository and remembers its human operator", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await dialog(page).getByText("Use an organization repository", { exact: true }).click();
+  const field = dialog(page).getByLabel("GitHub organization", { exact: true });
+  await field.fill("unavailable-team");
+  await button(page, "Check organization access").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("Grant the GitHub App");
+  await expect(button(page, "Save to GitHub only")).toHaveCount(0);
+  await field.fill("demo-team");
+  await button(page, "Check organization access").click();
+  await expect(dialog(page)).toContainText("App access · demo-team");
+  await expect(button(page, "Save to GitHub only")).toHaveCount(0);
+  await page.getByLabel("Repository name", { exact: true }).fill("team-pilot");
+  await button(page, "Inspect initialized repository").click();
+  await expect(dialog(page)).toContainText("demo-team/team-pilot · ID");
+  await button(page, "Use personal account").click();
+  await expect(button(page, "Replace README and save")).toHaveCount(0);
+  await expect(button(page, "Save to GitHub only")).toBeEnabled();
+  await dialog(page).getByText("Use an organization repository", { exact: true }).click();
+  await button(page, "Check organization access").click();
+  await button(page, "Inspect initialized repository").click();
+  await button(page, "Replace README and save").click();
+  await expect(dialog(page)).toContainText("Simulated private save");
+  const first = await readState(page);
+  expect(first).toMatchObject({ pending: false, commits: 2, repos: 1, runs: 0, secret: false });
+  await open(page);
+  await expect(dialog(page)).toContainText("App access · demo-team");
+  await expect(dialog(page)).toContainText("demo-team/team-pilot");
+  await expect(button(page, "Use personal account")).toHaveCount(0);
+  await button(page, "Compare with GitHub").click();
+  await expect(dialog(page)).toContainText("0 local edits · 0 remote edits");
+  expect(await readState(page)).toEqual(first);
+});

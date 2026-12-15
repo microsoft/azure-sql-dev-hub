@@ -41,8 +41,8 @@ export function agentEndpoint(
   delay: number,
 ) {
   const [, prefix, login, name, ...parts] = path.replace(/^\/agents\/repos\//, "/agents/").split("/");
-  if (!name || !login || login !== simulatedOwner.login) return;
-  const repo = world.repos.find((r) => r.meta.name === name);
+  if (!name || !login) return;
+  const repo = world.repos.find((r) => r.meta.owner.login === login && r.meta.name === name);
   if (!repo) return;
   const action = parts.join("/");
   repo.pulls ??= [];
@@ -65,7 +65,7 @@ export function agentEndpoint(
         creator: simulatedOwner,
         creator_type: "user",
         repository: { id: repo.meta.id },
-        owner: simulatedOwner,
+        owner: repo.meta.owner,
       };
       repo.tasks.push(task);
       return Response.json(task, { status: 201 });

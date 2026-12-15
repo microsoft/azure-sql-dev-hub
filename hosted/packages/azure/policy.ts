@@ -1,5 +1,5 @@
 import { canonical, digest, type PublishPlan } from "../contracts/index.ts";
-import { branchName, identifier, sha, type Repo } from "../github/api.ts";
+import { branchName, identifier, operatorOf, sha, type Repo } from "../github/api.ts";
 import { ensure, uuid, versions } from "./arm.ts";
 import { type Target } from "./inventory.ts";
 
@@ -29,7 +29,7 @@ export const subject = (repo: Repo, pin: string, runId: string, revision: string
     identifier(runId),
     "1",
     sha(revision),
-    identifier(repo.owner.id),
+    identifier(operatorOf(repo).id),
   ];
   const value = claims.map((name, i) => name + ":" + parts[i]).join(":");
   ensure(value.length <= 600, "binding");
@@ -46,6 +46,7 @@ export interface Pilot {
   subscription: string;
   repoId: string;
   githubOwnerId: string;
+  githubActorId: string;
   branch: string;
   reviewerId: string;
   sqlRegions: string[];
@@ -56,19 +57,26 @@ export interface Pilot {
   adminSid: "principalId" | "clientId";
   workflow: string;
 }
-type Scope = Pick<Pilot, "owner" | "tenant" | "subscription" | "repoId" | "githubOwnerId" | "branch">;
+type Scope = Pick<
+  Pilot,
+  "owner" | "tenant" | "subscription" | "repoId" | "githubOwnerId" | "githubActorId" | "branch"
+>;
 type Qualification = Omit<Pilot, keyof Scope | "workflow" | "mode"> & { scopeDigest: string };
 const approvedPilots: readonly Qualification[] = [];
 
 export async function qualified(repo: Repo, target: Target, workflow: string) {
   // Keep account identifiers out of a public tooling checkout. A release
   // maintainer enrolls the digest of an independently approved inventory.
+  // Required environment reviewers for private projects need an eligible
+  // organization. Never qualify a personal repository for the live pilot.
+  if (!repo.operator) return;
   const scope: Scope = {
     tenant: target.tenant,
     owner: target.owner,
     subscription: target.subscription,
     repoId: repo.id,
     githubOwnerId: repo.owner.id,
+    githubActorId: operatorOf(repo).id,
     branch: repo.branch,
   };
   const hash = await digest(scope);
@@ -85,6 +93,7 @@ function matches(policy: Pilot, repo: Repo, target: Target) {
   return (
     policy.repoId === repo.id &&
     policy.githubOwnerId === repo.owner.id &&
+    policy.githubActorId === operatorOf(repo).id &&
     policy.branch === repo.branch &&
     policy.tenant === target.tenant &&
     policy.owner === target.owner &&
@@ -96,6 +105,7 @@ export async function policyHash(policy: Pilot, repo: Repo, target: Target) {
   ensure(
     matches(policy, repo, target) &&
       identifier(policy.reviewerId) !== repo.owner.id &&
+      policy.reviewerId !== operatorOf(repo).id &&
       uuid(policy.setupRole) !== uuid(policy.updateRole) &&
       ["principalId", "clientId"].includes(policy.adminSid),
     "binding",

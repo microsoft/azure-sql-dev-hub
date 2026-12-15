@@ -1,8 +1,15 @@
 import { compile, editable, getModel } from "../compiler/model.ts";
 import type { Files } from "../contracts/index.ts";
 import { changedPaths } from "../contracts/integrity.ts";
-import { login, readRepo, repoName, requireThat } from "./api.ts";
-import { confirmConnection, head, inspect, readFiles, type Connection, type Revision } from "./repository.ts";
+import { requireThat } from "./api.ts";
+import {
+  selectedRepository,
+  head,
+  inspect,
+  readFiles,
+  type Connection,
+  type Revision,
+} from "./repository.ts";
 import { validateSource, withoutTask, withTaskDocuments } from "./source.ts";
 
 // Fetch only owner-selected private projects. Import requires a second explicit
@@ -13,11 +20,9 @@ export async function remoteRevision(
   name: string,
   previous?: Revision,
 ): Promise<Revision> {
-  const { api, owner } = connection;
-  const raw = await api.get("/repos/" + login(owner.login) + "/" + repoName(name));
-  const repo = readRepo(raw, owner, name, previous?.repo.id);
+  const { api } = connection;
+  const repo = await selectedRepository(connection, name, previous?.repo.id);
   if (previous) requireThat(repo.branch === previous.repo.branch, "stale");
-  await confirmConnection(connection, repo);
   const sha = await head(api, repo);
   const snapshot = await inspect(api, repo, sha);
   const files = await readFiles(api, repo, snapshot.entries, previous?.files || base);

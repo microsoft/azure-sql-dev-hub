@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { active, runUrl } from "../../packages/github/actions.ts";
-import { sameOwner } from "../../packages/github/api.ts";
+import { operatorOf, selectedOwner, sameOwner } from "../../packages/github/api.ts";
 import { portal } from "../../packages/azure/inventory.ts";
 import { historyUrl } from "../../packages/azure/history.ts";
 import { type Operation } from "../../packages/azure/operation.ts";
@@ -107,7 +107,8 @@ export function Deployment({
   const github =
     !!saved &&
     !!connection &&
-    sameOwner(connection.owner, saved.repo.owner) &&
+    sameOwner(connection.owner, operatorOf(saved.repo)) &&
+    selectedOwner(connection.installation, saved.repo) &&
     connection.installation.actions;
   const enabled = github && matched && !busy;
   const expired = clock >= Date.parse(plan.expiresAt);

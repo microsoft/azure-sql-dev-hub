@@ -130,6 +130,13 @@ export function AzureStage({ back, next }: { back: () => void; next: (choice: Re
             <p>You can keep this GitHub project and stop here.</p>
           </div>
         </div>
+        {!config.simulation && !saved?.repo.operator && (
+          <p className="warning">
+            You can check Azure settings here. Live deployment requires an enrolled private organization
+            repository with a separate environment reviewer. Keep this personal project on GitHub or download
+            it.
+          </p>
+        )}
         <AzureAccount />
         {azure && (
           <div className="stack small">

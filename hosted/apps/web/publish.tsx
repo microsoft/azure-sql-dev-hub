@@ -3,7 +3,7 @@ import { ExternalLink, GitCommitHorizontal } from "lucide-react";
 import { config } from "../config.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { type Intent } from "../../packages/github/auth.ts";
-import { repoUrl, sameOwner } from "../../packages/github/api.ts";
+import { repoUrl, sameOwner, operatorOf, selectedOwner } from "../../packages/github/api.ts";
 import { guidedTarget, prepareSave, type Target, type Revision } from "../../packages/github/repository.ts";
 import { withTaskDocuments } from "../../packages/github/source.ts";
 import { remoteRevision } from "../../packages/github/compare.ts";
@@ -36,7 +36,7 @@ function Instructions() {
       <h3>What happens</h3>
       <ol>
         <li>
-          <strong>Save.</strong> Commit your files to a private repository you own.
+          <strong>Save.</strong> Commit your files to the private repository you choose.
         </li>
         <li>
           <strong>Check.</strong> Choose when to run GitHub Actions. It builds your app and tests it against
@@ -79,8 +79,13 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
   const changed = !saved || !!changes.length;
   const first = !saved && !pending;
   const agent = intent === "agent";
-  const owner = saved?.repo.owner || pending?.owner;
-  const ok = !!connection?.installation.write && (!owner || sameOwner(connection.owner, owner));
+  const repo = saved?.repo || pending?.repo;
+  const actor = saved ? operatorOf(saved.repo) : pending?.owner;
+  const ok =
+    !!connection?.installation.write &&
+    (!actor || sameOwner(connection.owner, actor)) &&
+    (!repo || selectedOwner(connection.installation, repo));
+  const inspectFirst = first && ok && !connection.installation.create;
   const blocked = !!busy || !ok || draft.status === "memory" || modelError || draft.files !== files;
   const valid = allowed(name);
   useEffect(() => {
@@ -88,13 +93,15 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
     setCompare(undefined);
     setTerms(false);
     setForget(false);
-  }, [session?.owner.id]);
+    setVerify(false);
+    setShowImport(false);
+  }, [session?.owner.id, session?.organization, session?.installation?.id]);
   useEffect(() => {
     if (saved) setName(saved.repo.name);
     else if (pending) setName(pending.name);
   }, [saved, pending]);
   async function submit(check: boolean) {
-    if (!connection || !ok || blocked || (check && !terms)) return;
+    if (!connection || !ok || blocked || (check && !terms) || (inspectFirst && !target)) return;
     setTerms(false);
     const success = await run("save", async (book) => {
       const intent =
@@ -138,7 +145,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
         <div className="disclosure">
           {config.simulation
             ? "In a live workspace, this step sends your source to a private GitHub repository."
-            : "Saving sends your source and design to a private GitHub repository you own."}{" "}
+            : "Saving sends your source and design to the selected private GitHub repository."}{" "}
           Sample edits stay here. This browser keeps a copy of the saved files and repository details for
           recovery.
         </div>
@@ -196,7 +203,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
               <section className="panel stack small">
                 <h3>Finish the previous save</h3>
                 <strong>
-                  {pending.owner.login}/{pending.name}
+                  {(pending.repo?.owner || pending.owner).login}/{pending.name}
                 </strong>
                 {pending.repo ? (
                   <p>
@@ -271,7 +278,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                   </>
                 )}
                 {changed && <SourceList files={source} prior={saved?.files} />}
-                {ok && changed && (
+                {ok && changed && (!inspectFirst || !!target) && (
                   <>
                     {!agent && connection.installation.actions && (
                       <>
@@ -338,14 +345,16 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                   ))}
                 {first && session && !target && (
                   <>
-                    <button
-                      className="link"
-                      aria-expanded={showImport}
-                      onClick={() => setShowImport(!showImport)}
-                    >
-                      Already have a repository or need to create it on GitHub?
-                    </button>
-                    {showImport && (
+                    {!inspectFirst && (
+                      <button
+                        className="link"
+                        aria-expanded={showImport}
+                        onClick={() => setShowImport(!showImport)}
+                      >
+                        Already have a repository or need to create it on GitHub?
+                      </button>
+                    )}
+                    {(showImport || inspectFirst) && (
                       <div className="stack small panel">
                         <h3>Open a supported private project</h3>
                         <p>
@@ -357,15 +366,19 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                         </button>
                         <h3>Set up a new repository yourself</h3>
                         <p>
-                          Create a private personal repository with a README only. Grant the app access to
-                          that repository. Inspect the target and confirm before replacing the README.
+                          Create a private repository under {session.organization || session.owner.login} with
+                          a README only. Grant the app access to that repository. Inspect the target and
+                          confirm before replacing the README.
                         </p>
                         {!config.simulation && valid && (
                           <a
                             href={
                               "https://github.com/new?name=" +
                               encodeURIComponent(name) +
-                              "&visibility=private"
+                              "&visibility=private" +
+                              (session.organization
+                                ? "&owner=" + encodeURIComponent(session.organization)
+                                : "")
                             }
                             target="_blank"
                             rel="noreferrer"

@@ -6,7 +6,7 @@ import {
   type AgentRequest,
   type Files,
 } from "../contracts/index.ts";
-import { requireThat, repoUrl, type Repo } from "../github/api.ts";
+import { requireThat, repoUrl, operatorOf, type Repo } from "../github/api.ts";
 import { operationId, type Revision } from "../github/repository.ts";
 import { requestPath, reviewText } from "../github/source.ts";
 
@@ -102,7 +102,7 @@ export async function prepare(
     baseSha: saved.head,
     briefDigest: await sha256(text),
     provider: brief.provider,
-    actor: saved.repo.owner.id,
+    actor: operatorOf(saved.repo).id,
     scope: brief.scope,
     confirmedAt: time,
     costDisclosure: "1",
@@ -122,7 +122,7 @@ export async function currentRequest(saved: Revision): Promise<AgentRequest | un
   const request = matches[0];
   requireThat(
     request.repoId === saved.repo.id &&
-      request.actor === saved.repo.owner.id &&
+      request.actor === operatorOf(saved.repo).id &&
       request.baseBranch === saved.repo.branch &&
       text.startsWith("# Task board change · " + request.requestId + "\n") &&
       Object.hasOwn(saved.files, requestFile(request.requestId)),
@@ -154,7 +154,7 @@ export function pointer(request: AgentRequest) {
 
 // Links use a short pointer. The actual request and source stay out of URLs.
 export function guidedLink(repo: Repo, request: AgentRequest, shareRepo: boolean) {
-  requireThat(request.repoId === repo.id && request.actor === repo.owner.id, "account");
+  requireThat(request.repoId === repo.id && request.actor === operatorOf(repo).id, "account");
   const base = repoUrl(repo);
   switch (request.provider) {
     case "github":
@@ -172,7 +172,7 @@ export function guidedLink(repo: Repo, request: AgentRequest, shareRepo: boolean
   }
 }
 export function issueLink(repo: Repo, request: AgentRequest) {
-  requireThat(request.repoId === repo.id && request.actor === repo.owner.id, "account");
+  requireThat(request.repoId === repo.id && request.actor === operatorOf(repo).id, "account");
   const url = new URL(repoUrl(repo) + "/issues/new");
   url.searchParams.set("title", "Task board change " + request.requestId);
   url.searchParams.set("body", pointer(request));

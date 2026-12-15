@@ -1,5 +1,5 @@
 import { canonical, digest, is, type Files, type PublishPlan } from "../contracts/index.ts";
-import { GitHub, GitHubError, repoRoute, repoUrl, sha, type Repo } from "../github/api.ts";
+import { GitHub, GitHubError, operatorOf, repoRoute, repoUrl, sha, type Repo } from "../github/api.ts";
 import { head, inspect, readFiles, readTree } from "../github/repository.ts";
 import { fullTree, sameTree } from "../github/source.ts";
 import { ensure, record, uuid, type Data } from "./arm.ts";
@@ -52,7 +52,10 @@ function access(input: unknown) {
 }
 function plan(input: unknown, repo: Repo) {
   ensure(
-    is("PublishPlan", input) && input.repoId === repo.id && input.githubOwnerId === repo.owner.id,
+    is("PublishPlan", input) &&
+      input.repoId === repo.id &&
+      input.githubOwnerId === repo.owner.id &&
+      input.githubActorId === operatorOf(repo).id,
     "history",
   );
   addresses(input);

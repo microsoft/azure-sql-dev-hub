@@ -3,6 +3,7 @@
 import { type Assignment, confirmAccess } from "../../packages/azure/access.ts";
 import { Arm, AzureError, ensure, record, uuid, type Data, type Grant } from "../../packages/azure/arm.ts";
 import { audience, environment, issuer, subject, workflowPath } from "../../packages/azure/policy.ts";
+import { operatorOf } from "../../packages/github/api.ts";
 import { callerPath } from "../../packages/azure/workflow.ts";
 
 export interface JobIdentity {
@@ -20,8 +21,8 @@ export function validateClaims(raw: Data, binding: Assignment, attempt: string) 
     aud: audience,
     sub: subject(repo, plan.workflow, runId, plan.sha),
     environment,
-    actor: repo.owner.login,
-    actor_id: repo.owner.id,
+    actor: operatorOf(repo).login,
+    actor_id: operatorOf(repo).id,
     repository: name,
     repository_id: repo.id,
     repository_visibility: "private",

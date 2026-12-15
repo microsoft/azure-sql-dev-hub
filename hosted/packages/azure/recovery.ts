@@ -1,5 +1,5 @@
 import { canonical, digest, type PublishPlan } from "../contracts/index.ts";
-import { GitHubError, repoRoute, identifier, type Repo } from "../github/api.ts";
+import { GitHubError, repoRoute, identifier, operatorOf, type Repo } from "../github/api.ts";
 import { refreshRun, type Run } from "../github/actions.ts";
 import {
   confirmConnection,
@@ -26,7 +26,7 @@ async function locate(connection: Connection, repo: Repo, plan: PublishPlan, id?
     operation: plan.operationId,
     workflowId: identifier(response.id),
     repoId: repo.id,
-    actorId: repo.owner.id,
+    actorId: operatorOf(repo).id,
     revision: plan.sha,
     digest: plan.digest,
     simulation: api.simulation,

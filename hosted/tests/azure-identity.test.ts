@@ -70,8 +70,17 @@ async function fixture() {
 }
 test("the job rejects wrong actor, trigger, ref, SHA, workflow and unsafe inputs before sign-in", () => {
   assert.equal(context(env).inputs.expected_sha, env.GITHUB_SHA);
+  const team = context({
+    ...env,
+    GITHUB_REPOSITORY: "demo-team/launch",
+    GITHUB_REPOSITORY_OWNER_ID: "57",
+    GITHUB_WORKFLOW_REF: env.GITHUB_WORKFLOW_REF?.replace("demo-owner", "demo-team"),
+  });
+  assert.deepEqual(team.repo.operator, { id: "41", login: "demo-owner" });
+  assert.deepEqual(team.repo.owner, { id: "57", login: "demo-team" });
   for (const change of [
     { GITHUB_TRIGGERING_ACTOR: "other" },
+    { GITHUB_ACTOR_ID: "57" },
     { GITHUB_RUN_ATTEMPT: "2" },
     { GITHUB_EVENT_NAME: "pull_request_target" },
     { GITHUB_REF: "refs/tags/trunk" },

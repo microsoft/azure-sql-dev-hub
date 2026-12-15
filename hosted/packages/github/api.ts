@@ -93,6 +93,8 @@ export interface Owner {
 }
 export interface Installation {
   id: string;
+  organization?: Owner;
+  create: boolean;
   write: boolean;
   actions: boolean;
   tasks: boolean;
@@ -102,8 +104,17 @@ export interface Installation {
 export interface Repo {
   id: string;
   owner: Owner;
+  // An organization owns this repository when an operator is present.
+  // Keep the authenticated human distinct from the repository namespace.
+  operator?: Owner;
   name: string;
   branch: string;
+}
+export const operatorOf = (repo: Repo) => repo.operator || repo.owner;
+export function selectedOwner(installation: Installation, repo: Repo) {
+  return installation.organization
+    ? !!repo.operator && sameOwner(installation.organization, repo.owner)
+    : !repo.operator;
 }
 export const repoRoute = (repo: Repo) => "/repos/" + login(repo.owner.login) + "/" + repoName(repo.name);
 export const repoUrl = (repo: Repo) =>
@@ -111,14 +122,27 @@ export const repoUrl = (repo: Repo) =>
 export function sameOwner(a: Owner, b: Owner) {
   return a.id === b.id && a.login.toLowerCase() === b.login.toLowerCase();
 }
-export function readOwner(input: unknown): Owner {
+function readAccount(input: unknown, organization: boolean): Owner {
   const raw = obj(input);
-  requireThat(raw.type === "User", "account");
+  requireThat(raw.type === (organization ? "Organization" : "User"), "account");
   return { id: identifier(raw.id), login: login(raw.login) };
 }
-export function readRepo(raw: Record<string, unknown>, owner: Owner, name: string, expected?: string): Repo {
+export const readOwner = (input: unknown) => readAccount(input, false);
+export function readRepo(
+  raw: Record<string, unknown>,
+  owner: Owner,
+  name: string,
+  expected?: string,
+  operator?: Owner,
+): Repo {
   const id = identifier(raw.id);
-  const actual = readOwner(raw.owner);
+  const actual = readAccount(raw.owner, !!operator);
+  if (operator)
+    requireThat(
+      identifier(operator.id) !== actual.id &&
+        login(operator.login).toLowerCase() !== actual.login.toLowerCase(),
+      "account",
+    );
   requireThat(sameOwner(owner, actual) && (expected === undefined || id === expected), "account");
   requireThat(
     raw.private === true &&
@@ -129,7 +153,13 @@ export function readRepo(raw: Record<string, unknown>, owner: Owner, name: strin
       repoName(raw.name).toLowerCase() === repoName(name).toLowerCase(),
     "policy",
   );
-  return { id, owner: actual, name: repoName(raw.name), branch: branchName(raw.default_branch) };
+  return {
+    id,
+    owner: actual,
+    ...(operator ? { operator } : {}),
+    name: repoName(raw.name),
+    branch: branchName(raw.default_branch),
+  };
 }
 
 async function boundedJson(response: Response): Promise<unknown> {
@@ -256,8 +286,9 @@ export class GitHub {
   async user() {
     return readOwner(await this.get("/user"));
   }
-  async installation(owner: Owner, slug: string) {
+  async installation(owner: Owner, slug: string, organization?: string) {
     requireThat(/^[a-zA-Z0-9-]{1,100}$/.test(slug), "invalid");
+    const team = organization === undefined ? undefined : login(organization).toLowerCase();
     for (let i = 1; i <= 5; i++) {
       const response = await this.get("/user/installations?per_page=100&page=" + i);
       const page = list(response.installations);
@@ -267,8 +298,10 @@ export class GitHub {
           (item.app_slug === undefined || item.app_slug === slug) &&
           !item.suspended_at &&
           item.account &&
-          obj(item.account).type === "User" &&
-          sameOwner(readOwner(item.account), owner),
+          (team
+            ? obj(item.account).type === "Organization" &&
+              readAccount(item.account, true).login.toLowerCase() === team
+            : obj(item.account).type === "User" && sameOwner(readOwner(item.account), owner)),
       );
       if (app) {
         const p = obj(app.permissions);
@@ -276,6 +309,8 @@ export class GitHub {
         requireThat(app.repository_selection === "all" || app.repository_selection === "selected");
         return {
           id: identifier(app.id),
+          ...(team ? { organization: readAccount(app.account, true) } : {}),
+          create: !team && p.administration === "write",
           write: p.contents === "write" && p.workflows === "write",
           actions: p.actions === "write",
           pullRequests: visible("pull_requests"),
@@ -288,9 +323,9 @@ export class GitHub {
     return undefined;
   }
   async confirm(repo: Repo, installation: Installation, signal?: AbortSignal) {
-    requireThat(installation.write, "access");
+    requireThat(installation.write && selectedOwner(installation, repo), "access");
     const raw = await this.get(repoRoute(repo), signal);
-    const current = readRepo(raw, repo.owner, repo.name, repo.id);
+    const current = readRepo(raw, repo.owner, repo.name, repo.id, repo.operator);
     requireThat(repo.branch === current.branch && obj(raw.permissions).push === true, "policy");
     for (let page = 1; page <= 10; page++) {
       const response = await this.get(
@@ -303,7 +338,7 @@ export class GitHub {
           (r) =>
             identifier(r.id) === current.id &&
             r.private === true &&
-            sameOwner(readOwner(r.owner), repo.owner),
+            sameOwner(readAccount(r.owner, !!repo.operator), repo.owner),
         )
       )
         return current;

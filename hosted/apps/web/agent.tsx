@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { operatorOf } from "../../packages/github/api.ts";
 import { ArrowRight } from "lucide-react";
 import { Modal, useWorkspace } from "./workspace.tsx";
 import { commitReviewed, useRemote } from "./remote.tsx";
@@ -217,7 +218,7 @@ function ReviewBrief({ saved, brief, back }: { saved: Revision; brief: Brief; ba
   }, [saved, brief]);
   const blocked =
     !connection ||
-    connection.owner.id !== saved.repo.owner.id ||
+    connection.owner.id !== operatorOf(saved.repo).id ||
     !connection.installation.write ||
     (!!project.check && active(project.check));
   function save() {

@@ -11,6 +11,7 @@ import {
 } from "../contracts/index.ts";
 import { archive } from "../contracts/integrity.ts";
 import { validateSource } from "../github/source.ts";
+import { operatorOf } from "../github/api.ts";
 import { type Run } from "../github/actions.ts";
 import { confirmId, operationId, type Revision } from "../github/repository.ts";
 import { ensure, uuid } from "./arm.ts";
@@ -107,6 +108,7 @@ function sameEnvironment(previous: Published, target: Target, { revision, policy
       plan.sqlRegion === target.sqlRegion &&
       addresses(plan).rg === addresses(target).rg &&
       plan.githubOwnerId === revision.repo.owner.id &&
+      plan.githubActorId === operatorOf(revision.repo).id &&
       plan.workflow === policy.workflow &&
       Number.isSafeInteger(evidence.columnCount) &&
       evidence.columnCount >= 0 &&
@@ -136,7 +138,7 @@ async function compose(review: Review, supplied: Target, id: string, time: numbe
     verify.id &&
       verify.kind === "verify" &&
       verify.repoId === repo.id &&
-      verify.actorId === repo.owner.id &&
+      verify.actorId === operatorOf(repo).id &&
       verify.result === "passed" &&
       verify.revision === revision.head &&
       verify.digest === revision.digest &&
@@ -177,6 +179,7 @@ async function compose(review: Review, supplied: Target, id: string, time: numbe
     release,
     repoId: repo.id,
     githubOwnerId: repo.owner.id,
+    githubActorId: operatorOf(repo).id,
     sha: revision.head,
     digest: revision.digest,
     operationId: confirmId(id),

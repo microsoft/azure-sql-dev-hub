@@ -3,7 +3,7 @@ import { ExternalLink, ShieldCheck } from "lucide-react";
 import { config } from "../config.ts";
 import { type Files } from "../../packages/contracts/index.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
-import { repoUrl, repoName, sameOwner } from "../../packages/github/api.ts";
+import { repoUrl, repoName, operatorOf, sameOwner } from "../../packages/github/api.ts";
 import { type Intent } from "../../packages/github/auth.ts";
 import { type Revision, verifyRevision } from "../../packages/github/repository.ts";
 import { combine, compare } from "../../packages/github/compare.ts";
@@ -80,8 +80,9 @@ export function ProviderMessage() {
 export function GrantAccess() {
   const { session, busy, recheck } = useRemote();
   const installation = session?.installation;
+  const prefix = installation?.organization ? "/organizations/" + installation.organization.login : "";
   const url = installation
-    ? "https://github.com/settings/installations/" + installation.id
+    ? "https://github.com" + prefix + "/settings/installations/" + installation.id
     : "https://github.com/apps/" + encodeURIComponent(config.githubInstall) + "/installations/new";
   return (
     <div className="line">
@@ -94,6 +95,47 @@ export function GrantAccess() {
         Check access
       </button>
     </div>
+  );
+}
+function OrganizationPicker() {
+  const { session, busy, recheck } = useRemote();
+  const selected = session?.organization;
+  const [name, setName] = useState(selected || (config.simulation ? "demo-team" : ""));
+  return (
+    <details className="account-choice" open={!!selected || undefined}>
+      <summary>{selected ? "Organization · " + selected : "Use an organization repository"}</summary>
+      <div className="stack small">
+        <p>
+          Choose an organization with the GitHub App installed. You’ll inspect an existing private repository
+          and confirm before saving. Organization members with access can see your source.
+        </p>
+        {config.simulation && (
+          <p>
+            Try <strong>demo-team</strong> with the initialized repository <strong>team-pilot</strong>.
+          </p>
+        )}
+        <label>
+          GitHub organization
+          <input
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={39}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        <div className="line">
+          <button disabled={!!busy || !name.trim()} onClick={() => void recheck(name.trim())}>
+            Check organization access
+          </button>
+          {selected && (
+            <button disabled={!!busy} onClick={() => void recheck("")}>
+              Use personal account
+            </button>
+          )}
+        </div>
+      </div>
+    </details>
   );
 }
 export function Account({ intent }: { intent: Intent }) {
@@ -114,7 +156,7 @@ export function Account({ intent }: { intent: Intent }) {
           {config.simulation
             ? "Use a private project simulated on this device. Refresh to rehearse reconnecting safely."
             : enabled
-              ? "Connect a personal account. You’ll review the private repository and files before saving. Access lasts up to 30 minutes in this tab."
+              ? "Choose a personal or organization repository after sign-in. Review your files before saving. Access lasts up to 30 minutes in this tab."
               : "You can keep editing and download the complete project."}
         </p>
         {enabled && (
@@ -136,7 +178,7 @@ export function Account({ intent }: { intent: Intent }) {
       </section>
     );
   const { owner, installation } = session;
-  const expected = project.saved?.repo.owner || project.pending?.owner;
+  const expected = project.saved ? operatorOf(project.saved.repo) : project.pending?.owner;
   return (
     <section className="panel stack small">
       <div className="line">
@@ -148,8 +190,10 @@ export function Account({ intent }: { intent: Intent }) {
           <p className="caption">
             {installation
               ? "App access · " +
+                (installation.organization?.login || owner.login) +
+                " · " +
                 (installation.selection === "all" ? "All repositories" : "Selected repositories")
-              : "Install the app on your personal account"}
+              : "Check app access for " + (session.organization || owner.login)}
           </p>
         </div>
         <button className="push" disabled={!!busy} onClick={disconnect}>
@@ -157,21 +201,23 @@ export function Account({ intent }: { intent: Intent }) {
         </button>
       </div>
       {expected && !sameOwner(expected, owner) && (
-        <p className="warning">This project belongs to {expected.login}. Reconnect with that account.</p>
+        <p className="warning">Reconnect as {expected.login} to continue this project.</p>
       )}
+      {!expected && <OrganizationPicker />}
       {!installation?.write && <GrantAccess />}
       <details>
         <summary>What the GitHub App can do</summary>
         <div className="stack small">
           <p>
-            The save integration requests permission to create repositories, read and write code and workflow
-            files, and run and read Actions. Check the installation for all permissions before granting
-            access.
+            Saving requires access to code and workflow files. Creating a repository from here requires
+            administration access on your personal account. You can create a private repository on GitHub
+            yourself and grant the app access to it. Check every permission before granting access.
           </p>
           {installation && (
             <p>
               Installed access ·{" "}
               {installation.write ? "Code and workflows" : "Missing code or workflow access"}
+              {installation.create ? " · Repository administration" : ""}
               {installation.actions ? " · Run workflows" : ""}
               {installation.pullRequests ? " · Read pull requests" : ""}
               {installation.tasks ? " · Start agent tasks" : ""}
@@ -268,7 +314,7 @@ export function SuggestName({ value, set }: { value: string; set: (value: string
     <div className="owner-grid">
       <label>
         Owner
-        <input value={session?.owner.login || ""} readOnly />
+        <input value={session?.organization || session?.owner.login || ""} readOnly />
       </label>
       <label>
         Repository name
@@ -283,7 +329,9 @@ export function SuggestName({ value, set }: { value: string; set: (value: string
       </label>
       <p className="caption">
         {valid
-          ? "Private · GitHub confirms availability when you create it."
+          ? session?.installation?.create
+            ? "Private · GitHub confirms availability when you create it."
+            : "Private · Inspect the selected repository before saving."
           : "Use letters, numbers, periods, hyphens or underscores. Start with a letter or number."}
       </p>
     </div>

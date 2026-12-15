@@ -8,6 +8,8 @@ import { checkSteps } from "../github/actions.ts";
 import type { GitHubGrant } from "../github/auth.ts";
 
 export const simulatedOwner = { login: "demo-owner", id: 41, type: "User" };
+export const simulatedOrg = { login: "demo-team", id: 57, type: "Organization" };
+export const pilotName = "team-pilot";
 const fake = "local-placeholder";
 export const simulatedGrant = (): GitHubGrant => ({ token: fake, expiresAt: Date.now() + 1800000 });
 export const simulatedSlug = "sql-app-workspace-demo";
@@ -121,6 +123,12 @@ export async function initRepo(world: World, name: string, description = "", cre
   return repo;
 }
 
+export async function ensurePilot(world: World) {
+  if (world.repos.some((item) => item.meta.owner.id === simulatedOrg.id)) return;
+  const sample = await initRepo(world, pilotName);
+  sample.meta.owner = simulatedOrg;
+}
+
 export interface Scenario {
   world?: World;
   persist?: (world: World) => Promise<void>;
@@ -154,29 +162,35 @@ export function simulation({
       if (path === "/user") return reply(simulatedOwner);
       if (path === "/user/installations")
         return reply({
-          installations: [
-            {
-              id: 30,
-              account: simulatedOwner,
-              repository_selection: "selected",
-              app_slug: simulatedSlug,
-              permissions: {
-                contents: "write",
-                workflows: "write",
-                actions: "write",
-                pull_requests: "read",
-                agent_tasks: "write",
-              },
+          installations: [simulatedOwner, simulatedOrg].map((account, index) => ({
+            id: 30 + index,
+            account,
+            repository_selection: "selected",
+            app_slug: simulatedSlug,
+            permissions: {
+              ...(index === 0 ? { administration: "write" } : {}),
+              contents: "write",
+              workflows: "write",
+              actions: "write",
+              pull_requests: "read",
+              agent_tasks: "write",
             },
-          ],
+          })),
         });
-      if (path === "/user/installations/30/repositories")
-        return reply({ repositories: world.repos.map((r) => r.meta) });
+      if (path === "/user/installations/30/repositories" || path === "/user/installations/31/repositories") {
+        const account = path.includes("/30/") ? simulatedOwner : simulatedOrg;
+        return reply({
+          repositories: world.repos.filter((r) => r.meta.owner.id === account.id).map((r) => r.meta),
+        });
+      }
       if (path === "/user/repos" && method === "POST") {
         if (
           !data.private ||
           !data.auto_init ||
-          world.repos.some((r) => r.meta.name.toLowerCase() === data.name.toLowerCase())
+          world.repos.some(
+            (r) =>
+              r.meta.owner.id === simulatedOwner.id && r.meta.name.toLowerCase() === data.name.toLowerCase(),
+          )
         )
           return reject(422);
         return reply((await initRepo(world, data.name, data.description, now())).meta, 201);
@@ -184,8 +198,10 @@ export function simulation({
       const agent = agentEndpoint(world, method, path, data, now, delay);
       if (agent) return agent;
       const [, prefix, account, name, ...parts] = path.split("/");
-      if (prefix !== "repos" || account !== simulatedOwner.login) return reject();
-      const repo = world.repos.find((r) => r.meta.name.toLowerCase() === name.toLowerCase());
+      if (prefix !== "repos" || !account || !name) return reject();
+      const repo = world.repos.find(
+        (r) => r.meta.owner.login === account && r.meta.name.toLowerCase() === name.toLowerCase(),
+      );
       if (!repo) return reject();
       const { id, default_branch: branch } = repo.meta;
       const action = parts.join("/");

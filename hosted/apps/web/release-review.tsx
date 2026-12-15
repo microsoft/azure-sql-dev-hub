@@ -173,6 +173,7 @@ export function ReleaseReview({ choice, back }: { choice: ReviewedTarget; back: 
           <summary>Owner and review details</summary>
           <p>Directory · {target.tenant}</p>
           <p>Owner · {target.owner}</p>
+          <p>Deploying user · GitHub ID {choice.policy.githubActorId}</p>
           <p>Reviewer · GitHub ID {choice.policy.reviewerId}</p>
           <p>
             Workspace snapshot · <code>{saved.digest}</code>

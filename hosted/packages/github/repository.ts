@@ -11,11 +11,13 @@ import {
   list,
   login,
   obj,
+  operatorOf,
   readRepo,
   repoName,
   repoRoute,
   requireThat,
   sameOwner,
+  selectedOwner,
   sha,
 } from "./api.ts";
 import { blobId, fullTree, sameTree, validateSource, type BlobEntry } from "./source.ts";
@@ -136,14 +138,29 @@ function initial(entries: BlobEntry[], parents: string[]) {
   );
 }
 export async function confirmConnection({ api, owner, installation }: Connection, repo: Repo) {
-  requireThat(sameOwner(owner, repo.owner) && sameOwner(await api.user(), owner), "account");
+  requireThat(
+    selectedOwner(installation, repo) &&
+      sameOwner(owner, operatorOf(repo)) &&
+      sameOwner(await api.user(), owner),
+    "account",
+  );
   return api.confirm(repo, installation);
+}
+export async function selectedRepository(connection: Connection, name: string, expected?: string) {
+  const {
+    api,
+    owner,
+    installation: { organization },
+  } = connection;
+  const account = organization || owner;
+  const raw = await api.get("/repos/" + login(account.login) + "/" + repoName(name));
+  const repo = readRepo(raw, account, name, expected, organization ? owner : undefined);
+  await confirmConnection(connection, repo);
+  return repo;
 }
 export async function guidedTarget(connection: Connection, name: string): Promise<Target> {
   const { api, owner } = connection;
-  const raw = await api.get("/repos/" + login(owner.login) + "/" + repoName(name));
-  const repo = readRepo(raw, owner, name);
-  await confirmConnection(connection, repo);
+  const repo = await selectedRepository(connection, name);
   const parent = await head(api, repo);
   const { entries, parents } = await inspect(api, repo, parent);
   initial(entries, parents);
@@ -163,7 +180,7 @@ export async function prepareSave(
   requireThat(!prior || !target);
   const repo = prior?.repo || target?.repo;
   const parent = prior?.head || target?.parent;
-  if (repo) requireThat(sameOwner(owner, repo.owner) && name === repo.name, "account");
+  if (repo) requireThat(sameOwner(owner, operatorOf(repo)) && name === repo.name, "account");
   const digest = await validateSource(base, files, prior?.files);
   return {
     key: operationId(),
@@ -230,6 +247,8 @@ export async function save(
 ): Promise<Revision> {
   const { api, owner, installation } = connection;
   requireThat(installation.write, "access");
+  if (!start.repo)
+    requireThat(!installation.organization && (installation.create || start.submitted), "access");
   requireThat(sameOwner(start.owner, owner) && sameOwner(await api.user(), owner), "account");
   const { files, digest } = start;
   requireThat((await validateSource(base, files, prior?.files)) === digest);
@@ -238,7 +257,8 @@ export async function save(
       prior.repo.id === start.repo?.id &&
         start.parent === prior.head &&
         prior.repo.branch === start.repo?.branch &&
-        sameOwner(prior.repo.owner, owner),
+        sameOwner(prior.repo.owner, start.repo.owner) &&
+        sameOwner(operatorOf(prior.repo), owner),
       "stale",
     );
     requireThat((await validateSource(base, prior.files)) === prior.digest);
@@ -246,7 +266,7 @@ export async function save(
   let state = start.repo ? start : await create(api, start, remember);
   requireThat(
     state.repo &&
-      sameOwner(state.repo.owner, owner) &&
+      sameOwner(operatorOf(state.repo), owner) &&
       state.repo.name.toLowerCase() === repoName(state.name).toLowerCase(),
     "account",
   );
@@ -261,7 +281,13 @@ export async function save(
     // automation, protected-file change or executable bit fails closed.
     requireThat(sameTree(expected.entries, await fullTree(prior.files)), "stale");
     if (prior.digest === digest) return prior;
-  } else initial(expected.entries, expected.parents);
+  } else {
+    initial(expected.entries, expected.parents);
+    if (repo.operator) {
+      const meta = await api.get(route + "/commits/" + parent);
+      requireThat(meta.sha === parent && identifier(obj(meta.author).id) === owner.id, "account");
+    }
+  }
   if (!state.parent) {
     state = { ...state, parent };
     await remember(state);

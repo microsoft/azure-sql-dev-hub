@@ -12,7 +12,15 @@ import { published } from "../../packages/azure/history.ts";
 import { validateOperation, type Operation } from "../../packages/azure/operation.ts";
 import type { Published } from "../../packages/azure/plan.ts";
 import { type Run } from "../../packages/github/actions.ts";
-import { branchName, identifier, repoRoute, requireThat, sha, type Repo } from "../../packages/github/api.ts";
+import {
+  branchName,
+  identifier,
+  login,
+  repoRoute,
+  requireThat,
+  sha,
+  type Repo,
+} from "../../packages/github/api.ts";
 import { validateSource } from "../../packages/github/source.ts";
 import { config } from "../config.ts";
 
@@ -109,6 +117,12 @@ export const projectKey = (draft: string) =>
 function validateRepo(repo: Repo) {
   identifier(repo.id);
   identifier(repo.owner.id);
+  if (repo.operator) {
+    requireThat(
+      identifier(repo.operator.id) !== repo.owner.id &&
+        login(repo.operator.login).toLowerCase() !== login(repo.owner.login).toLowerCase(),
+    );
+  }
   repoRoute(repo);
   branchName(repo.branch);
 }

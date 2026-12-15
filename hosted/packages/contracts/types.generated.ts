@@ -271,6 +271,7 @@ export interface PublishPlan {
   policyDigest: string;
   mode: "create" | "update" | "migrate" | "rollback";
   createdAt: string;
+  githubActorId: string;
   githubOwnerId: string;
   workflow: string;
   verifyRunId: string;

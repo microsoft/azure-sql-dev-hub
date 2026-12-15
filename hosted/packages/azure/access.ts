@@ -1,5 +1,5 @@
 import { canonical, digest, type PublishPlan } from "../contracts/index.ts";
-import { type Repo, identifier } from "../github/api.ts";
+import { type Repo, identifier, operatorOf } from "../github/api.ts";
 import { type Run } from "../github/actions.ts";
 import { type Write } from "../github/repository.ts";
 import { Arm, checkedResource, ensure, equalId, record, rows, uuid, type Data } from "./arm.ts";
@@ -97,6 +97,7 @@ export async function validateBinding({ repo, policy, plan }: Binding) {
   ensure(
     plan.repoId === repo.id &&
       plan.githubOwnerId === repo.owner.id &&
+      plan.githubActorId === operatorOf(repo).id &&
       plan.workflow === policy.workflow &&
       addresses(target).rg === addresses(plan).rg &&
       target.region === plan.region &&
@@ -336,7 +337,7 @@ export async function authorize(arm: Arm, binding: Assignment, run: Run) {
       run.attempt === 1 &&
       run.repoId === repo.id &&
       run.operation === plan.operationId &&
-      run.actorId === repo.owner.id &&
+      run.actorId === operatorOf(repo).id &&
       run.revision === plan.sha &&
       run.digest === plan.digest &&
       run.simulation === (policy.mode === "simulation") &&

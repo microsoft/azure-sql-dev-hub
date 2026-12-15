@@ -12,6 +12,7 @@ import {
   branchName,
   identifier,
   obj,
+  operatorOf,
   repoRoute,
   repoUrl,
   requireThat,
@@ -89,7 +90,7 @@ function validatePull(
       "pending",
     );
     const by = obj(raw.merged_by);
-    requireThat(by.type === "User" && identifier(by.id) === repo.owner.id, "policy");
+    requireThat(by.type === "User" && identifier(by.id) === operatorOf(repo).id, "policy");
   } else requireThat(raw.state === "open" && raw.merged === false && base.sha === op.baseSha, "stale");
   return {
     branch: branchName(candidate.ref),

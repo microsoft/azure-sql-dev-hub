@@ -1,5 +1,13 @@
 import { digest, is, type Files, type PublishPlan } from "../contracts/index.ts";
-import { identifier, repoRoute, sha, sameOwner, type Repo } from "../github/api.ts";
+import {
+  identifier,
+  repoRoute,
+  sha,
+  sameOwner,
+  operatorOf,
+  selectedOwner,
+  type Repo,
+} from "../github/api.ts";
 import { active, dispatch, refreshRun, requirePassed, type Run } from "../github/actions.ts";
 import { type Connection, type Revision, type Write } from "../github/repository.ts";
 import { Arm, ensure } from "./arm.ts";
@@ -67,6 +75,7 @@ export async function validateOperation(state: Operation, saved: Revision, simul
     is("PublishPlan", plan) &&
       plan.repoId === repo.id &&
       plan.githubOwnerId === repo.owner.id &&
+      plan.githubActorId === operatorOf(repo).id &&
       plan.sha === saved.head &&
       plan.digest === saved.digest,
     "history",
@@ -95,7 +104,7 @@ export async function validateOperation(state: Operation, saved: Revision, simul
         run.kind === "deploy" &&
         run.revision === plan.sha &&
         run.digest === plan.digest &&
-        run.actorId === repo.owner.id &&
+        run.actorId === operatorOf(repo).id &&
         run.operation === plan.operationId &&
         run.repoId === repo.id &&
         run.simulation === simulation &&
@@ -140,7 +149,8 @@ export async function openOperation(context: Owner, initial: Operation, progress
   ensure(
     api.simulation === (policy.mode === "simulation") &&
       workflowPin(base) === policy.workflow &&
-      sameOwner(connection.owner, repo.owner),
+      sameOwner(connection.owner, operatorOf(repo)) &&
+      selectedOwner(connection.installation, repo),
     "binding",
   );
   await validateBinding(binding);

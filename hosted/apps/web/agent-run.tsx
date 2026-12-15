@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { operatorOf } from "../../packages/github/api.ts";
 import { ExternalLink } from "lucide-react";
 import { config } from "../config.ts";
 import { useWorkspace } from "./workspace.tsx";
@@ -143,7 +144,7 @@ export function AgentRun({
   const [stop, confirmStop] = useState(false);
   const [options, setOptions] = useState<Awaited<ReturnType<typeof reconcile>>>();
   const direct = op.launchMode === "direct";
-  const authorized = connection?.owner.id === saved.repo.owner.id && !!connection?.installation.write;
+  const authorized = connection?.owner.id === operatorOf(saved.repo).id && !!connection?.installation.write;
   const canStart = authorized && (!direct || (directEnabled() && connection?.installation.tasks));
   function start() {
     if (!connection || !consent || !canStart) return;

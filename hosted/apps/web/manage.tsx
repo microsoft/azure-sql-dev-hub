@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { sameOwner, repoUrl } from "../../packages/github/api.ts";
+import { operatorOf, selectedOwner, sameOwner, repoUrl } from "../../packages/github/api.ts";
 import { reviewBy, portal } from "../../packages/azure/inventory.ts";
 import { pending, type Ledger } from "../../packages/azure/history.ts";
 import type { ResourceAction } from "../../packages/azure/resources.ts";
@@ -39,7 +39,11 @@ export function Manage() {
   const plan = source?.plan;
   const azureOwner =
     !!azure && (!plan || (plan.owner === azure.member.owner && plan.tenant === azure.member.tenant));
-  const githubOwner = !!connection && !!saved && sameOwner(connection.owner, saved.repo.owner);
+  const githubOwner =
+    !!connection &&
+    !!saved &&
+    sameOwner(connection.owner, operatorOf(saved.repo)) &&
+    selectedOwner(connection.installation, saved.repo);
   const close = () => show(null);
   const header = useRef<HTMLDivElement>(null);
   const focusStatus = () =>

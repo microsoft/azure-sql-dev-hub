@@ -7,7 +7,7 @@ import { Arm, management, versions, type Data } from "../azure/arm.ts";
 import { freeSku, region, type Account, type Target } from "../azure/inventory.ts";
 import type { Published } from "../azure/plan.ts";
 import { type Pilot } from "../azure/policy.ts";
-import type { Repo } from "../github/api.ts";
+import { type Repo, operatorOf } from "../github/api.ts";
 
 export const demoAccount: Account = {
   owner: "12345678-1111-4111-8111-111111111111",
@@ -24,6 +24,7 @@ export function demoPolicy(repo: Repo, target: Target, workflow = "b".repeat(40)
     subscription: target.subscription,
     repoId: repo.id,
     githubOwnerId: repo.owner.id,
+    githubActorId: operatorOf(repo).id,
     branch: repo.branch,
     reviewerId: "202",
     sqlRegions: [region, "eastus"],

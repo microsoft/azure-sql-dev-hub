@@ -1,5 +1,14 @@
 import { parse, type AgentOperation, type AgentRequest, type Files } from "../contracts/index.ts";
-import { GitHubError, identifier, list, obj, repoUrl, requireThat, type Repo } from "../github/api.ts";
+import {
+  GitHubError,
+  identifier,
+  list,
+  obj,
+  operatorOf,
+  repoUrl,
+  requireThat,
+  type Repo,
+} from "../github/api.ts";
 import {
   head,
   inspect,
@@ -36,7 +45,7 @@ function checkTask(raw: Record<string, unknown>, repo: Repo, op: AgentOperation)
   const taskId = id(raw.id);
   requireThat(
     raw.creator_type === "user" &&
-      identifier(obj(raw.creator).id) === repo.owner.id &&
+      identifier(obj(raw.creator).id) === operatorOf(repo).id &&
       identifier(obj(raw.owner).id) === repo.owner.id &&
       identifier(obj(raw.repository).id) === repo.id &&
       raw.html_url === taskLink(repo, taskId) &&
@@ -52,7 +61,7 @@ function eligible(connection: Connection, repo: Repo, op: AgentOperation) {
     connection.installation.tasks && op.provider === "github-copilot" && op.launchMode === "direct",
     "access",
   );
-  requireThat(op.repoId === repo.id && connection.owner.id === repo.owner.id, "account");
+  requireThat(op.repoId === repo.id && connection.owner.id === operatorOf(repo).id, "account");
 }
 
 // A task request file identifies the parent. The operation records the commit
@@ -138,7 +147,8 @@ export async function reconcile(connection: Connection, repo: Repo, op: AgentOpe
   // from an artifact's internal numeric ID. Let the owner inspect and choose.
   return rows
     .filter(
-      (item) => obj(item.creator).id !== undefined && identifier(obj(item.creator).id) === repo.owner.id,
+      (item) =>
+        obj(item.creator).id !== undefined && identifier(obj(item.creator).id) === operatorOf(repo).id,
     )
     .map((item) => ({
       operation: checkTask(item, repo, op),

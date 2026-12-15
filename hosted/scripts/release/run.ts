@@ -47,14 +47,17 @@ export function context(env: NodeJS.ProcessEnv) {
     owner: { login: login(parts[0]), id: identifier(read("GITHUB_REPOSITORY_OWNER_ID")) },
     branch: branchName(read("GITHUB_REF_NAME")),
   };
+  const actor = { login: login(read("GITHUB_ACTOR")), id: identifier(read("GITHUB_ACTOR_ID")) };
+  if (actor.id !== repo.owner.id) {
+    ensure(actor.login.toLowerCase() !== repo.owner.login.toLowerCase(), "binding");
+    repo.operator = actor;
+  } else ensure(actor.login === repo.owner.login, "binding");
   ensure(
     env.GITHUB_ACTIONS === "true" &&
       env.GITHUB_SERVER_URL === "https://github.com" &&
       env.GITHUB_EVENT_NAME === "workflow_dispatch" &&
       env.GITHUB_REF === "refs/heads/" + repo.branch &&
-      env.GITHUB_ACTOR === repo.owner.login &&
-      env.GITHUB_ACTOR_ID === repo.owner.id &&
-      env.GITHUB_TRIGGERING_ACTOR === repo.owner.login &&
+      env.GITHUB_TRIGGERING_ACTOR === actor.login &&
       env.GITHUB_WORKFLOW_REF === env.GITHUB_REPOSITORY + "/" + callerPath + "@" + env.GITHUB_REF,
     "binding",
   );
@@ -124,6 +127,7 @@ export async function main(command: string, env: NodeJS.ProcessEnv) {
         "",
         "- Review commit `" + inputs.review_commit + "`",
         "- App commit `" + inputs.expected_sha + "`",
+        "- Repository owner ID `" + plan.githubOwnerId + "`, deploying user ID `" + plan.githubActorId + "`",
         "- Operation `" + plan.mode + "` in `" + plan.region + "` with SQL in `" + plan.sqlRegion + "`",
         "",
         "If you approve, use the following exact comment on the protected environment review.",

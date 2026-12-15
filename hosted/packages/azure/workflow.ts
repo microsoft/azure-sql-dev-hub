@@ -5,6 +5,7 @@ import {
   identifier,
   list,
   obj,
+  operatorOf,
   readRepo,
   repoRoute,
   sha,
@@ -106,7 +107,8 @@ export async function approval(api: GitHub, repo: Repo, runId: string, policy: P
           review.comment === approvalText(hash) &&
           identifier(obj(review.user).id) === policy.reviewerId &&
           obj(review.user).type === "User" &&
-          policy.reviewerId !== repo.owner.id,
+          policy.reviewerId !== repo.owner.id &&
+          policy.reviewerId !== operatorOf(repo).id,
       ),
     "approval",
   );
@@ -118,7 +120,7 @@ export function verification(plan: PublishPlan, simulation: boolean): Run {
     id: plan.verifyRunId,
     operation: plan.verifyOperation,
     repoId: plan.repoId,
-    actorId: plan.githubOwnerId,
+    actorId: plan.githubActorId,
     workflowId: plan.verifyWorkflowId,
     simulation,
     digest: plan.digest,
@@ -130,7 +132,7 @@ export function verification(plan: PublishPlan, simulation: boolean): Run {
 }
 
 export async function confirmInputs(api: GitHub, repo: Repo, inputs: Inputs, writingReceipt = false) {
-  const verified = readRepo(await api.get(repoRoute(repo)), repo.owner, repo.name, repo.id);
+  const verified = readRepo(await api.get(repoRoute(repo)), repo.owner, repo.name, repo.id, repo.operator);
   ensure(
     verified.branch === branchName(repo.branch) &&
       (writingReceipt || (await head(api, repo)) === sha(inputs.expected_sha)),
@@ -156,7 +158,7 @@ export async function sourceForJob(api: GitHub, repo: Repo, inputs: Inputs, base
   const files = await readFiles(api, repo, entries, base);
   const revision: Revision = { repo, head: plan.sha, digest: await validateSource(base, files), files };
   const check = verification(plan, api.simulation);
-  const verify = await refreshRun({ api, owner: repo.owner }, revision, check);
+  const verify = await refreshRun({ api, owner: operatorOf(repo) }, revision, check);
   ensure(verify.result === "passed" && verify.attempt === check.attempt, "approval");
   const review = { base, revision, policy, history, verify };
   await recheck(review, plan);
@@ -175,7 +177,7 @@ export async function confirmJob(
     snapshot: { plan },
   } = await confirmInputs(api, repo, inputs);
   const check = verification(plan, api.simulation);
-  const actual = await refreshRun({ api, owner: repo.owner }, revision, check);
+  const actual = await refreshRun({ api, owner: operatorOf(repo) }, revision, check);
   ensure(actual.result === "passed" && actual.attempt === check.attempt, "approval");
   await approval(api, repo, runId, policy, inputs.review_digest);
 }
