@@ -1,0 +1,120 @@
+name: Release SQL test app
+
+# Only a reviewed SHA of this workflow is suitable for federation. It never
+# checks out the caller. The enrollment registry in the pinned tools is empty
+# until the private pilot has passed independent host qualification.
+on:
+  workflow_call:
+    inputs:
+      publish_id:
+        type: string
+        required: true
+      snapshot_digest:
+        type: string
+        required: true
+      expected_sha:
+        type: string
+        required: true
+      review_commit:
+        type: string
+        required: true
+      review_digest:
+        type: string
+        required: true
+
+permissions: {}
+defaults:
+  run:
+    shell: bash
+    working-directory: hosted
+env:
+  PUBLISH_ID: ${{ inputs.publish_id }}
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  SNAPSHOT_DIGEST: ${{ inputs.snapshot_digest }}
+  REVIEW_COMMIT: ${{ inputs.review_commit }}
+  REVIEW_DIGEST: ${{ inputs.review_digest }}
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out the reviewed Hub toolchain
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: microsoft/azure-sql-dev-hub
+          ref: 0ea9536e4b6bd8cbe59fa773421b509b36659e36
+          sparse-checkout: hosted
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install the locked tools without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund && node scripts/contracts.ts
+      - name: Check the managed profile and show the exact approval digest
+        env:
+          RELEASE_GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/run.ts review
+
+  deploy:
+    needs: review
+    runs-on: ubuntu-latest
+    environment: sql-app-test
+    timeout-minutes: 55
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    outputs:
+      result: ${{ steps.publish.outputs.result }}
+    steps:
+      - name: Check out the reviewed Hub toolchain
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: microsoft/azure-sql-dev-hub
+          ref: 0ea9536e4b6bd8cbe59fa773421b509b36659e36
+          sparse-checkout: hosted
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install the locked tools without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund && node scripts/contracts.ts
+      - name: Check approval, bind identity and publish the test app
+        id: publish
+        env:
+          RELEASE_GITHUB_TOKEN: ${{ github.token }}
+          RECOVERY_LOGIN: ${{ vars.SQL_APP_RECOVERY_LOGIN }}
+        run: node scripts/release/run.ts deploy
+
+  record:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check out the reviewed Hub toolchain
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: microsoft/azure-sql-dev-hub
+          ref: 0ea9536e4b6bd8cbe59fa773421b509b36659e36
+          sparse-checkout: hosted
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install the locked tools without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund && node scripts/contracts.ts
+      - name: Commit the validated receipt on the separate release branch
+        env:
+          RELEASE_GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_RESULT: ${{ needs.deploy.outputs.result }}
+        run: node scripts/release/run.ts record
