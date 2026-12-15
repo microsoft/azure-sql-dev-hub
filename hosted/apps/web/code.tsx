@@ -1,0 +1,224 @@
+import { lazy, Suspense, useState } from "react";
+import { diffLines } from "diff";
+import { LockKeyhole } from "lucide-react";
+import { useWorkspace, Modal } from "./workspace.tsx";
+import { editable, uiRoot } from "../../packages/compiler/model.ts";
+import type { Files } from "../../packages/contracts/index.ts";
+import { changedPaths } from "../../packages/contracts/integrity.ts";
+
+const Monaco = lazy(() => import("./Monaco.tsx"));
+const short = (path: string) => (path.startsWith(uiRoot) ? path.slice(uiRoot.length) : path);
+
+export function FilesPane() {
+  const { files, path, modified, code } = useWorkspace();
+  const paths = Object.keys(files).sort();
+  const groups = {
+    Editable: paths.filter(editable),
+    "Model outputs": paths.filter(
+      (f) => f.startsWith("db/") || f.includes("/generated/") || f.endsWith("dab-config.json"),
+    ),
+    "Project files": paths.filter(
+      (f) =>
+        !editable(f) && !f.startsWith("db/") && !f.includes("/generated/") && !f.endsWith("dab-config.json"),
+    ),
+  };
+  return (
+    <aside className="rail files">
+      {Object.entries(groups).map(([name, items]) => (
+        <div key={name}>
+          <h2 className="overline">{name}</h2>
+          {items.map((file) => (
+            <button
+              key={file}
+              title={file}
+              className="nav-option"
+              aria-pressed={path === file}
+              onClick={() => code(file)}
+            >
+              <span>{short(file)}</span>
+              {modified.includes(file) && <b aria-label="Modified">M</b>}
+            </button>
+          ))}
+        </div>
+      ))}
+    </aside>
+  );
+}
+export function Editor() {
+  const { base, files, preview, path, navigate, edit, code } = useWorkspace();
+  const [plain, setPlain] = useState(() => innerWidth < 760);
+  const [reset, setReset] = useState(false);
+  const locked = !editable(path);
+  return (
+    <section className="source">
+      <div className="editor-bar line">
+        <select aria-label="Project file" value={path} onChange={(e) => code(e.target.value)}>
+          {Object.keys(files)
+            .sort()
+            .map((f) => (
+              <option value={f} key={f}>
+                {short(f)}
+              </option>
+            ))}
+        </select>
+        {locked ? (
+          <span>
+            <LockKeyhole /> Read-only
+          </span>
+        ) : (
+          <button className="ghost" disabled={files[path] === base[path]} onClick={() => setReset(true)}>
+            Reset file
+          </button>
+        )}
+        <button className="ghost" onClick={() => setPlain(!plain)}>
+          {plain ? "Full editor" : "Text editor"}
+        </button>
+      </div>
+      {plain ? (
+        <textarea
+          className="text-editor"
+          aria-label={"Source for " + path}
+          value={files[path]}
+          spellCheck={false}
+          readOnly={locked}
+          onChange={(e) => edit(path, e.target.value)}
+        />
+      ) : (
+        <Suspense fallback={<p className="pad">Loading the editor…</p>}>
+          <Monaco />
+        </Suspense>
+      )}
+      <div className="problems">
+        <div className="line">
+          <h3>Problems {preview.problem ? 1 : 0}</h3>
+          <button className="link" onClick={() => navigate("changes")}>
+            View changes
+          </button>
+        </div>
+        {preview.problem ? (
+          <p role="alert" className="error">
+            {short(preview.problem.file)} {preview.problem.line || ""} {preview.problem.message}
+          </p>
+        ) : (
+          <p>
+            {locked
+              ? "Read-only in this workspace. Download to edit all files."
+              : "Preview checks syntax. Run the project checks for full type validation."}
+          </p>
+        )}
+      </div>
+      {reset && (
+        <Modal title="Reset this file?" close={() => setReset(false)}>
+          <p>Replace your changes with the template version of {short(path)}. You can undo this change.</p>
+          <div className="actions">
+            <button onClick={() => setReset(false)}>Cancel</button>
+            <button
+              className="primary"
+              onClick={() => {
+                edit(path, base[path]);
+                setReset(false);
+              }}
+            >
+              Reset file
+            </button>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+export function FileDiff({ base, files, path }: { base: Files; files: Files; path: string }) {
+  const parts = diffLines(base[path] || "", files[path] || "", { maxEditLength: 1600, timeout: 120 });
+  return (
+    <article className="diff" id={"diff-" + path}>
+      <h3>
+        <code>{path}</code>
+      </h3>
+      <pre tabIndex={0}>
+        {parts
+          ? parts.map((part, i) => {
+              const lines = part.value.replace(/\n$/, "").split("\n");
+              const visible =
+                !part.added && !part.removed && lines.length > 10
+                  ? [...lines.slice(0, 3), "⋯ " + (lines.length - 6) + " unchanged lines", ...lines.slice(-3)]
+                  : lines;
+              return (
+                <span key={i} className={part.added ? "added" : part.removed ? "removed" : ""}>
+                  {visible
+                    .map((line) => (part.added ? "+ " : part.removed ? "- " : "  ") + line + "\n")
+                    .join("")}
+                </span>
+              );
+            })
+          : "Large change. Open the source or download it to compare."}
+      </pre>
+    </article>
+  );
+}
+
+export function Changes() {
+  const { files, base, preview, download, show, modified, navigate } = useWorkspace();
+  return (
+    <div className="three changes">
+      <aside className="rail">
+        {["You edited", "Generated files"].map((name, i) => (
+          <div key={name}>
+            <h2 className="overline">{name}</h2>
+            {modified
+              .filter((f) => editable(f) === (i === 0))
+              .map((f) => (
+                <button
+                  key={f}
+                  className="nav-option"
+                  onClick={() => document.getElementById("diff-" + f)?.scrollIntoView({ block: "start" })}
+                >
+                  {short(f)}
+                </button>
+              ))}
+          </div>
+        ))}
+        <div className="inset">
+          <h3>Excluded from the project</h3>
+          <p>
+            {preview.sampleEdits} changes to sample rows stay here. The synthetic seed ships with the starter.
+          </p>
+        </div>
+      </aside>
+      <section className="content pad stack">
+        <div className="line">
+          <h1>Changes since the template</h1>
+          <span>{modified.length} files</span>
+        </div>
+        {!modified.length && (
+          <div className="panel stack">
+            <h2>No source changes yet</h2>
+            <p>Change the business name or add a field. Your edits will appear here.</p>
+            <button onClick={() => navigate("data")}>Add a field</button>
+          </div>
+        )}
+        {modified.map((path) => (
+          <FileDiff key={path} path={path} base={base} files={files} />
+        ))}
+      </section>
+      <aside className="rail inspector">
+        <h2>Before you publish</h2>
+        <p>{preview.healthy ? "App rendered with sample data." : "Check the preview before publishing."}</p>
+        <div className="inset">
+          <h3>Still to check</h3>
+          <p>
+            Run the project tests for TypeScript and SQL. After deployment, confirm that you can save and
+            reload a task.
+          </p>
+        </div>
+        <button className="primary" onClick={() => show("publish")}>
+          Publish
+        </button>
+        <button onClick={download}>Download project</button>
+        <button className="ghost danger-text" disabled={!modified.length} onClick={() => show("discard")}>
+          Discard all changes
+        </button>
+      </aside>
+    </div>
+  );
+}

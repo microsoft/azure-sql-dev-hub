@@ -1,0 +1,110 @@
+import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
+import type { AppModel, Files, ModelOp } from "../../packages/contracts/index.ts";
+import type { Draft } from "./storage.ts";
+import type { Preview } from "./usePreview.tsx";
+
+export const tabs = {
+  design: "Design",
+  data: "Data",
+  api: "API",
+  code: "Code",
+  changes: "Changes",
+  project: "Project",
+};
+export type Tab = keyof typeof tabs;
+export type DialogName = "publish" | "agent" | "discard" | "reset" | "desktop" | "diagnostics" | "new";
+export interface Work {
+  base: Files;
+  files: Files;
+  model: AppModel;
+  modelError: boolean;
+  modified: string[];
+  preview: Preview;
+  tab: Tab;
+  path: string;
+  jump: number;
+  draft: Draft;
+  navigate: (tab: Tab) => void;
+  code: (path: string, line?: number) => void;
+  edit: (path: string, text: string) => void;
+  operation: (op: ModelOp, key?: string) => void;
+  replace: (value: Files, key?: string) => void;
+  show: (name: DialogName | null) => void;
+  download: () => void;
+  flush: () => Promise<void>;
+  toast: (message: string) => void;
+}
+export const Workspace = createContext<Work | null>(null);
+export function useWorkspace() {
+  const context = useContext(Workspace);
+  if (!context) throw new Error("Open a workspace");
+  return context;
+}
+
+export function Modal({
+  title,
+  close,
+  children,
+  wide = false,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className={wide ? "modal wide" : "modal"}
+      aria-labelledby={heading}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <div className="modal-head">
+        <h2 id={heading}>{title}</h2>
+        <button aria-label="Close" className="ghost icon" onClick={close}>
+          <X />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+export function Trace({ field }: { field: string }) {
+  const { code, navigate } = useWorkspace();
+  return (
+    <div className="trace">
+      <h3>Trace this field</h3>
+      <ol>
+        <li>
+          Task card <code>{field}</code>
+        </li>
+        <li>
+          <button className="link" onClick={() => navigate("api")}>
+            GET /api/tasks
+          </button>
+        </li>
+        <li>
+          <button className="link" onClick={() => code("db/generated/views.sql")}>
+            app.v_tasks
+          </button>
+        </li>
+        <li>
+          <button className="link" onClick={() => navigate("data")}>
+            dbo.Tasks.{field}
+          </button>
+        </li>
+      </ol>
+    </div>
+  );
+}

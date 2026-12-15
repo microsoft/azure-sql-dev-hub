@@ -1,0 +1,237 @@
+import { useState, type ReactNode } from "react";
+import { Check, Download, Pencil, Sparkles, Database, Palette, ExternalLink } from "lucide-react";
+import {
+  command,
+  emptyTask,
+  filterTasks,
+} from "../../templates/task-board/react-dab/dab/ui/src/data/board.ts";
+import { fixture } from "../../templates/task-board/react-dab/dab/ui/src/data/fixture.ts";
+import { useWorkspace } from "./workspace.tsx";
+import { note } from "./diagnostics.ts";
+import { cardPath } from "../../packages/compiler/model.ts";
+
+const stages = ["Set up", "Build", "Make it yours", "Run and debug", "Secure", "Ship"];
+const guidance = [
+  [
+    "Start with the browser",
+    "This workspace validates a versioned starter and stores edits on this device. You can export the whole project at any time.",
+  ],
+  [
+    "Run the starter",
+    "The app runs in an isolated frame with synthetic data. Try adding a task and moving it to another stage.",
+  ],
+  ["Make it yours", "Edit the app directly or prepare an agent task for review."],
+  [
+    "Run and debug",
+    "Use the source editor to fix a problem. Check SQL behavior in the generated project's separate test suite.",
+  ],
+  [
+    "Secure your app",
+    "Before a test deployment, review the owner account, sign-in, runtime grants and network access. Use synthetic data only.",
+  ],
+  [
+    "Ship to a test environment",
+    "Save your changes to GitHub. Deployment has its own review step and requires a qualified Azure environment.",
+  ],
+] as const;
+
+function Card({
+  icon,
+  title,
+  text,
+  label,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  text: string;
+  label: string;
+  action: () => void;
+}) {
+  return (
+    <article className="panel card">
+      {icon}
+      <h3>{title}</h3>
+      <p>{text}</p>
+      <button className="link" onClick={action}>
+        {label}
+      </button>
+    </article>
+  );
+}
+
+export function Project({ children }: { children?: ReactNode }) {
+  const { model, preview, download, show, navigate, code, files } = useWorkspace();
+  const [stage, setStage] = useState(2);
+  const [proof, setProof] = useState<{ source: typeof files; results: boolean[] }>();
+  async function check() {
+    const api = fixture();
+    const data = await api.read();
+    const c = command({ ...emptyTask(1), title: "Check task" });
+    const receipt = await api.write(c);
+    const repeat = await api.write(c);
+    const after = await api.read();
+    const results = [
+      filterTasks(data.tasks, { projectId: 1, memberId: 3, overdue: true }, "2027-03-15").length === 1,
+      filterTasks(data.tasks, { search: "%" }).length === 1 &&
+        filterTasks(data.tasks, { search: "_" }).length === 1,
+      receipt.code === "applied" && repeat.id === receipt.id && after.tasks.length === data.tasks.length + 1,
+    ];
+    setProof({ source: files, results });
+    note("verify", results.every(Boolean) ? "pass" : "fail");
+  }
+  return (
+    <section className="project content">
+      <div className="project-inner stack">
+        <div className="line">
+          <h1>{model.businessName} task board</h1>
+          <button className="push" onClick={() => navigate("design")}>
+            Open preview
+          </button>
+          <button onClick={() => navigate("changes")}>Changes</button>
+          <button onClick={() => show("desktop")}>Continue in VS Code</button>
+        </div>
+        <p>Team task board · React, TypeScript and Data API builder</p>
+        <div className="line status-line">
+          <span className="badge">
+            This browser · {preview.healthy ? "Running on samples" : "Check preview"}
+          </span>
+          <span className="badge">Azure SQL · Unverified</span>
+        </div>
+        {children}
+        <div className="stages">
+          {stages.map((title, i) => (
+            <button key={title} aria-pressed={stage === i} onClick={() => setStage(i)}>
+              <span>{preview.healthy && i < 2 ? <Check /> : i + 1}</span>
+              {title}
+            </button>
+          ))}
+        </div>
+        <div className="project-body">
+          <div className="stack">
+            <div>
+              <h2>{guidance[stage][0]}</h2>
+              <p>{guidance[stage][1]}</p>
+            </div>
+            {stage === 2 ? (
+              <div className="cards">
+                <Card
+                  icon={<Pencil />}
+                  title="Rename the business"
+                  text={"Now " + model.businessName + " on every screen."}
+                  label="Edit name"
+                  action={() => document.getElementById("business")?.focus()}
+                />
+                <Card
+                  icon={<Database />}
+                  title="Add a field"
+                  text="Add a nullable field to the task card, form and database."
+                  label="Add field"
+                  action={() => navigate("data")}
+                />
+                <Card
+                  icon={<Palette />}
+                  title="Change the look"
+                  text="Choose an app color or edit the theme stylesheet."
+                  label="Open design"
+                  action={() => navigate("design")}
+                />
+                <Card
+                  icon={<Sparkles />}
+                  title="Ask for a new view"
+                  text="Prepare a reviewed request for a hosted coding agent."
+                  label="Build with an agent"
+                  action={() => show("agent")}
+                />
+                <Card
+                  icon={<ExternalLink />}
+                  title="Edit a component"
+                  text="Change real TSX and see the result in the preview."
+                  label="Edit the card"
+                  action={() => code(cardPath)}
+                />
+                <Card
+                  icon={<Download />}
+                  title="Keep a local copy"
+                  text="Get the project, SQL migrations and instructions."
+                  label="Download project"
+                  action={download}
+                />
+              </div>
+            ) : (
+              <div className="panel line">
+                {stage === 0 && <button onClick={download}>Download project</button>}
+                {stage === 1 && <button onClick={() => navigate("design")}>Try the board</button>}
+                {stage === 3 && (
+                  <>
+                    <button onClick={() => navigate("code")}>Open code</button>
+                    <button onClick={() => show("diagnostics")}>Diagnostics</button>
+                  </>
+                )}
+                {stage === 4 && (
+                  <>
+                    <button onClick={() => navigate("api")}>Inspect permissions</button>
+                    <button onClick={() => code("db/grants.sql")}>Review SQL grants</button>
+                  </>
+                )}
+                {stage === 5 && (
+                  <button className="primary" onClick={() => show("publish")}>
+                    Publish
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          <aside className="stack">
+            <section className="panel stack small">
+              <div className="line">
+                <h2>Check it works</h2>
+                <button className="push" onClick={check}>
+                  Run checks
+                </button>
+              </div>
+              <p className="caption">
+                Tests use the starter's sample client. They run separately from your edited UI.
+              </p>
+              {[
+                "Combine project, member and overdue filters",
+                "Match % and _ as text",
+                "Create once across a retry",
+              ].map((label, i) => (
+                <div key={i} className="test-row">
+                  {label}
+                  <span className={"badge " + (proof?.source === files && proof.results[i] ? "success" : "")}>
+                    {proof?.source === files
+                      ? proof.results[i]
+                        ? "Pass on sample data"
+                        : "Failed"
+                      : "Ready to test"}
+                  </span>
+                </div>
+              ))}
+              <div className="test-row">
+                Save, reload and remove a task in your deployed app
+                <span className="badge">Requires Azure SQL</span>
+              </div>
+            </section>
+            <div className="panel stack small">
+              <h2>Tools</h2>
+              <button className="link" onClick={() => navigate("data")}>
+                Data model and sample rows
+              </button>
+              <button className="link" onClick={() => navigate("api")}>
+                API and permissions
+              </button>
+              <button className="link" onClick={() => show("diagnostics")}>
+                Diagnostics and privacy
+              </button>
+              <button className="link" onClick={() => show("new")}>
+                New local draft
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  );
+}

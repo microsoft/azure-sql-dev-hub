@@ -1,0 +1,457 @@
+import { createRoot } from "react-dom/client";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  Check,
+  ChevronRight,
+  CircleAlert,
+  Download,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Redo2,
+  RotateCcw,
+  Undo2,
+} from "lucide-react";
+import { config } from "../config.ts";
+import { apply, cardPath, compile, editable, getModel, modelPath } from "../../packages/compiler/model.ts";
+import { archive, changedPaths, verifyPackage } from "../../packages/contracts/integrity.ts";
+import type { Files, ModelOp } from "../../packages/contracts/index.ts";
+import { draftWriter, loadDraft, type Draft } from "./storage.ts";
+import { usePreview } from "./usePreview.tsx";
+import { update } from "./history.ts";
+import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
+import { download, note } from "./diagnostics.ts";
+import { Screens, Inspector } from "./design.tsx";
+import { Api } from "./api.tsx";
+import { Data } from "./data.tsx";
+import { Changes, Editor, FilesPane } from "./code.tsx";
+import { Project } from "./project.tsx";
+import { Dialogs } from "./dialogs.tsx";
+import "./style.css";
+import "./panels.css";
+
+function App({ base, initial }: { base: Files; initial: Draft }) {
+  const [history, dispatch] = useReducer(update, { past: [], present: initial.files, future: [] });
+  const files = history.present;
+  const [draft, setDraft] = useState(initial);
+  const writer = useMemo(() => draftWriter(initial, setDraft), [initial]);
+  const [tab, setTab] = useState<Tab>("design");
+  const [path, setPath] = useState(cardPath);
+  const [jump, setJump] = useState(0);
+  const [full, setFull] = useState(false);
+  const [properties, setProperties] = useState(false);
+  const [dialog, show] = useState<DialogName | null>(() =>
+    new URL(location.href).searchParams.get("intent") === "agent" ? "agent" : null,
+  );
+  const [notice, toast] = useState("");
+  const [problemText, setProblemText] = useState("");
+  const lastModel = useRef(getModel(base));
+  let modelError = false;
+  try {
+    lastModel.current = getModel(files);
+  } catch {
+    modelError = true;
+  }
+  const model = lastModel.current;
+  const [name, setName] = useState(model.businessName);
+  const preview = usePreview(files);
+  const modified = useMemo(() => changedPaths(base, files), [files, base]);
+  const storage =
+    draft.status === "memory"
+      ? "Unsaved · Download a copy"
+      : draft.files !== files
+        ? "Saving…"
+        : draft.status === "conflict"
+          ? "Saved as a separate copy"
+          : "Saved in this browser";
+
+  useEffect(() => {
+    setName(model.businessName);
+    document.title = model.businessName + " task board | SQL Developer Hub";
+  }, [model.businessName]);
+  useEffect(() => {
+    if (files !== writer.read().files) void writer.save(files);
+  }, [files, writer]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => toast(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (
+        files !== writer.read().files ||
+        draft.files !== files ||
+        (draft.status === "memory" && modified.length)
+      ) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [files, writer, draft, modified]);
+  useEffect(() => {
+    if (!Object.hasOwn(files, path)) setPath(cardPath);
+  }, [files, path]);
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !dialog) setFull(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [dialog]);
+
+  function navigate(next: Tab) {
+    toast("");
+    setTab(next);
+    setProperties(false);
+    setFull(false);
+    note(next, "pass");
+  }
+  function code(next: string, line = 0) {
+    if (Object.hasOwn(files, next)) {
+      setPath(next);
+      setJump(line);
+      navigate("code");
+    }
+  }
+  function replace(next: Files, key?: string) {
+    dispatch({ type: "apply", next, key, at: performance.now() });
+  }
+  function operation(op: ModelOp, key?: string) {
+    if (modelError) return;
+    try {
+      replace(compile(files, apply(model, op)), key);
+      note(op.op === "addField" ? "field" : "edit", "pass");
+      setProblemText("");
+    } catch (error) {
+      setProblemText(error instanceof Error ? error.message : "Check the field and try again.");
+      note("edit", "fail", "validation");
+    }
+  }
+  function edit(path: string, text: string) {
+    if (!editable(path)) return;
+    if (new TextEncoder().encode(text).length > 524288 || !text.isWellFormed() || text.includes("\0")) {
+      toast("Keep the file under 512 KiB and use valid text.");
+      return;
+    }
+    let next: Files = { ...files, [path]: text };
+    if (path === modelPath) {
+      try {
+        next = { ...compile(next, getModel(next)), [modelPath]: text };
+      } catch {
+        /* Preserve a repairable invalid draft in Code. */
+      }
+    }
+    replace(next, path);
+  }
+  function downloadZip() {
+    try {
+      download(
+        new Blob([new Uint8Array(archive(files))], { type: "application/zip" }),
+        "team-task-board.zip",
+      );
+      note("export", "pass");
+    } catch {
+      toast("Check file names and sizes before downloading.");
+      note("export", "fail", "validation");
+    }
+  }
+  function timeTravel(type: "undo" | "redo") {
+    dispatch({ type });
+    note(type, "pass");
+    setProblemText("");
+  }
+  function commitName() {
+    if (!name.trim()) {
+      setName(model.businessName);
+      return;
+    }
+    if (name.trim() !== model.businessName) operation({ op: "rename", value: name });
+    else setName(model.businessName);
+  }
+  const content = {
+    base,
+    files,
+    model,
+    modelError,
+    preview,
+    modified,
+    tab,
+    path: Object.hasOwn(files, path) ? path : cardPath,
+    jump,
+    draft,
+    navigate,
+    code,
+    operation,
+    replace,
+    edit,
+    download: downloadZip,
+    show,
+    flush: writer.flush,
+    toast,
+  };
+  const p = preview.problem;
+  const group = tab === "design" || tab === "code";
+  const top = (
+    <>
+      <button
+        className="ghost"
+        title="Undo"
+        aria-label="Undo"
+        disabled={!history.past.length}
+        onClick={() => timeTravel("undo")}
+      >
+        <Undo2 />
+        <span>Undo</span>
+      </button>
+      <button
+        className="ghost"
+        title="Redo"
+        aria-label="Redo"
+        disabled={!history.future.length}
+        onClick={() => timeTravel("redo")}
+      >
+        <Redo2 />
+        <span>Redo</span>
+      </button>
+    </>
+  );
+  return (
+    <Workspace.Provider value={content}>
+      <div
+        className={"workspace " + (full ? "full " : "") + "tab-" + tab + (properties ? " properties" : "")}
+      >
+        <header className="topbar">
+          <a className="brand" href={config.hub}>
+            <span>SQL</span>
+            <b>Developer Hub</b>
+          </a>
+          <ChevronRight className="crumb" />
+          <a className="crumb" href={config.hub + "templates/task-board/"}>
+            Team task board
+          </a>
+          <ChevronRight className="crumb" />
+          <div className="name-wrap">
+            <input
+              className="business"
+              id="business"
+              aria-label="Business name"
+              maxLength={72}
+              value={name}
+              disabled={modelError}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={commitName}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+            />
+            <span role="status" className={"save-status " + draft.status}>
+              {storage}
+            </span>
+          </div>
+          <div className="toolbar">{top}</div>
+          <button className="primary publish" onClick={() => show("publish")}>
+            Publish
+          </button>
+        </header>
+        <nav className="tabs" aria-label="Workspace">
+          {Object.entries(tabs).map(([id, label]) => (
+            <button
+              key={id}
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => navigate(id as Tab)}
+            >
+              {label}
+              {id === "changes" && modified.length > 0 && <span className="count">{modified.length}</span>}
+            </button>
+          ))}
+          <div className="tools push">
+            <span className="badge">Preview data</span>
+            {tab === "design" && (
+              <>
+                <button className="link" onClick={preview.reset}>
+                  <RotateCcw />
+                  Reset sample data
+                </button>
+                <button onClick={() => setFull(true)}>
+                  <Maximize2 />
+                  Full preview
+                </button>
+              </>
+            )}
+          </div>
+        </nav>
+        {(draft.status !== "saved" || problemText) && (
+          <div className="storage-alert" role="alert">
+            {problemText ||
+              (draft.status === "conflict"
+                ? "Another tab changed this draft. Your changes are in a separate copy. Bookmark this URL."
+                : "Browser storage is unavailable. Download your work before leaving.")}
+            {problemText ? (
+              <button className="link" onClick={() => setProblemText("")}>
+                Dismiss
+              </button>
+            ) : (
+              <button className="link" onClick={downloadZip}>
+                Download
+              </button>
+            )}
+          </div>
+        )}
+        <main className="workarea">
+          <div className={"preview-grid " + tab} hidden={!group}>
+            {tab === "code" ? <FilesPane /> : <Screens />}
+            {tab === "code" && <Editor />}
+            <section className="canvas" key="canvas">
+              {full && (
+                <button className="exit-full" onClick={() => setFull(false)}>
+                  <Minimize2 />
+                  Exit full preview
+                </button>
+              )}
+              {p && (
+                <div role="alert" className="warning">
+                  <b>
+                    {preview.hasPreview
+                      ? "Showing the last version that compiled"
+                      : "Cannot show this preview"}
+                  </b>
+                  <p>{p.message}</p>
+                  <div className="line">
+                    {p.file ? (
+                      <button className="link" onClick={() => code(p.file, p.line)}>
+                        Jump to error
+                      </button>
+                    ) : (
+                      <button onClick={preview.restart}>Restart preview</button>
+                    )}
+                    <button className="link" onClick={() => show("agent")}>
+                      Ask agent to fix
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className="preview-box">
+                {preview.frame}
+                {preview.loading && (
+                  <span role="status" className="building">
+                    {preview.hasPreview ? "Updating…" : "Starting preview…"}
+                  </span>
+                )}
+              </div>
+              <div className="canvas-note">
+                <span>
+                  Your design and code will publish. Changes to sample rows stay here.{" "}
+                  <button className="link" onClick={() => navigate("changes")}>
+                    See included files
+                  </button>
+                </span>
+                <button className="ghost" onClick={preview.pause}>
+                  {!preview.paused && <Pause />}
+                  {preview.paused ? "Resume" : "Pause"} preview
+                </button>
+              </div>
+            </section>
+            {tab !== "code" && <Inspector />}
+          </div>
+          {tab === "data" && <Data />}
+          {tab === "api" && <Api />}
+          {tab === "changes" && <Changes />}
+          {tab === "project" && <Project />}
+        </main>
+        <footer>
+          <span>Clearing site data will remove this draft.</span>
+          <button className="link" onClick={downloadZip}>
+            <Download />
+            Download project
+          </button>
+          <button className="link push" onClick={() => show("diagnostics")}>
+            Diagnostics
+          </button>
+          <span className="line">
+            {preview.healthy ? <Check /> : p ? <CircleAlert /> : null}
+            {preview.healthy
+              ? "Running on sample data"
+              : preview.paused
+                ? "Preview paused"
+                : p
+                  ? "Check preview"
+                  : "Building…"}
+          </span>
+        </footer>
+        <nav className="phone" aria-label="Mobile workspace">
+          <button
+            aria-current={tab === "design" && !properties ? "page" : undefined}
+            onClick={() => navigate("design")}
+          >
+            Preview
+          </button>
+          <button
+            aria-current={properties ? "page" : undefined}
+            onClick={() => {
+              navigate("design");
+              setProperties(true);
+            }}
+          >
+            Properties
+          </button>
+          <button aria-current={tab === "data" ? "page" : undefined} onClick={() => navigate("data")}>
+            Data
+          </button>
+          <button onClick={() => show("publish")}>Publish</button>
+        </nav>
+        {dialog && <Dialogs name={dialog} />}
+        {notice && (
+          <div className="toast" role="status">
+            {notice}
+          </div>
+        )}
+      </div>
+    </Workspace.Provider>
+  );
+}
+
+const root = createRoot(document.getElementById("root")!);
+async function start() {
+  const started = performance.now();
+  const query = new URL(location.href).searchParams;
+  if (
+    location.origin !== config.workspace ||
+    (query.has("template") && query.get("template") !== "task-board") ||
+    (query.has("variant") && query.get("variant") !== "react-dab")
+  ) {
+    root.render(
+      <main className="center">
+        <h1>This workspace link is unavailable</h1>
+        <a href={config.hub + "templates/"}>Browse templates</a>
+      </main>,
+    );
+    return;
+  }
+  try {
+    root.render(
+      <main className="center">
+        <p>Checking the task board package…</p>
+      </main>,
+    );
+    const response = await fetch("/starter.json", { credentials: "omit", cache: "no-store" });
+    if (!response.ok) throw new Error();
+    const { files } = await verifyPackage(await response.json(), config.starterHash);
+    note("package", "pass", "none", performance.now() - started);
+    const draft = await loadDraft(files);
+    root.render(<App initial={draft} base={files} />);
+    note("open", "pass", "none", performance.now() - started);
+  } catch {
+    note("package", "fail", "integrity");
+    root.render(
+      <main className="center">
+        <h1>Couldn’t verify the starter</h1>
+        <p>Your browser draft is unchanged.</p>
+        <button onClick={start}>Try again</button>
+      </main>,
+    );
+  }
+}
+void start();
