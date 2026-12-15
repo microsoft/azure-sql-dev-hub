@@ -21,7 +21,7 @@ const taskFields = [
 ];
 
 export function Data() {
-  const { files, model, modelError, operation, navigate, code, toast } = useWorkspace();
+  const { files, model, modelError, operation, navigate, code, toast, show } = useWorkspace();
   const [table, setTable] = useState<keyof typeof tables>("tasks");
   const [label, setLabel] = useState("");
   const [name, setName] = useState<string | null>(null);
@@ -262,6 +262,9 @@ export function Data() {
             <button onClick={() => setTable("tasks")}>Add a task field</button>
           </>
         )}
+        <button type="button" className="link" onClick={() => show("agent")}>
+          Ask about the task model
+        </button>
       </aside>
     </div>
   );

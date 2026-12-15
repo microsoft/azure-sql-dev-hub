@@ -35,7 +35,9 @@ export function ProviderMessage() {
                 ? "Checking the workflow…"
                 : busy === "agent"
                   ? "Waiting for the agent provider…"
-                  : "Checking project status…"}
+                  : busy === "proposal"
+                    ? "Checking the pull request and generated files…"
+                    : "Checking project status…"}
           {busy === "auth" && (
             <button className="link push" onClick={cancel}>
               Stop waiting
@@ -286,7 +288,15 @@ export function allowed(name: string) {
   }
 }
 
-export function CompareRevision({ remote, close }: { remote: Revision; close: () => void }) {
+export function CompareRevision({
+  remote,
+  close,
+  accepted,
+}: {
+  remote: Revision;
+  close: () => void;
+  accepted?: () => void;
+}) {
   const { files, base, replace, preview } = useWorkspace();
   const { project, connection, busy, run } = useRemote();
   const [choices, choose] = useState<Record<string, "local" | "remote">>({});
@@ -298,7 +308,17 @@ export function CompareRevision({ remote, close }: { remote: Revision; close: ()
     const ok = await run("recover", async (book) => {
       const result = merge ? await combine(base, previous, files, remote.files, choices) : latest;
       await verifyRevision(connection, remote, base);
+      if (project.task && (!accepted || !project.proposal?.reviewedSha))
+        throw new Error("First review the proposal");
       await book.commit({
+        ...(project.task
+          ? {
+              task: undefined,
+              proposal: undefined,
+              dismissed: project.task.requestId,
+              lastProposal: { ...project.proposal!, mergedSha: remote.head },
+            }
+          : {}),
         saved: remote,
         pending: undefined,
         check: remote.head === project.saved?.head ? project.check : undefined,
@@ -306,7 +326,7 @@ export function CompareRevision({ remote, close }: { remote: Revision; close: ()
       replace(result);
       preview.reset();
     });
-    if (ok) close();
+    if (ok) (accepted || close)();
   }
   return (
     <section className="stack small">

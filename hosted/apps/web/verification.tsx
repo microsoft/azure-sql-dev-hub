@@ -49,7 +49,20 @@ export function Verification({ saved, onNext }: { saved: Revision; onNext: () =>
     if (!connection || !check) return;
     await run("recover", async (book) => {
       const next = await refreshRun(connection, saved, check);
-      await book.commit({ check: next });
+      const proposal = book.current().lastProposal;
+      const related = proposal && proposal.mergedSha === next.revision;
+      await book.commit({
+        check: next,
+        ...(related
+          ? {
+              lastProposal: {
+                ...proposal,
+                ...(next.id ? { runs: Array.from(new Set([...proposal.runs, next.id])).slice(-100) } : {}),
+                verifiedSha: next.result === "passed" ? next.revision : undefined,
+              },
+            }
+          : {}),
+      });
     });
   }
   useEffect(() => {

@@ -10,6 +10,8 @@ import { useWorkspace } from "./workspace.tsx";
 import { note } from "./diagnostics.ts";
 import { useRemote } from "./remote.tsx";
 import { config } from "../config.ts";
+import { taskLabels } from "./agent-run.tsx";
+import { names } from "../../packages/agent-handoff/request.ts";
 import { labels } from "./verification.tsx";
 import { cardPath } from "../../packages/compiler/model.ts";
 
@@ -66,7 +68,7 @@ function Card({
 export function Project({ children }: { children?: ReactNode }) {
   const { model, preview, download, show, navigate, code, files } = useWorkspace();
   const {
-    project: { saved, pending, check },
+    project: { saved, pending, check, task, proposal, lastProposal },
   } = useRemote();
   const [stage, setStage] = useState(2);
   const [proof, setProof] = useState<{ source: typeof files; results: boolean[] }>();
@@ -122,6 +124,29 @@ export function Project({ children }: { children?: ReactNode }) {
               {pending ? "Resume save" : "Open saved project"}
             </button>
           </section>
+        )}
+        {task && (
+          <section className="panel line">
+            <div>
+              <h3>
+                {config.simulation ? "Simulation · " : ""}
+                {names[task.provider]}
+              </h3>
+              <p>
+                {taskLabels[task.state]}
+                {proposal ? " · PR #" + proposal.number : ""}
+              </p>
+            </div>
+            <button className="push primary" onClick={() => show("agent")}>
+              Open agent work
+            </button>
+          </section>
+        )}
+        {lastProposal && lastProposal.mergedSha === saved?.head && (
+          <p>
+            Reviewed pull request #{lastProposal.number} ·{" "}
+            {lastProposal.verifiedSha ? "Merged revision checked" : "Verify the merged revision in Publish"}
+          </p>
         )}
         {children}
         <div className="stages">

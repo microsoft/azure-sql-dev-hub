@@ -3,10 +3,11 @@ import { Modal, useWorkspace, type DialogName } from "./workspace.tsx";
 import { config } from "../config.ts";
 import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
 import { setDraftId } from "./storage.ts";
+import { Agent } from "./agent.tsx";
 import { Publish } from "./publish.tsx";
 
 export function Dialogs({ name }: { name: DialogName }) {
-  const { show, base, replace, download, flush, preview } = useWorkspace();
+  const { show, base, replace, download, flush } = useWorkspace();
   const [consent, setConsent] = useState(sharingMetrics);
   const close = () => show(null);
   if (name === "publish") return <Publish />;
@@ -95,18 +96,5 @@ export function Dialogs({ name }: { name: DialogName }) {
         </div>
       </Modal>
     );
-  return (
-    <Modal title={name === "agent" ? "Build with an agent" : "Publish your app"} close={close}>
-      <div className="stack">
-        <p>
-          GitHub publishing is unavailable on this host. You can keep editing or take the complete project
-          with you.
-        </p>
-        {!preview.healthy && <p className="warning">Check the preview before sharing this revision.</p>}
-        <button className="primary" onClick={download}>
-          Download project
-        </button>
-      </div>
-    </Modal>
-  );
+  return <Agent />;
 }

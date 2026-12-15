@@ -40,6 +40,10 @@ Install Chromium with `npx playwright install chromium` before the parity check.
 
 `npm run test:sql` requires .NET 10 and Docker. Set `BOARD_CONTAINER_ENGINE=podman` to select Podman. This launches isolated SQL Server 2022 containers and requires accepting the [container license terms](https://go.microsoft.com/fwlink/?LinkId=746388). It exercises cold schema setup, additive migration, grants, concurrent writes, the packaged DAB guard and a simulated Easy Auth proxy on loopback. A passing run provides local evidence only.
 
+## Work with an agent
+
+See the [provider setup, local walkthrough and review guide](docs/agent-review.md) to rehearse a task, compare a proposal with the saved source and check a human merge. Direct provider dispatch defaults off outside the simulator.
+
 ## Save a private project
 
 From **Publish**, connect the demo account and choose **Save to GitHub only**. The loopback simulation persists a synthetic GitHub repository independently from the draft. You can reload, reconnect, compare files, verify a revision and recover an interrupted operation. The demo account never leaves the browser. Simulation is unavailable on HTTPS deployments. Set `SIMULATE_PROVIDERS=off` on loopback to check the disabled state. No credentials are needed to develop or test here.

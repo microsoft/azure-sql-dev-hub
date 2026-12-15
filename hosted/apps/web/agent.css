@@ -1,0 +1,63 @@
+.agent-flow textarea {
+  resize: vertical;
+  min-height: 84px;
+  line-height: 1.55;
+}
+.agent-flow .wrap,
+.agent-flow .diff pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent-flow .diff pre {
+  max-height: 400px;
+}
+.agent-flow .review-file {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.agent-flow .pr-entry {
+  align-items: end;
+}
+.agent-flow .pr-entry label {
+  flex: 1 1 280px;
+}
+.agent-flow hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.agent-flow .trial {
+  height: min(580px, 65dvh);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.agent-flow .trial iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: white;
+}
+.agent-flow .badge {
+  max-width: 100%;
+  white-space: normal;
+}
+.agent-flow .line > p {
+  flex: 1 1 240px;
+}
+@media (max-width: 560px) {
+  .agent-flow code {
+    font-size: 12px;
+  }
+  .agent-flow .diff {
+    padding: 6px;
+  }
+  .agent-flow .review-file {
+    padding: 5px;
+  }
+  .agent-flow .trial {
+    height: 70dvh;
+  }
+}

@@ -162,6 +162,7 @@ export function Changes() {
   return (
     <div className="three changes">
       <aside className="rail">
+        <button onClick={() => show("agent")}>Agent proposal</button>
         {["You edited", "Generated files"].map((name, i) => (
           <div key={name}>
             <h2 className="overline">{name}</h2>

@@ -126,6 +126,7 @@ export function Api() {
           Examples stay in your browser. Status codes illustrate client states. DAB can return a command error
           inside a successful HTTP response.
         </p>
+        <button onClick={() => show("agent")}>Ask an agent about this API</button>
       </aside>
     </div>
   );

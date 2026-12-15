@@ -63,8 +63,18 @@ function base64(data: string) {
   for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(raw);
 }
+// Mock Git trees are immutable. Hash each recorded tree once per session,
+// including after a simulated reload. Blob reads then reuse the same index.
+const indexes = new WeakMap<Files, ReturnType<typeof fullTree>>();
+function index(files: Files) {
+  const cached = indexes.get(files);
+  if (cached) return cached;
+  const next = fullTree(files);
+  indexes.set(files, next);
+  return next;
+}
 async function addTree(repo: Repository, files: Files) {
-  const id = await blobId(JSON.stringify(await fullTree(files)));
+  const id = await blobId(JSON.stringify(await index(files)));
   repo.trees[id] = files;
   return id;
 }
@@ -204,18 +214,12 @@ export function simulation({
         return reply({ sha: parts[1], author: simulatedOwner });
       if (action.startsWith("git/commits/") && repo.commits[hash]) return reply(repo.commits[hash]);
       if (action.startsWith("git/trees/") && repo.trees[hash] && url.searchParams.get("recursive") === "1")
-        return reply({ sha: hash, truncated: false, tree: await fullTree(repo.trees[hash]) });
+        return reply({ sha: hash, truncated: false, tree: await index(repo.trees[hash]) });
       if (action.startsWith("git/blobs/")) {
-        for (const files of Object.values(repo.trees)) {
-          for (const text of Object.values(files)) {
-            if ((await blobId(text)) === hash)
-              return reply({
-                sha: hash,
-                size: encoder.encode(text).length,
-                encoding: "base64",
-                content: base64(text),
-              });
-          }
+        for (const files of Object.values(repo.trees).reverse()) {
+          const hit = (await index(files)).find((entry) => entry.sha === hash);
+          if (hit)
+            return reply({ sha: hash, size: hit.size, encoding: "base64", content: base64(files[hit.path]) });
         }
       }
       if (action.startsWith("actions/workflows/verify.yml")) {

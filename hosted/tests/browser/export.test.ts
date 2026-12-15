@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { unzipSync } from "fflate";
+import { example } from "../../packages/rehearsal/requests.ts";
 import { starter } from "../../scripts/starter.ts";
 import { archive } from "../../packages/contracts/integrity.ts";
 import { getModel, apply, compile } from "../../packages/compiler/model.ts";
@@ -12,7 +13,7 @@ import { getModel, apply, compile } from "../../packages/compiler/model.ts";
 // A separate clean directory prevents the editor's node_modules from
 // accidentally making a broken user project pass.
 test("a customized ZIP installs, tests and builds away from the workspace", { timeout: 600000 }, () => {
-  const files = starter();
+  const files = example(starter(), "ui");
   const model = apply(getModel(files), {
     op: "addField",
     field: { id: "customerReference", label: "Customer reference", card: true, kind: "shortText" },
@@ -43,6 +44,7 @@ test("a customized ZIP installs, tests and builds away from the workspace", { ti
       ".github/workflows/verify.yml",
       ".devcontainer/devcontainer.json",
       "db/migrations/0002_customerReference.sql",
+      "tests/agent-due-soon.test.ts",
     ]) {
       assert.ok(existsSync(join(cwd, name)), name);
     }

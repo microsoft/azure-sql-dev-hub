@@ -6,7 +6,7 @@ import { connect, type Mode, type Slot, type View } from "./bridge.ts";
 import { createCompiler, type Bundle, type Problem, type Result } from "./compiler.ts";
 import { note } from "./diagnostics.ts";
 
-export function usePreview(files: Files) {
+export function usePreview(files: Files, title = "Sample app") {
   const [mode, setMode] = useState<Mode>("interact");
   const [slot, setSlot] = useState<Slot>("card");
   const [view, setView] = useState<View>("board");
@@ -179,7 +179,7 @@ export function usePreview(files: Files) {
   ) : (
     <iframe
       key={frameKey}
-      title="Sample app"
+      title={title}
       sandbox="allow-scripts allow-forms"
       referrerPolicy="no-referrer"
       src={config.preview + "/"}

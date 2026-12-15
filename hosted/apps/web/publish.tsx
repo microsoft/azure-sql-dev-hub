@@ -49,7 +49,7 @@ function Instructions() {
   );
 }
 export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => void }) {
-  const { base, files, model, download, modelError, draft, preview } = useWorkspace();
+  const { base, files, model, download, modelError, draft, preview, show } = useWorkspace();
   const { busy, connection, session, project, error, run, clear } = useRemote();
   const { pending, saved } = project;
   const [name, setName] = useState(
@@ -110,6 +110,22 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
       setCompare(latest);
     });
   }
+  if (project.task)
+    return (
+      <section className="stack">
+        <h3>Review the active agent request</h3>
+        <p>
+          Your draft stays editable. Review or stop tracking this request before saving new work to the
+          branch.
+        </p>
+        <div className="line">
+          <button className="primary" onClick={() => show("agent")}>
+            Open agent work
+          </button>
+          <button onClick={download}>Download local draft</button>
+        </div>
+      </section>
+    );
   return (
     <div className="publish-layout">
       <div className="stack">

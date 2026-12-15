@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { currentRequest, initialOperation } from "../../packages/agent-handoff/request.ts";
 import { config } from "../config.ts";
 import { useWorkspace } from "./workspace.tsx";
 import { draftId } from "./storage.ts";
@@ -118,10 +119,23 @@ export async function commitReviewed(
   extra?: (saved: Revision) => ProjectState,
 ) {
   const { saved, pending } = book.current();
+  if (book.current().task) throw new GitHubError("policy");
   if (pending && pending.key !== intent.key) throw new JournalError("concurrent");
   if (!pending) await book.commit({ pending: intent });
   const revision = await save(connection, base, saved, intent, async (pending) => book.commit({ pending }));
+  const newRequest =
+    saved && saved.files["BRIEF.md"] !== revision.files["BRIEF.md"]
+      ? await currentRequest(revision)
+      : undefined;
   await book.commit({
+    ...(newRequest
+      ? {
+          task: initialOperation(newRequest, revision.head),
+          brief: undefined,
+          proposal: undefined,
+          dismissed: undefined,
+        }
+      : {}),
     saved: revision,
     pending: undefined,
     check: saved?.head === revision.head ? book.current().check : undefined,

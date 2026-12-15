@@ -1,4 +1,11 @@
-import { type Files, release } from "../../packages/contracts/index.ts";
+import type { Brief } from "../../packages/agent-handoff/request.ts";
+import {
+  type AgentOperation,
+  type Proposal,
+  parse,
+  type Files,
+  release,
+} from "../../packages/contracts/index.ts";
 import { type Revision, type SaveIntent, confirmId } from "../../packages/github/repository.ts";
 import { type Run } from "../../packages/github/actions.ts";
 import { branchName, identifier, repoRoute, requireThat, sha, type Repo } from "../../packages/github/api.ts";
@@ -9,6 +16,11 @@ export interface ProjectState {
   saved?: Revision;
   pending?: SaveIntent;
   check?: Run;
+  brief?: Brief;
+  task?: AgentOperation;
+  proposal?: Proposal;
+  lastProposal?: Proposal;
+  dismissed?: string;
 }
 export class JournalError extends Error {
   issue: "concurrent" | "storage" | "version";
@@ -95,6 +107,15 @@ export async function journal(id: string, base: Files, changed: (item: ProjectSt
         data.pending.digest === (await validateSource(base, data.pending.files, data.saved?.files)),
       );
     }
+    if (data.task) {
+      const op = parse("AgentOperation", data.task);
+      requireThat(op.repoId === data.saved?.repo.id && op.baseSha === data.saved.head);
+      if (data.proposal) {
+        const proposal = parse("Proposal", data.proposal);
+        requireThat(proposal.repoId === op.repoId && proposal.baseSha === op.baseSha);
+      }
+    }
+    if (data.lastProposal) parse("Proposal", data.lastProposal);
     if (data.check) {
       confirmId(data.check.operation);
       if (data.check.id) identifier(data.check.id);

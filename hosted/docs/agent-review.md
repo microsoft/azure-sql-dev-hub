@@ -1,0 +1,32 @@
+# Delegate a task and review the result
+
+## Local rehearsal
+
+Use `npm start` in `hosted/`. Open [Build with an agent](http://127.0.0.1:4173/?intent=agent) in a fresh browser context. All providers here are simulated. There are no AI calls, GitHub events or charges.
+
+1. Keep the **Due soon** example and **Choose an agent on GitHub**. Review the private save, connect the demo account and save the project. Inspect the exact change to the brief and the new request record.
+2. Commit the brief, then approve the separate handoff. The demo shows a pointer and can simulate a PR with a fixed patch. Custom instructions do not change that patch. Keep working in the browser to change the business name, then return to **Project** and **Open agent work**.
+3. Inspect the sample pull request. Expand each file, choose **Try proposed app**, then **Due soon**. The sample clock is 2027-03-15. Expect three unfinished tasks in Spring launch. Try filtering, then go back to the board. This frame has independent fixture state.
+4. Record your review and simulate an owner merge. Choose **Combine in draft** to keep your edits. A squash produces a distinct commit. Save additional edits and verify the new commit separately. No earlier run supplies release evidence.
+5. In a fresh draft, use the field example and the simulated Copilot route. Try a reload and reconnect. Generate the nullable field on the PR branch, inspect the new head and look for Reference in the sample task editor. No generated SQL runs in the browser.
+
+Run `npm test`, `npm run build`, `npm run test:browser -- agent.spec.ts` and `npm run test:export`. The clean ZIP test includes a field and the Due soon proposal. For failures use the local diagnostics and check the individual browser projects. Run support cases with synthetic data. Leave tracing disabled around real sign-in and private project content.
+
+## Live provider contracts
+
+* [GitHub Agents](https://docs.github.com/en/copilot/concepts/agent-capabilities/about-agents/about-third-party-coding-agents) lets the owner select an available provider. The alternate issue link opens an unassigned draft. Assignment may start paid work.
+* [Claude Code on the web](https://code.claude.com/docs/en/web-quickstart#pre-fill-sessions) receives a short pointer and, only with a separate selection, the repository slug. Query parameters can appear in history and destination logs. The user checks the branch, connects the separate integration and submits.
+* [Codex in ChatGPT](https://learn.chatgpt.com/docs/cloud) uses a guided cloud environment selection. The workspace does not assume any particular model, entitlement or session outcome.
+* Direct [Copilot task creation](https://docs.github.com/en/rest/agent-tasks/agent-tasks?apiVersion=2026-03-10) requires an eligible GitHub App user token. Enable `ENABLE_COPILOT_TASKS=true` only on a separately qualified pilot build. Validate Copilot Business or Enterprise, private repository policy, Agent tasks write, costs and the app installation. Do not start a task as an eligibility probe. No app or user token goes into a prompt. After an ambiguous POST, the owner must inspect and attach the correct provider task. A task artifact ID is not used as a pull request number.
+
+All routes use the reviewed private repository and a fresh request ID. Never put credentials or customer data in the brief. An agent may access the entire project and its history. Review all integrations in the target repository first. External automation and webhooks are outside this workspace's control. Use an isolated personal sandbox with no secrets, workflows other than the reviewed starter or external push triggers.
+
+## Review and recovery
+
+Pull requests read permission is required to inspect a private PR in the workspace. Review, requested changes, readiness and merge remain under GitHub controls. The workspace supports an exact number or canonical GitHub URL, the same private repository on both sides and the request ID in the title or description. It checks ancestry, full trees and current refs. Changed modes, deletes, dependencies, authentication, instructions, verification UI and unexpected files block automatic continuation.
+
+For a field task, only one new nullable field can be proposed. The browser rebuilds the generated model, SQL migration, views and command independently. Missing results need a separate explicit commit on the same PR branch. Any change to a reviewed head invalidates it. Preview uses synthetic data. It does not execute proposed tests or prove Azure SQL. Inspect tests before running them in isolation.
+
+The pilot requires an owner merge with an exact reviewed tree and a current default branch. If a head moves, re-inspect before proceeding. When reopening an imported compatible repository, use **Resume previous task** to recover the marker in the private project. Select the exact task or PR. Cross-device uniqueness is not guaranteed. Stopping local tracking has no effect on external work. The owner must cancel tasks or revoke provider access with the provider.
+
+Merged changes require a new manual verification run bound to the merged commit. If local edits are added, save and verify that later revision instead. A PR approval or successful check never authorizes Azure deployment.
