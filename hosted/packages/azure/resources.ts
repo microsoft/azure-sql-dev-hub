@@ -1,6 +1,7 @@
 import { canonical, digest, type PublishPlan } from "../contracts/index.ts";
 import { type Repo } from "../github/api.ts";
-import { type Write } from "../github/repository.ts";
+import { readLedger, pending, retire } from "./history.ts";
+import { type Write, type Connection, confirmConnection } from "../github/repository.ts";
 import {
   Arm,
   AzureError,
@@ -14,6 +15,7 @@ import {
 } from "./arm.ts";
 import {
   checkGroup,
+  checkRemovedIdentity,
   inspectResources,
   owned,
   readAccess,
@@ -137,7 +139,7 @@ async function identities(arm: Arm, target: Managed, state: Inventory) {
         "binding",
       );
     }
-  }
+  } else if (access) await checkRemovedIdentity(arm, plan, access);
   const appIdentity = await arm.find(runtime, "identity");
   if (appIdentity) {
     tagged(appIdentity, runtime, target);
@@ -461,4 +463,23 @@ export async function change(
   const after = await inspect(arm, target);
   ensure(done(action, after.state), "pending");
   return after;
+}
+
+// An archive never deletes anything. It only ends continuity with a removed
+// group, so the next approved plan must bootstrap an entirely new environment.
+export async function retireEnvironment(arm: Arm, target: Managed, connection: Connection, expected: Scan) {
+  await confirmConnection(connection, target.repo);
+  fresh(expected, target);
+  ensure(!expected.state.group, "cleanup");
+  const latest = await readLedger(connection.api, target.repo);
+  if (latest) {
+    ensure(!pending(latest), "pending");
+    const prior = latest.snapshot.outcome || latest.snapshot.history.current;
+    if (target.release) ensure(prior && canonical(prior) === canonical(target.release), "changed");
+    else ensure(!prior && latest.snapshot.plan.operationId === target.plan.operationId, "changed");
+    ensure(latest.snapshot.access.setup === refs(target), "ownership");
+  } else ensure(!target.release && !target.runId, "history");
+  const scan = await inspect(arm, target);
+  ensure(!scan.state.group && scan.fingerprint === expected.fingerprint, "changed");
+  if (latest) await retire(connection.api, target.repo, latest);
 }

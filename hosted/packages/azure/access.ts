@@ -292,6 +292,38 @@ export async function readAccess(arm: Arm, binding: Assignment) {
   return { credential: !!fic, assignment: !!role };
 }
 
+// After the deployment identity is retired, independently confirm its absence.
+// Deleting a principal alone can leave a role assignment behind. An empty
+// result from one lookup must never permit re-authorization or an update.
+export async function checkRemovedIdentity(arm: Arm, plan: PublishPlan, access: Access) {
+  const { rg, deploy, federation } = addresses(plan);
+  const path = assignmentPath(plan, access.assignment);
+  const scoped = await arm.list(rg + "/providers/Microsoft.Authorization/roleAssignments", "authorization");
+  ensure(
+    !scoped.some(
+      (value) => equalId(value.id, path) || equalId(record(value.properties).principalId, access.principalId),
+    ) &&
+      !(await arm.find(path, "authorization")) &&
+      !(await arm.find(federation, "identity")) &&
+      !(await arm.find(deploy, "identity")),
+    "cleanup",
+  );
+}
+export async function confirmReleased(arm: Arm, binding: Assignment) {
+  const { plan, access } = binding;
+  const { deploy } = addresses(plan);
+  if (await arm.find(deploy, "identity")) {
+    const remaining = await readAccess(arm, binding);
+    ensure(!remaining.assignment && !remaining.credential, "cleanup");
+    return;
+  }
+  await validateBinding(binding);
+  await checkGroup(arm, plan, access.setup);
+  const resources = await inspectResources(arm, plan, owned(plan));
+  ensure(!resources.some((resource) => equalId(resource.id, deploy)), "pending");
+  await checkRemovedIdentity(arm, plan, access);
+}
+
 // A protected environment gates the trusted job. Authorize just that run,
 // assigning the role before creating its only matching federated credential.
 export async function authorize(arm: Arm, binding: Assignment, run: Run) {
@@ -301,6 +333,7 @@ export async function authorize(arm: Arm, binding: Assignment, run: Run) {
     run.id &&
       identifier(run.id) === binding.runId &&
       run.kind === "deploy" &&
+      run.attempt === 1 &&
       run.repoId === repo.id &&
       run.operation === plan.operationId &&
       run.actorId === repo.owner.id &&

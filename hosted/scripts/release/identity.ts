@@ -49,7 +49,7 @@ export function validateClaims(raw: Data, binding: Assignment, attempt: string) 
       typeof raw.iat === "number" &&
       raw.iat <= now + 30 &&
       raw.iat > now - 600 &&
-      /^[1-9][0-9]*$/.test(attempt),
+      attempt === "1",
     "binding",
   );
 }

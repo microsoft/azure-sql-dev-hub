@@ -72,6 +72,7 @@ test("the job rejects wrong actor, trigger, ref, SHA, workflow and unsafe inputs
   assert.equal(context(env).inputs.expected_sha, env.GITHUB_SHA);
   for (const change of [
     { GITHUB_TRIGGERING_ACTOR: "other" },
+    { GITHUB_RUN_ATTEMPT: "2" },
     { GITHUB_EVENT_NAME: "pull_request_target" },
     { GITHUB_REF: "refs/tags/trunk" },
     { GITHUB_WORKFLOW_REF: "copy" },
@@ -87,6 +88,7 @@ test("the job rejects wrong actor, trigger, ref, SHA, workflow and unsafe inputs
 test("every GitHub OIDC claim constrains the protected release", async () => {
   const { claims, grant } = await fixture();
   validateClaims(claims, grant, "1");
+  assert.throws(() => validateClaims({ ...claims, run_attempt: "2" }, grant, "2"), issue("binding"));
   for (const k of Object.keys(claims))
     assert.throws(() => validateClaims({ ...claims, [k]: "other" }, grant, "1"), issue("binding"));
   assert.throws(() => validateClaims({ ...claims, exp: 1 }, grant, "1"), issue("binding"));

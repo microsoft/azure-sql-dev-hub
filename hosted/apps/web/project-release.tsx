@@ -34,6 +34,11 @@ export function ProjectRelease() {
   const currentApp =
     !state ||
     (state.group &&
+      state.deploy &&
+      !state.assignment &&
+      !state.credential &&
+      state.ownerOnly &&
+      state.ownerAdmin &&
       state.app === "running" &&
       state.database !== "absent" &&
       state.firewall &&
@@ -95,6 +100,12 @@ export function ProjectRelease() {
               Publish update
             </button>
           </div>
+          {state?.group && !state.deploy && (
+            <p>
+              The deployment identity was removed. You can still check the running app. Further updates
+              require a new setup.
+            </p>
+          )}
           {(draft.length > 0 || !original || proposal) && (
             <div className="project-drift stack small">
               {draft.length > 0 && (

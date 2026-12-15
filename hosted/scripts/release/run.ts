@@ -68,7 +68,8 @@ export function context(env: NodeJS.ProcessEnv) {
     review_digest: read("REVIEW_DIGEST"),
   };
   ensure(
-    env.GITHUB_SHA === inputs.expected_sha &&
+    attempt === "1" &&
+      env.GITHUB_SHA === inputs.expected_sha &&
       /^[a-f0-9]{32}$/.test(inputs.publish_id) &&
       [inputs.snapshot_digest, inputs.review_digest].every((hash) => /^sha256:[a-f0-9]{64}$/.test(hash)),
     "binding",

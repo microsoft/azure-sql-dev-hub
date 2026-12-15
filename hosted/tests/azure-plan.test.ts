@@ -268,7 +268,7 @@ test("admission uses exact deterministic build inputs and OIDC binds each run an
     sub,
     "repository_owner_id:41:repository_id:1000:ref:refs/heads/trunk:environment:sql-app-test:job_workflow_ref:microsoft/azure-sql-dev-hub/.github/workflows/sql-app-release.yml@" +
       plan.workflow +
-      ":run_id:303:sha:" +
+      ":run_id:303:run_attempt:1:sha:" +
       plan.sha +
       ":actor_id:41",
   );

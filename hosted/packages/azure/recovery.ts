@@ -9,7 +9,7 @@ import {
   type Revision,
 } from "../github/repository.ts";
 import { ensure, type Arm } from "./arm.ts";
-import { readAccess, validateBinding } from "./access.ts";
+import { confirmReleased, readAccess, validateBinding } from "./access.ts";
 import { ledgerPath, pending, readLedger, recent, snapshot, type Ledger } from "./history.ts";
 import { assignment, activeAssignment, validateOperation, type Operation } from "./operation.ts";
 import type { Pilot } from "./policy.ts";
@@ -92,8 +92,7 @@ export async function checkRelease(
   ensure(status.result === "passed" && status.attempt === 1, "approval");
   const hash = await reviewed(connection, repo, ledger, release);
   await approval(api, repo, grant.runId, policy, hash);
-  const remaining = await readAccess(arm, grant);
-  ensure(!remaining.assignment && !remaining.credential, "cleanup");
+  await confirmReleased(arm, grant);
   const proof = await observe(arm, grant, release);
   ensure((await readLedger(api, repo))?.commit === ledger.commit, "stale");
   return proof;
@@ -112,6 +111,7 @@ export async function recover(
   await confirmConnection(connection, repo);
   const latest = await readLedger(api, repo);
   ensure(latest && canonical(latest) === canonical(ledger), "stale");
+  ensure(!ledger.snapshot.retired, "history");
   const { plan, access, history } = ledger.snapshot;
   ensure(api.simulation === (policy.mode === "simulation"), "binding");
   await validateBinding({ repo, policy, plan });

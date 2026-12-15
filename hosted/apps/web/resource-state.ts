@@ -4,6 +4,7 @@ import { ensure } from "../../packages/azure/arm.ts";
 import { readLedger, type Ledger } from "../../packages/azure/history.ts";
 import type { AzureSession } from "../../packages/azure/signin.ts";
 import {
+  retireEnvironment,
   inspect,
   managed,
   change,
@@ -115,4 +116,17 @@ export async function adoptRecord(book: Journal, setup: Setup, connection: Conne
     await book.commit({ interrupted: found.operation, environment: undefined, inventory: undefined });
   }
   return found.kind;
+}
+
+export async function archiveRemoved(
+  book: Journal,
+  setup: Setup,
+  connection: Connection,
+  view: ResourceView,
+) {
+  const { changing, task, pending } = book.current();
+  ensure(!changing && !task && !pending && view.session === setup.azure, "pending");
+  const target = await management(book, setup);
+  await retireEnvironment(setup.azure.arm, target, connection, view.scan);
+  await book.commit({ interrupted: undefined, environment: undefined, inventory: undefined });
 }

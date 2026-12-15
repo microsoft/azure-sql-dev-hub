@@ -1,5 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { checkRelease } from "../packages/azure/recovery.ts";
+import { assignmentPath } from "../packages/azure/access.ts";
+import { readLedger, recent, pending } from "../packages/azure/history.ts";
+import { inspect as inspectCommit } from "../packages/github/repository.ts";
 import { begin, openOperation } from "../packages/azure/operation.ts";
 import { addresses } from "../packages/azure/inventory.ts";
 import { type Data } from "../packages/azure/arm.ts";
@@ -10,6 +14,7 @@ import {
   managed,
   phrase,
   portalOnly,
+  retireEnvironment,
   type ResourceAction,
   type Request,
 } from "../packages/azure/resources.ts";
@@ -37,11 +42,12 @@ async function environment() {
   return { ctx, arm, requests, cloud, resources: cloud.resources, paths: addresses(plan), target, read, act };
 }
 test("one reviewed operation at a time, no deletion by cascade or old confirmation", async () => {
-  const { arm, resources, target, paths, requests, read, act } = await environment();
+  const { ctx, arm, resources, target, paths, requests, read, act } = await environment();
   const first = await read();
   const { plan } = target;
   assert.ok(first.state.ownerOnly && first.state.ownerAdmin && first.state.versionMatch);
   assert.equal(first.state.app, "running");
+  await assert.rejects(retireEnvironment(arm, target, ctx.connection, first), issue("cleanup"));
   assert.equal(first.state.database, "online");
   assert.equal(first.state.review, resources[paths.rg].tags && (resources[paths.rg].tags as Data).reviewBy);
   for (const action of [
@@ -90,6 +96,14 @@ test("one reviewed operation at a time, no deletion by cascade or old confirmati
   assert.deepEqual(Object.keys(resources).sort(), [paths.rg, paths.deployment].sort());
   assert.equal((await act("removeGroup")).state.group, false);
   assert.deepEqual(resources, {});
+  const before = await readLedger(ctx.api, ctx.repo);
+  await retireEnvironment(arm, target, ctx.connection, await read());
+  const retired = (await readLedger(ctx.api, ctx.repo))!;
+  assert.ok(retired.snapshot.retired && !pending(retired));
+  assert.deepEqual(recent(retired), {});
+  assert.deepEqual((await inspectCommit(ctx.api, ctx.repo, retired.commit)).parents, [before?.commit]);
+  await retireEnvironment(arm, target, ctx.connection, await read());
+  assert.equal((await readLedger(ctx.api, ctx.repo))?.commit, retired.commit);
   assert.equal(new Set(requests.map((x) => x.key)).size, 10);
   for (const action of ["removeDeploy", "removeServer", "removeGroup", "removeRuntime"] as const) {
     assert.ok(portalOnly(action, { ...target, policy: { ...target.policy, mode: "azure" } }));
@@ -160,4 +174,20 @@ test("an interrupted first setup leaves a visible, separately removable dedicate
   assert.equal(scan.state.server, false);
   assert.equal(scan.state.app, "absent");
   assert.ok(allowed("removeDeploy", target, scan.state));
+});
+
+test("an active app can be rechecked after deploy identity removal only when no grant remains", async () => {
+  const { ctx, arm, resources, paths, target, read, act } = await environment();
+  const release = target.release!;
+  const verify = () => checkRelease(arm, ctx.connection, ctx.repo, ctx.policy, release);
+  assert.equal((await act("removeDeploy")).state.deploy, false);
+  assert.equal((await verify()).origin, release.evidence.origin);
+  const id = assignmentPath(target.plan, release.access.assignment);
+  resources[id] = { id, properties: { principalId: release.access.principalId } };
+  await assert.rejects(verify(), issue("cleanup"));
+  await assert.rejects(read(), issue("cleanup"));
+  delete resources[id];
+  resources[paths.federation] = { id: paths.federation };
+  await assert.rejects(verify(), issue("cleanup"));
+  await assert.rejects(read(), issue("cleanup"));
 });

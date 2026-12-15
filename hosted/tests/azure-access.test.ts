@@ -28,6 +28,7 @@ test("only a verified, dedicated group and exact approved workflow run can acqui
   const assignment = assignmentPath(binding.plan, access.assignment);
   for (const alter of [
     { id: "404" },
+    { attempt: 2 },
     { kind: "verify" as const },
     { operation: "d".repeat(32) },
     { result: "failed" as const },

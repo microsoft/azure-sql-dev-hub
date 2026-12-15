@@ -15,6 +15,7 @@ import { type Environment } from "./journal.ts";
 import { ResourceTable, actionText } from "./resource-table.tsx";
 import {
   adoptRecord,
+  archiveRemoved,
   applyResourceChange,
   findRecord,
   refreshResources,
@@ -32,6 +33,7 @@ export function Manage() {
   const [ledger, setLedger] = useState<Ledger>();
   const [observed, setObserved] = useState<Environment>();
   const [message, setMessage] = useState("");
+  const [archiving, setArchiving] = useState(false);
   const [forget, ask] = useState(false);
   const source = resourceSource(project);
   const plan = source?.plan;
@@ -64,6 +66,7 @@ export function Manage() {
   async function refresh() {
     if (!azure) return;
     setView(undefined);
+    setArchiving(false);
     ask(false);
     setMessage("");
     setLedger(undefined);
@@ -90,6 +93,19 @@ export function Manage() {
     });
     focusStatus();
   }
+  function archive() {
+    if (!current || !azure || !connection) return;
+    setMessage("");
+    void run("cleanup", async (book) => {
+      await archiveRemoved(book, { base, azure }, connection, current);
+      setView(undefined);
+      setLedger(undefined);
+      setArchiving(false);
+      setMessage(
+        "Environment archived. Your source and release history remain. Publish again to review a new setup.",
+      );
+    });
+  }
   function discover() {
     if (!githubOwner || !connection) return;
     setLedger(undefined);
@@ -97,7 +113,9 @@ export function Manage() {
     setView(undefined);
     void run("recover", async (book) => {
       const found = await findRecord(book, connection);
-      if (found) setLedger(found);
+      if (found?.snapshot.retired)
+        setMessage("The previous environment is archived. Publish again for a new test setup.");
+      else if (found) setLedger(found);
       else setMessage("No release branch was found for this repository.");
     });
   }
@@ -238,6 +256,32 @@ export function Manage() {
                     view={current}
                     apply={(action, text) => void apply(action, text)}
                   />
+                )}
+                {current && !current.scan.state.group && (
+                  <section className="panel stack small">
+                    <h3>Start fresh with the same repository</h3>
+                    <p>
+                      Archiving records that the group was removed. The private history branch preserves
+                      previous receipts. A new deployment requires a fresh review and creates a new database.
+                    </p>
+                    {!archiving ? (
+                      <button
+                        disabled={!!busy || !githubOwner || !!changing || !!task || !!project.pending}
+                        onClick={() => setArchiving(true)}
+                      >
+                        Archive removed environment
+                      </button>
+                    ) : (
+                      <div className="line">
+                        <button className="primary" disabled={!!busy || !githubOwner} onClick={archive}>
+                          Confirm archive
+                        </button>
+                        <button disabled={!!busy} onClick={() => setArchiving(false)}>
+                          Keep tracking
+                        </button>
+                      </div>
+                    )}
+                  </section>
                 )}
                 {plan && state?.group !== false && (
                   <div className="panel stack small">

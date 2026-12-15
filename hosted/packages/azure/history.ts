@@ -20,7 +20,7 @@ export interface Intent {
   history: History;
   admissionKey: string;
 }
-export type Snapshot = Intent & { outcome?: Published; abandoned?: true };
+export type Snapshot = Intent & { outcome?: Published; abandoned?: true; retired?: true };
 export interface Ledger {
   commit: string;
   snapshot: Snapshot;
@@ -112,12 +112,14 @@ export async function snapshot(input: unknown, repo: Repo, simulation: boolean):
   const value = object(
     input,
     ["schema", "plan", "history", "access", "admissionKey"],
-    ["outcome", "abandoned"],
+    ["outcome", "abandoned", "retired"],
   );
   const checked = plan(value.plan, repo);
   ensure(
     value.schema === 1 &&
       value.admissionKey === admissionKey(checked.operationId) &&
+      (!Object.hasOwn(value, "retired") ||
+        (value.retired === true && !!(value.outcome || value.abandoned))) &&
       (!Object.hasOwn(value, "abandoned") || (value.abandoned === true && !value.outcome)),
     "history",
   );
@@ -158,7 +160,7 @@ export async function snapshot(input: unknown, repo: Repo, simulation: boolean):
 function content(data: Snapshot): Files {
   return {
     [ledgerPath]: canonical(data) + "\n",
-    ...(data.outcome ? { [receiptPath]: canonical(data.outcome.receipt) + "\n" } : {}),
+    ...(data.outcome && !data.retired ? { [receiptPath]: canonical(data.outcome.receipt) + "\n" } : {}),
   };
 }
 export function releaseIntent(plan: PublishPlan, access: Access, history: History): Intent {
@@ -168,7 +170,7 @@ export function pending(entry: Ledger) {
   return !entry.snapshot.outcome && !entry.snapshot.abandoned;
 }
 export function recent(entry?: Ledger): History {
-  if (!entry) return {};
+  if (!entry || entry.snapshot.retired) return {};
   const { outcome, history } = entry.snapshot;
   if (!outcome) return history.current ? { current: history.current } : {};
   return { current: outcome, ...(history.current ? { rollback: history.current } : {}) };
@@ -222,7 +224,7 @@ async function append(api: GitHub, repo: Repo, expected: Ledger | undefined, dat
   const reviewed = await fullTree(files);
   ensure(sameTree(await readTree(api, repo, staged), reviewed), "history");
   const parents = current ? [current.commit] : [];
-  const title = next.outcome ? "Record" : next.abandoned ? "Close" : "Review";
+  const title = next.retired ? "Retire" : next.outcome ? "Record" : next.abandoned ? "Close" : "Review";
   const commit = sha(
     (
       await api.post(route + "/git/commits", {
@@ -247,7 +249,7 @@ export async function recordIntent(api: GitHub, repo: Repo, expected: Ledger | u
   const latest = recent(expected);
   ensure(!expected || !pending(expected), "pending");
   ensure(
-    !("outcome" in data || "abandoned" in data) &&
+    !("outcome" in data || "abandoned" in data || "retired" in data) &&
       data.plan.previousDigest === (latest.current ? await digest(latest.current) : undefined),
     "history",
   );
@@ -263,4 +265,11 @@ export function recordResult(api: GitHub, repo: Repo, before: Ledger, outcome: P
 export function closeIntent(api: GitHub, repo: Repo, before: Ledger) {
   ensure(pending(before), "history");
   return append(api, repo, before, { ...before.snapshot, abandoned: true });
+}
+
+// Retirement is a new commit. Keep the last receipt in Git history and
+// reject an unconfirmed release. The caller must check the group is gone.
+export function retire(api: GitHub, repo: Repo, before: Ledger) {
+  ensure(!pending(before), "pending");
+  return append(api, repo, before, { ...before.snapshot, retired: true });
 }

@@ -15,6 +15,7 @@ export const claims = [
   "environment",
   "job_workflow_ref",
   "run_id",
+  "run_attempt",
   "sha",
   "actor_id",
 ] as const;
@@ -26,6 +27,7 @@ export const subject = (repo: Repo, pin: string, runId: string, revision: string
     environment,
     workflowPath + "@" + sha(pin),
     identifier(runId),
+    "1",
     sha(revision),
     identifier(repo.owner.id),
   ];
