@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { AppModel, Files, ModelOp } from "../../packages/contracts/index.ts";
 import type { Draft } from "./storage.ts";
@@ -55,10 +55,15 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
+    const opener = document.activeElement;
     dialog.showModal();
-    return () => dialog.close();
+    return () => {
+      // Restore focus while the dialog still belongs to the document.
+      dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog

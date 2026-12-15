@@ -1,0 +1,368 @@
+import { useState } from "react";
+import { ExternalLink, ShieldCheck } from "lucide-react";
+import { config } from "../config.ts";
+import { type Files } from "../../packages/contracts/index.ts";
+import { changedPaths } from "../../packages/contracts/integrity.ts";
+import { repoUrl, repoName, sameOwner } from "../../packages/github/api.ts";
+import { type Intent } from "../../packages/github/auth.ts";
+import { type Revision, verifyRevision } from "../../packages/github/repository.ts";
+import { combine, compare } from "../../packages/github/compare.ts";
+import { useRemote } from "./remote.tsx";
+import { useWorkspace } from "./workspace.tsx";
+import { FileDiff } from "./code.tsx";
+
+export function ProviderInfo() {
+  return (
+    config.simulation && (
+      <div className="simulation">
+        <strong>Simulation</strong> · All providers run in this browser. No uploads, charges or cloud
+        resources.
+      </div>
+    )
+  );
+}
+export function ProviderMessage() {
+  const { busy, error, cancel, clear } = useRemote();
+  return (
+    <>
+      {busy && (
+        <div className="line progress-info" role="status">
+          {busy === "auth"
+            ? "Waiting for GitHub…"
+            : busy === "save"
+              ? "Saving the reviewed files…"
+              : busy === "verify"
+                ? "Checking the workflow…"
+                : busy === "agent"
+                  ? "Waiting for the agent provider…"
+                  : "Checking project status…"}
+          {busy === "auth" && (
+            <button className="link push" onClick={cancel}>
+              Stop waiting
+            </button>
+          )}
+        </div>
+      )}
+      {error && (
+        <div className="warning stack small" role="alert">
+          <div>
+            {error.message}
+            {error.retrySeconds ? " Try again in " + error.retrySeconds + " seconds." : ""}
+          </div>
+          {error.requestId && (
+            <span>
+              GitHub request <code>{error.requestId}</code>
+            </span>
+          )}
+          <div className="line">
+            {error.issue === "concurrent" && <button onClick={() => location.reload()}>Reload</button>}
+            <button className="link" onClick={clear}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+export function GrantAccess() {
+  const { session, busy, recheck } = useRemote();
+  const installation = session?.installation;
+  const url = installation
+    ? "https://github.com/settings/installations/" + installation.id
+    : "https://github.com/apps/" + encodeURIComponent(config.githubInstall) + "/installations/new";
+  return (
+    <div className="line">
+      {!config.simulation && (
+        <a href={url} target="_blank" rel="noreferrer">
+          {installation ? "Review repository access" : "Install the GitHub App"} <ExternalLink />
+        </a>
+      )}
+      <button disabled={!!busy} onClick={() => void recheck()}>
+        Check access
+      </button>
+    </div>
+  );
+}
+export function Account({ intent }: { intent: Intent }) {
+  const { session, busy, error, ready, signIn, disconnect, project } = useRemote();
+  const { draft } = useWorkspace();
+  const enabled = config.simulation || !!(config.githubClientId && config.githubInstall);
+  if (!session)
+    return (
+      <section className="panel stack small">
+        <h3>
+          {config.simulation
+            ? "Try GitHub with a demo account"
+            : enabled
+              ? "Connect your GitHub account"
+              : "GitHub is unavailable on this host"}
+        </h3>
+        <p>
+          {config.simulation
+            ? "Use a private project simulated on this device. Refresh to rehearse reconnecting safely."
+            : enabled
+              ? "Connect a personal account. You’ll review the private repository and files before saving. Access lasts up to 30 minutes in this tab."
+              : "You can keep editing and download the complete project."}
+        </p>
+        {enabled && (
+          <div className="line">
+            <button disabled={!ready || !!busy} className="primary" onClick={() => void signIn(intent)}>
+              {config.simulation ? "Connect demo account" : "Connect GitHub"}
+            </button>
+            {!config.simulation && (
+              <button
+                disabled={!ready || !!busy || draft.status === "memory"}
+                className={error?.issue === "popup" ? "primary" : "link"}
+                onClick={() => void signIn(intent, "redirect")}
+              >
+                Sign in in this tab
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  const { owner, installation } = session;
+  const expected = project.saved?.repo.owner || project.pending?.owner;
+  return (
+    <section className="panel stack small">
+      <div className="line">
+        <span className="person" aria-hidden="true">
+          {owner.login.slice(0, 2).toUpperCase()}
+        </span>
+        <div>
+          <h3>Connected as {owner.login}</h3>
+          <p className="caption">
+            {installation
+              ? "App access · " +
+                (installation.selection === "all" ? "All repositories" : "Selected repositories")
+              : "Install the app on your personal account"}
+          </p>
+        </div>
+        <button className="push" disabled={!!busy} onClick={disconnect}>
+          Disconnect
+        </button>
+      </div>
+      {expected && !sameOwner(expected, owner) && (
+        <p className="warning">This project belongs to {expected.login}. Reconnect with that account.</p>
+      )}
+      {!installation?.write && <GrantAccess />}
+      <details>
+        <summary>What the GitHub App can do</summary>
+        <div className="stack small">
+          <p>
+            The save integration requests permission to create repositories, read and write code and workflow
+            files, and run and read Actions. Check the installation for all permissions before granting
+            access.
+          </p>
+          {installation && (
+            <p>
+              Installed access ·{" "}
+              {installation.write ? "Code and workflows" : "Missing code or workflow access"}
+              {installation.actions ? " · Run workflows" : ""}
+              {installation.pullRequests ? " · Read pull requests" : ""}
+              {installation.tasks ? " · Start agent tasks" : ""}
+            </p>
+          )}
+          {installation?.write && <GrantAccess />}
+          <p>
+            Disconnect drops the credential in this tab. The project, its local history and any running work
+            remain. Revoke the app in GitHub settings to remove its access.
+          </p>
+          {!config.simulation && (
+            <a target="_blank" rel="noreferrer" href="https://github.com/settings/apps/authorizations">
+              GitHub authorizations <ExternalLink />
+            </a>
+          )}
+        </div>
+      </details>
+    </section>
+  );
+}
+export function SourceList({ files, prior }: { files: Files; prior?: Files }) {
+  const [path, select] = useState("");
+  const paths = Object.keys(files).sort();
+  const bytes = Object.values(files).reduce(
+    (total, text) => total + new TextEncoder().encode(text).length,
+    0,
+  );
+  const changed = prior ? changedPaths(prior, files) : paths;
+  return (
+    <details className="file-review">
+      <summary>
+        Review {paths.length} files · {Math.ceil(bytes / 1024)} KB
+        {prior ? " · " + changed.length + " changed" : ""}
+      </summary>
+      <p>
+        Check for private information. Source includes sample fixtures, dependencies, SQL scripts and
+        verification workflows. Edits to sample rows stay in this browser.
+      </p>
+      <label>
+        Inspect a file
+        <select value={path} onChange={(e) => select(e.target.value)}>
+          <option value="">Choose a file</option>
+          {paths.map((p) => (
+            <option key={p} value={p}>
+              {prior && changed.includes(p) ? "Changed · " : ""}
+              {p}
+            </option>
+          ))}
+        </select>
+      </label>
+      {path && <pre tabIndex={0}>{files[path]}</pre>}
+    </details>
+  );
+}
+export function RevisionLabel({ saved }: { saved: Revision }) {
+  const { repo, head } = saved;
+  const title = repo.owner.login + "/" + repo.name;
+  return (
+    <div className="vertical">
+      <strong className="repository">
+        {config.simulation ? (
+          title
+        ) : (
+          <a href={repoUrl(repo)} target="_blank" rel="noreferrer">
+            {title} <ExternalLink />
+          </a>
+        )}{" "}
+        · Private
+      </strong>
+      <span>
+        {repo.branch} · <code title={head}>{head.slice(0, 12)}</code>
+      </span>
+      <details>
+        <summary>Revision details</summary>
+        <p>Repository ID {repo.id}</p>
+        <code>{head}</code>
+        <p>Source digest</p>
+        <code>{saved.digest}</code>
+        {!config.simulation && (
+          <p>
+            <a href={repoUrl(repo) + "/commit/" + head} target="_blank" rel="noreferrer">
+              Inspect commit on GitHub
+            </a>
+          </p>
+        )}
+      </details>
+    </div>
+  );
+}
+export function SuggestName({ value, set }: { value: string; set: (value: string) => void }) {
+  const { session } = useRemote();
+  const valid = allowed(value);
+  return (
+    <div className="owner-grid">
+      <label>
+        Owner
+        <input value={session?.owner.login || ""} readOnly />
+      </label>
+      <label>
+        Repository name
+        <input
+          maxLength={80}
+          spellCheck={false}
+          autoComplete="off"
+          aria-invalid={!valid}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+        />
+      </label>
+      <p className="caption">
+        {valid
+          ? "Private · GitHub confirms availability when you create it."
+          : "Use letters, numbers, periods, hyphens or underscores. Start with a letter or number."}
+      </p>
+    </div>
+  );
+}
+export function allowed(name: string) {
+  try {
+    repoName(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function CompareRevision({ remote, close }: { remote: Revision; close: () => void }) {
+  const { files, base, replace, preview } = useWorkspace();
+  const { project, connection, busy, run } = useRemote();
+  const [choices, choose] = useState<Record<string, "local" | "remote">>({});
+  const previous = project.saved?.files || base;
+  const { mine, theirs, ancestor, latest, overlaps } = compare(base, previous, files, remote.files);
+  const changes = Array.from(new Set([...mine, ...theirs]));
+  async function adopt(merge: boolean) {
+    if (!connection) return;
+    const ok = await run("recover", async (book) => {
+      const result = merge ? await combine(base, previous, files, remote.files, choices) : latest;
+      await verifyRevision(connection, remote, base);
+      await book.commit({
+        saved: remote,
+        pending: undefined,
+        check: remote.head === project.saved?.head ? project.check : undefined,
+      });
+      replace(result);
+      preview.reset();
+    });
+    if (ok) close();
+  }
+  return (
+    <section className="stack small">
+      <h3>
+        <ShieldCheck /> Compare the GitHub version
+      </h3>
+      <RevisionLabel saved={remote} />
+      <p>
+        {mine.length} local edits · {theirs.length} remote edits · {overlaps.length} overlapping files.
+        Loading or combining updates this draft only. You can undo local file changes.
+      </p>
+      {changes.map((path) => (
+        <details key={path} open={overlaps.includes(path) || undefined}>
+          <summary>{path}</summary>
+          {mine.includes(path) && (
+            <>
+              <p>Local changes from the common base</p>
+              <FileDiff path={path} base={ancestor} files={files} />
+            </>
+          )}
+          {theirs.includes(path) && (
+            <>
+              <p>Changes on GitHub from the common base</p>
+              <FileDiff path={path} base={ancestor} files={latest} />
+            </>
+          )}
+          {overlaps.includes(path) && (
+            <label>
+              Keep version
+              <select
+                value={choices[path] || ""}
+                onChange={(e) => choose({ ...choices, [path]: e.target.value as "local" | "remote" })}
+              >
+                <option value="">Decide for this file</option>
+                <option value="local">Local</option>
+                <option value="remote">GitHub</option>
+              </select>
+            </label>
+          )}
+        </details>
+      ))}
+      <div className="line">
+        <button
+          className="primary"
+          disabled={!!busy || !connection || overlaps.some((path) => !choices[path])}
+          onClick={() => void adopt(true)}
+        >
+          Combine in draft
+        </button>
+        <button disabled={!!busy || !connection} onClick={() => void adopt(false)}>
+          Load GitHub version
+        </button>
+        <button disabled={!!busy} onClick={close}>
+          Cancel
+        </button>
+      </div>
+    </section>
+  );
+}

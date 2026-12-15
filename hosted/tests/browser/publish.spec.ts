@@ -1,0 +1,136 @@
+import { test, expect, type Page } from "@playwright/test";
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const dialog = (page: Page) => page.getByRole("dialog");
+async function open(page: Page) {
+  await page.goto("/");
+  await expect(
+    page.frameLocator("iframe[title='Sample app']").getByText("Sketch the launch page"),
+  ).toBeVisible();
+  await button(page, "Publish").click();
+  await expect(dialog(page)).toContainText("Simulation");
+  await button(page, "Connect demo account").click();
+  await expect(dialog(page)).toContainText("Connected as demo-owner");
+}
+async function readState(page: Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("azure-sql-work-v1", 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      const values = await new Promise<any[]>((resolve, reject) => {
+        const req = db.transaction("projects").objectStore("projects").getAll();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const record = values.find((v) => v.data.saved)?.data;
+      const world = values.find((v) => v.data.repos)?.data;
+      return {
+        head: record?.saved?.head,
+        pending: !!record?.pending,
+        commits: world ? Object.keys(world.repos[0].commits).length : 0,
+        repos: world?.repos.length,
+        runs: world?.repos[0].runs.length,
+        secret: JSON.stringify(values).includes("local-placeholder"),
+      };
+    } finally {
+      db.close();
+    }
+  });
+}
+
+test("save privately without compute, reconnect and verify the exact revision on demand", async ({
+  page,
+}) => {
+  const remote: string[] = [];
+  page.on("request", (r) => {
+    if (
+      r.url().startsWith("http") &&
+      (!/^http:\/\/127\.0\.0\.1:417[34]\//.test(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
+    )
+      remote.push(r.url());
+  });
+  await open(page);
+  const field = page.getByLabel("Repository name", { exact: true });
+  await field.fill("../somewhere");
+  await expect(button(page, "Save to GitHub only")).toBeDisabled();
+  await field.fill("pilot-board");
+  await dialog(page).locator("summary").filter({ hasText: "Review " }).click();
+  await page.getByLabel("Inspect a file").selectOption("db/grants.sql");
+  await expect(dialog(page).locator(".file-review pre")).toContainText("GRANT");
+  await button(page, "Save to GitHub only").click();
+  await expect(dialog(page)).toContainText("demo-owner/pilot-board");
+  await expect(dialog(page)).toContainText("Verify this revision");
+  const first = await readState(page);
+  expect(first).toMatchObject({ pending: false, commits: 2, repos: 1, runs: 0, secret: false });
+  await button(page, "Disconnect").click();
+  await expect(button(page, "Connect demo account")).toBeVisible();
+  await open(page);
+  await expect(button(page, "Simulate verification")).toBeDisabled();
+  await page.getByLabel(/Simulate accepting/).check();
+  await button(page, "Simulate verification").click();
+  await expect(dialog(page)).toContainText("Run 1001");
+  await open(page);
+  await expect(dialog(page)).toContainText("Simulated Actions · Checks passed");
+  expect(await readState(page)).toEqual({ ...first, runs: 1 });
+  await button(page, "Back to workspace").click();
+  await button(page, "Project").click();
+  await expect(button(page, "Open saved project")).toBeVisible();
+  expect(remote).toEqual([]);
+});
+test("review combined save and check on a phone, then edit and compare with GitHub", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 790 });
+  await open(page);
+  await page.getByLabel("Run verification after saving").check();
+  await expect(button(page, "Save and verify")).toBeDisabled();
+  await page.getByLabel(/Simulate accepting/).check();
+  await button(page, "Save and verify").click();
+  await expect(button(page, "Continue to Azure")).toBeEnabled();
+  expect(await dialog(page).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBeTruthy();
+  const first = await readState(page);
+  await button(page, "Back to workspace").click();
+  await page.setViewportSize({ width: 1200, height: 780 });
+  await page.getByLabel("Business name").fill("New workshop");
+  await page.getByLabel("Business name").press("Enter");
+  await expect(
+    page.frameLocator("iframe[title='Sample app']").getByRole("heading", { name: "New workshop" }),
+  ).toBeVisible();
+  await button(page, "Publish").click();
+  await button(page, "Compare with GitHub").click();
+  await expect(dialog(page)).toContainText("1 local edits");
+  await button(page, "Combine in draft").click();
+  await button(page, "Save changes to GitHub").click();
+  await expect(dialog(page)).toContainText("Verify this revision");
+  await expect(button(page, "Continue to Azure")).toHaveCount(0);
+  const next = await readState(page);
+  expect(next.head).not.toEqual(first.head);
+  expect(next).toMatchObject({ commits: 3, repos: 1, runs: 1 });
+});
+test("two tabs cannot create or dispatch twice", async ({ page, context }) => {
+  const other = await context.newPage();
+  await open(page);
+  await open(other);
+  for (const p of [page, other]) {
+    await p.getByLabel("Run verification after saving").check();
+    await p.getByLabel(/Simulate accepting/).check();
+  }
+  await Promise.all([page, other].map((p) => button(p, "Save and verify").click()));
+  await expect
+    .poll(
+      async () =>
+        +(await dialog(page).innerText()).includes("Another tab") +
+        +(await dialog(other).innerText()).includes("Another tab"),
+    )
+    .toBe(1);
+  await expect.poll(async () => (await readState(page)).runs).toBe(1);
+  expect(await readState(page)).toMatchObject({ repos: 1, commits: 2, pending: false, secret: false });
+});
+test("callback error is redacted before loading project data", async ({ page }) => {
+  const urls: string[] = [];
+  page.on("request", (r) => urls.push(r.url()));
+  await page.goto("/github.html?state=invalid&code=demo-code");
+  await expect(page.getByRole("heading")).toContainText("no longer valid");
+  expect(new URL(page.url()).search).toBe("");
+  expect(urls.some((url) => url.includes("starter.json"))).toBe(false);
+});

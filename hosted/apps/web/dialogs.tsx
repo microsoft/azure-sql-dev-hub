@@ -3,11 +3,13 @@ import { Modal, useWorkspace, type DialogName } from "./workspace.tsx";
 import { config } from "../config.ts";
 import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
 import { setDraftId } from "./storage.ts";
+import { Publish } from "./publish.tsx";
 
 export function Dialogs({ name }: { name: DialogName }) {
   const { show, base, replace, download, flush, preview } = useWorkspace();
   const [consent, setConsent] = useState(sharingMetrics);
   const close = () => show(null);
+  if (name === "publish") return <Publish />;
   if (name === "discard" || name === "new")
     return (
       <Modal

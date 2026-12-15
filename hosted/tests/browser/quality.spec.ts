@@ -79,3 +79,35 @@ test.describe("local release checks", () => {
     await expect(doc).toHaveAttribute("data-theme", "grape");
   });
 });
+
+for (const scheme of ["light", "dark"] as const)
+  test("publish review accessibility and responsive widths in " + scheme, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto("/");
+    await expect(page.locator("footer")).toContainText("Running on sample data");
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await page.getByRole("button", { name: "Connect demo account" }).click();
+    await page.getByLabel("Run verification after saving").check();
+    const panel = page.getByRole("dialog");
+    await expect(panel).toBeVisible();
+    const audit = await new AxeBuilder({ page })
+      .setLegacyMode()
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect
+      .soft(
+        audit.violations
+          .filter((v) => ["critical", "serious"].includes(v.impact || ""))
+          .map((v) => [v.id, v.nodes.map((n) => n.target)]),
+      )
+      .toEqual([]);
+    for (const width of [1024, 768, 740, 390, 320, 1440]) {
+      await page.setViewportSize({ width, height: 760 });
+      expect
+        .soft(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth), scheme + " at " + width)
+        .toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeFocused();
+  });

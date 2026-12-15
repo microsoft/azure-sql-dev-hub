@@ -1,0 +1,194 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve, extname, sep } from "node:path";
+import { randomBytes, createHash } from "node:crypto";
+import { gateway } from "../../services/auth/src/gateway.ts";
+import { simulation, simulatedGrant } from "../../packages/rehearsal/github.ts";
+import { apiVersion } from "../../packages/github/api.ts";
+
+const web = "https://studio.example.org";
+const preview = "https://preview.example.net";
+const appId = "Iv23TrialExample";
+const types: Record<string, string> = {
+  ".js": "text/javascript",
+  ".html": "text/html",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".ttf": "font/ttf",
+  ".css": "text/css",
+};
+const root = resolve(".cache/host");
+const policy = (app: string) =>
+  JSON.parse(readFileSync(resolve(root, app, "staticwebapp.config.json"), "utf8")).globalHeaders;
+
+// All origins are intercepted, including navigation, workers, fonts and preflight.
+// No codes, grants, app registrations, HTTPS server or cloud account are needed.
+for (const flow of ["popup", "redirect"])
+  test(
+    "deployed configuration, " + flow + " authorization, private save and consent",
+    async ({ context, page }) => {
+      const failures: string[] = [];
+      const token = randomBytes(32).toString("base64url");
+      const code = randomBytes(24).toString("base64url");
+      const secret = randomBytes(32).toString("hex");
+      const app = simulation({ delay: 0 });
+      const events: object[] = [];
+      let challenge = "",
+        exchanges = 0,
+        metrics = 0;
+      const handler = gateway(
+        { origin: web, appId, secret, metrics: true, build: "test-stage" },
+        async (_, init) => {
+          const form = init?.body as URLSearchParams;
+          if (
+            form.get("client_secret") !== secret ||
+            form.get("code") !== code ||
+            form.get("redirect_uri") !== web + "/github.html" ||
+            createHash("sha256")
+              .update(form.get("code_verifier") || "")
+              .digest("base64url") !== challenge
+          )
+            return Response.json({ error: "bad_verification_code" });
+          exchanges++;
+          return Response.json({
+            access_token: token,
+            token_type: "bearer",
+            expires_in: 28800,
+            refresh_token: "excluded-refresh",
+          });
+        },
+      );
+      await context.route("**/*", async (route) => {
+        const r = route.request(),
+          url = new URL(r.url());
+        // WebKit also routes the sandbox’s in-memory bundle through Playwright.
+        if (url.protocol === "blob:" && url.pathname.startsWith("null/")) return route.continue();
+        const headers = await r.allHeaders();
+        const reject = (why: string) => {
+          failures.push(why);
+          return route.abort();
+        };
+        if (url.origin === "https://api.github.com") {
+          const cors = {
+            "Access-Control-Allow-Origin": web,
+            "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization, X-GitHub-Api-Version",
+          };
+          if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+          if (
+            headers.authorization !== "Bearer " + token ||
+            headers["x-github-api-version"] !== apiVersion ||
+            headers.cookie ||
+            headers.referer
+          )
+            return reject("API headers");
+          const result = await app.send(r.url(), {
+            method: r.method(),
+            headers: { ...headers, authorization: "Bearer " + simulatedGrant().token },
+            credentials: "omit",
+            redirect: "error",
+            body: r.postData(),
+          });
+          return route.fulfill({
+            status: result.status,
+            body: await result.text(),
+            headers: cors,
+            contentType: "application/json",
+          });
+        }
+        if (headers.authorization || r.url().includes(token) || r.url().includes(secret))
+          return reject("unexpected credential");
+        if (url.origin === "https://github.com" && url.pathname === "/login/oauth/authorize") {
+          challenge = url.searchParams.get("code_challenge") || "";
+          if (url.searchParams.get("client_id") !== appId || !challenge || headers.referer)
+            return reject("bad OAuth");
+          const to = web + "/github.html?state=" + url.searchParams.get("state") + "&code=" + code;
+          return route.fulfill({
+            contentType: "text/html",
+            body: "<script>location.replace(" + JSON.stringify(to) + ")</script>",
+          });
+        }
+        if (url.origin === web && url.pathname.startsWith("/api/")) {
+          const api =
+            url.pathname === "/api/metrics"
+              ? "metrics"
+              : url.pathname.endsWith("/begin")
+                ? "begin"
+                : "exchange";
+          if (api === "metrics") metrics++;
+          const result = await handler(
+            api,
+            new Request(r.url(), { headers, method: r.method(), body: r.postData() }),
+            (event) => events.push(event),
+          );
+          return route.fulfill({
+            status: result.status,
+            headers: result.headers,
+            ...(result.jsonBody ? { json: result.jsonBody } : {}),
+          });
+        }
+        if (![web, preview].includes(url.origin)) return reject("unexpected destination");
+        const appRoot = url.origin === web ? "web" : "preview";
+        const path = resolve(root, appRoot, "." + (url.pathname === "/" ? "/index.html" : url.pathname));
+        if (!path.startsWith(resolve(root, appRoot) + sep) || !types[extname(path)])
+          return reject("unexpected asset");
+        const body = readFileSync(path);
+        return route.fulfill({ contentType: types[extname(path)], headers: policy(appRoot), body });
+      });
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      await page.goto(web + "/?draft=11111111-2222-3333-4444-555555555555");
+      await expect(page.locator("footer")).toContainText("Running on sample data");
+      await page.getByLabel("Business name").fill("Redacted example");
+      await page.getByLabel("Business name").press("Enter");
+      await expect(page.locator(".save-status")).toContainText("Saved in this browser");
+      await button("Publish").click();
+      await expect(page.getByRole("dialog")).not.toContainText("Simulation");
+      await button(flow === "popup" ? "Connect GitHub" : "Sign in in this tab").click();
+      await expect(page.getByRole("dialog")).toContainText("Connected as demo-owner");
+      await expect(page.getByLabel("Business name")).toHaveValue("Redacted example");
+      expect(exchanges).toBe(1);
+      expect(page.url()).not.toMatch(/(state|code)=/);
+      await button("Save to GitHub only").click();
+      await expect(page.getByRole("dialog")).toContainText("Saved on GitHub");
+      expect(app.world.repos).toHaveLength(1);
+      expect(app.world.repos[0].runs).toHaveLength(0);
+      await page.getByLabel(/I agree to the SQL Server/).check();
+      await button("Run verification").click();
+      await expect(page.getByRole("dialog")).toContainText("Run 1001");
+      await button("Refresh checks").click();
+      await expect(page.getByRole("dialog")).toContainText("Actions · Checks passed");
+      expect(metrics).toBe(0);
+      await button("Disconnect").click();
+      await button("Back to workspace").click();
+      await button("Diagnostics").click();
+      await page.getByLabel("Share these measurements").check();
+      await button("Close").click();
+      await button("Project").click();
+      await expect.poll(() => metrics).toBeGreaterThan(0);
+      const stored = await page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve) => {
+          const request = indexedDB.open("azure-sql-work-v1");
+          request.onsuccess = () => resolve(request.result);
+        });
+        const data = await new Promise((resolve) => {
+          const request = db.transaction("projects").objectStore("projects").getAll();
+          request.onsuccess = () => resolve(request.result);
+        });
+        db.close();
+        return JSON.stringify([data, localStorage, sessionStorage, document.cookie]);
+      });
+      for (const marker of [secret, token, code, "excluded-refresh", "sql-app.github.continue"])
+        expect(!stored.includes(marker)).toBe(true);
+      for (const input of [
+        secret,
+        token,
+        code,
+        "demo-owner",
+        "Redacted example",
+        "redacted-example-tasks",
+        "excluded-refresh",
+      ])
+        expect(!JSON.stringify(events).includes(input)).toBe(true);
+      expect(failures).toEqual([]);
+    },
+  );

@@ -389,8 +389,8 @@ textarea.text-editor {
     width: 6px;
     height: 6px;
   }
-  .publish {
-    padding: 8px 10px !important;
+  .topbar .publish {
+    display: none;
   }
   .toolbar button {
     padding: 6px;

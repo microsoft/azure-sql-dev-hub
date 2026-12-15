@@ -8,6 +8,9 @@ import {
 import { fixture } from "../../templates/task-board/react-dab/dab/ui/src/data/fixture.ts";
 import { useWorkspace } from "./workspace.tsx";
 import { note } from "./diagnostics.ts";
+import { useRemote } from "./remote.tsx";
+import { config } from "../config.ts";
+import { labels } from "./verification.tsx";
 import { cardPath } from "../../packages/compiler/model.ts";
 
 const stages = ["Set up", "Build", "Make it yours", "Run and debug", "Secure", "Ship"];
@@ -62,9 +65,12 @@ function Card({
 
 export function Project({ children }: { children?: ReactNode }) {
   const { model, preview, download, show, navigate, code, files } = useWorkspace();
+  const {
+    project: { saved, pending, check },
+  } = useRemote();
   const [stage, setStage] = useState(2);
   const [proof, setProof] = useState<{ source: typeof files; results: boolean[] }>();
-  async function check() {
+  async function checkSamples() {
     const api = fixture();
     const data = await api.read();
     const c = command({ ...emptyTask(1), title: "Check task" });
@@ -98,6 +104,25 @@ export function Project({ children }: { children?: ReactNode }) {
           </span>
           <span className="badge">Azure SQL · Unverified</span>
         </div>
+        {(saved || pending) && (
+          <section className="panel line">
+            <div>
+              <h3>
+                {config.simulation ? "Simulation · " : ""}
+                {pending ? "Save in progress" : saved?.repo.owner.login + "/" + saved?.repo.name}
+              </h3>
+              {saved && (
+                <p>
+                  <code>{saved.head.slice(0, 12)}</code> ·{" "}
+                  {check ? labels[check.result] : "Verification not started"}
+                </p>
+              )}
+            </div>
+            <button className="push" onClick={() => show("publish")}>
+              {pending ? "Resume save" : "Open saved project"}
+            </button>
+          </section>
+        )}
         {children}
         <div className="stages">
           {stages.map((title, i) => (
@@ -186,7 +211,7 @@ export function Project({ children }: { children?: ReactNode }) {
             <section className="panel stack small">
               <div className="line">
                 <h2>Check it works</h2>
-                <button className="push" onClick={check}>
+                <button className="push" onClick={checkSamples}>
                   Run checks
                 </button>
               </div>

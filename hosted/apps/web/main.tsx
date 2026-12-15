@@ -27,6 +27,8 @@ import { Data } from "./data.tsx";
 import { Changes, Editor, FilesPane } from "./code.tsx";
 import { Project } from "./project.tsx";
 import { Dialogs } from "./dialogs.tsx";
+import { captureGitHub } from "../../packages/github/auth.ts";
+import { RemoteProvider } from "./remote.tsx";
 import "./style.css";
 import "./panels.css";
 
@@ -41,7 +43,11 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const [full, setFull] = useState(false);
   const [properties, setProperties] = useState(false);
   const [dialog, show] = useState<DialogName | null>(() =>
-    new URL(location.href).searchParams.get("intent") === "agent" ? "agent" : null,
+    callback?.mode === "redirect"
+      ? callback.intent
+      : new URL(location.href).searchParams.get("intent") === "agent"
+        ? "agent"
+        : null,
   );
   const [notice, toast] = useState("");
   const [problemText, setProblemText] = useState("");
@@ -220,202 +226,223 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   );
   return (
     <Workspace.Provider value={content}>
-      <div
-        className={"workspace " + (full ? "full " : "") + "tab-" + tab + (properties ? " properties" : "")}
-      >
-        <header className="topbar">
-          <a className="brand" href={config.hub}>
-            <span>SQL</span>
-            <b>Developer Hub</b>
-          </a>
-          <ChevronRight className="crumb" />
-          <a className="crumb" href={config.hub + "templates/task-board/"}>
-            Team task board
-          </a>
-          <ChevronRight className="crumb" />
-          <div className="name-wrap">
-            <input
-              className="business"
-              id="business"
-              aria-label="Business name"
-              maxLength={72}
-              value={name}
-              disabled={modelError}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={commitName}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-              }}
-            />
-            <span role="status" className={"save-status " + draft.status}>
-              {storage}
-            </span>
-          </div>
-          <div className="toolbar">{top}</div>
-          <button className="primary publish" onClick={() => show("publish")}>
-            Publish
-          </button>
-        </header>
-        <nav className="tabs" aria-label="Workspace">
-          {Object.entries(tabs).map(([id, label]) => (
-            <button
-              key={id}
-              aria-current={tab === id ? "page" : undefined}
-              onClick={() => navigate(id as Tab)}
-            >
-              {label}
-              {id === "changes" && modified.length > 0 && <span className="count">{modified.length}</span>}
+      <RemoteProvider callback={callback?.mode === "redirect" ? callback : undefined}>
+        <div
+          className={"workspace " + (full ? "full " : "") + "tab-" + tab + (properties ? " properties" : "")}
+        >
+          <header className="topbar">
+            <a className="brand" href={config.hub}>
+              <span>SQL</span>
+              <b>Developer Hub</b>
+            </a>
+            <ChevronRight className="crumb" />
+            <a className="crumb" href={config.hub + "templates/task-board/"}>
+              Team task board
+            </a>
+            <ChevronRight className="crumb" />
+            <div className="name-wrap">
+              <input
+                className="business"
+                id="business"
+                aria-label="Business name"
+                maxLength={72}
+                value={name}
+                disabled={modelError}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={commitName}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+              />
+              <span role="status" className={"save-status " + draft.status}>
+                {storage}
+              </span>
+            </div>
+            <div className="toolbar">{top}</div>
+            <button className="primary publish" onClick={() => show("publish")}>
+              Publish
             </button>
-          ))}
-          <div className="tools push">
-            <span className="badge">Preview data</span>
-            {tab === "design" && (
-              <>
-                <button className="link" onClick={preview.reset}>
-                  <RotateCcw />
-                  Reset sample data
-                </button>
-                <button onClick={() => setFull(true)}>
-                  <Maximize2 />
-                  Full preview
-                </button>
-              </>
-            )}
-          </div>
-        </nav>
-        {(draft.status !== "saved" || problemText) && (
-          <div className="storage-alert" role="alert">
-            {problemText ||
-              (draft.status === "conflict"
-                ? "Another tab changed this draft. Your changes are in a separate copy. Bookmark this URL."
-                : "Browser storage is unavailable. Download your work before leaving.")}
-            {problemText ? (
-              <button className="link" onClick={() => setProblemText("")}>
-                Dismiss
+          </header>
+          <nav className="tabs" aria-label="Workspace">
+            {Object.entries(tabs).map(([id, label]) => (
+              <button
+                key={id}
+                aria-current={tab === id ? "page" : undefined}
+                onClick={() => navigate(id as Tab)}
+              >
+                {label}
+                {id === "changes" && modified.length > 0 && <span className="count">{modified.length}</span>}
               </button>
-            ) : (
-              <button className="link" onClick={downloadZip}>
-                Download
-              </button>
-            )}
-          </div>
-        )}
-        <main className="workarea">
-          <div className={"preview-grid " + tab} hidden={!group}>
-            {tab === "code" ? <FilesPane /> : <Screens />}
-            {tab === "code" && <Editor />}
-            <section className="canvas" key="canvas">
-              {full && (
-                <button className="exit-full" onClick={() => setFull(false)}>
-                  <Minimize2 />
-                  Exit full preview
-                </button>
-              )}
-              {p && (
-                <div role="alert" className="warning">
-                  <b>
-                    {preview.hasPreview
-                      ? "Showing the last version that compiled"
-                      : "Cannot show this preview"}
-                  </b>
-                  <p>{p.message}</p>
-                  <div className="line">
-                    {p.file ? (
-                      <button className="link" onClick={() => code(p.file, p.line)}>
-                        Jump to error
-                      </button>
-                    ) : (
-                      <button onClick={preview.restart}>Restart preview</button>
-                    )}
-                    <button className="link" onClick={() => show("agent")}>
-                      Ask agent to fix
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className="preview-box">
-                {preview.frame}
-                {preview.loading && (
-                  <span role="status" className="building">
-                    {preview.hasPreview ? "Updating…" : "Starting preview…"}
-                  </span>
-                )}
-              </div>
-              <div className="canvas-note">
-                <span>
-                  Your design and code will publish. Changes to sample rows stay here.{" "}
-                  <button className="link" onClick={() => navigate("changes")}>
-                    See included files
+            ))}
+            <div className="tools push">
+              <span className="badge">Preview data</span>
+              {tab === "design" && (
+                <>
+                  <button className="link" onClick={preview.reset}>
+                    <RotateCcw />
+                    Reset sample data
                   </button>
-                </span>
-                <button className="ghost" onClick={preview.pause}>
-                  {!preview.paused && <Pause />}
-                  {preview.paused ? "Resume" : "Pause"} preview
+                  <button onClick={() => setFull(true)}>
+                    <Maximize2 />
+                    Full preview
+                  </button>
+                </>
+              )}
+            </div>
+          </nav>
+          {(draft.status !== "saved" || problemText) && (
+            <div className="storage-alert" role="alert">
+              {problemText ||
+                (draft.status === "conflict"
+                  ? "Another tab changed this draft. Your changes are in a separate copy. Bookmark this URL."
+                  : "Browser storage is unavailable. Download your work before leaving.")}
+              {problemText ? (
+                <button className="link" onClick={() => setProblemText("")}>
+                  Dismiss
                 </button>
-              </div>
-            </section>
-            {tab !== "code" && <Inspector />}
-          </div>
-          {tab === "data" && <Data />}
-          {tab === "api" && <Api />}
-          {tab === "changes" && <Changes />}
-          {tab === "project" && <Project />}
-        </main>
-        <footer>
-          <span>Clearing site data will remove this draft.</span>
-          <button className="link" onClick={downloadZip}>
-            <Download />
-            Download project
-          </button>
-          <button className="link push" onClick={() => show("diagnostics")}>
-            Diagnostics
-          </button>
-          <span className="line">
-            {preview.healthy ? <Check /> : p ? <CircleAlert /> : null}
-            {preview.healthy
-              ? "Running on sample data"
-              : preview.paused
-                ? "Preview paused"
-                : p
-                  ? "Check preview"
-                  : "Building…"}
-          </span>
-        </footer>
-        <nav className="phone" aria-label="Mobile workspace">
-          <button
-            aria-current={tab === "design" && !properties ? "page" : undefined}
-            onClick={() => navigate("design")}
-          >
-            Preview
-          </button>
-          <button
-            aria-current={properties ? "page" : undefined}
-            onClick={() => {
-              navigate("design");
-              setProperties(true);
-            }}
-          >
-            Properties
-          </button>
-          <button aria-current={tab === "data" ? "page" : undefined} onClick={() => navigate("data")}>
-            Data
-          </button>
-          <button onClick={() => show("publish")}>Publish</button>
-        </nav>
-        {dialog && <Dialogs name={dialog} />}
-        {notice && (
-          <div className="toast" role="status">
-            {notice}
-          </div>
-        )}
-      </div>
+              ) : (
+                <button className="link" onClick={downloadZip}>
+                  Download
+                </button>
+              )}
+            </div>
+          )}
+          <main className="workarea">
+            <div className={"preview-grid " + tab} hidden={!group}>
+              {tab === "code" ? <FilesPane /> : <Screens />}
+              {tab === "code" && <Editor />}
+              <section className="canvas" key="canvas">
+                {full && (
+                  <button className="exit-full" onClick={() => setFull(false)}>
+                    <Minimize2 />
+                    Exit full preview
+                  </button>
+                )}
+                {p && (
+                  <div role="alert" className="warning">
+                    <b>
+                      {preview.hasPreview
+                        ? "Showing the last version that compiled"
+                        : "Cannot show this preview"}
+                    </b>
+                    <p>{p.message}</p>
+                    <div className="line">
+                      {p.file ? (
+                        <button className="link" onClick={() => code(p.file, p.line)}>
+                          Jump to error
+                        </button>
+                      ) : (
+                        <button onClick={preview.restart}>Restart preview</button>
+                      )}
+                      <button className="link" onClick={() => show("agent")}>
+                        Ask agent to fix
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="preview-box">
+                  {preview.frame}
+                  {preview.loading && (
+                    <span role="status" className="building">
+                      {preview.hasPreview ? "Updating…" : "Starting preview…"}
+                    </span>
+                  )}
+                </div>
+                <div className="canvas-note">
+                  <span>
+                    Your design and code will publish. Changes to sample rows stay here.{" "}
+                    <button className="link" onClick={() => navigate("changes")}>
+                      See included files
+                    </button>
+                  </span>
+                  <button className="ghost" onClick={preview.pause}>
+                    {!preview.paused && <Pause />}
+                    {preview.paused ? "Resume" : "Pause"} preview
+                  </button>
+                </div>
+              </section>
+              {tab !== "code" && <Inspector />}
+            </div>
+            {tab === "data" && <Data />}
+            {tab === "api" && <Api />}
+            {tab === "changes" && <Changes />}
+            {tab === "project" && <Project />}
+          </main>
+          <footer>
+            <span>Clearing site data will remove this draft.</span>
+            <button className="link" onClick={downloadZip}>
+              <Download />
+              Download project
+            </button>
+            <button className="link push" onClick={() => show("diagnostics")}>
+              Diagnostics
+            </button>
+            <span className="line">
+              {preview.healthy ? <Check /> : p ? <CircleAlert /> : null}
+              {preview.healthy
+                ? "Running on sample data"
+                : preview.paused
+                  ? "Preview paused"
+                  : p
+                    ? "Check preview"
+                    : "Building…"}
+            </span>
+          </footer>
+          <nav className="phone" aria-label="Mobile workspace">
+            <button
+              aria-current={tab === "design" && !properties ? "page" : undefined}
+              onClick={() => navigate("design")}
+            >
+              Preview
+            </button>
+            <button
+              aria-current={properties ? "page" : undefined}
+              onClick={() => {
+                navigate("design");
+                setProperties(true);
+              }}
+            >
+              Properties
+            </button>
+            <button aria-current={tab === "data" ? "page" : undefined} onClick={() => navigate("data")}>
+              Data
+            </button>
+            <button onClick={() => show("publish")}>Publish</button>
+          </nav>
+          {dialog && <Dialogs name={dialog} />}
+          {notice && (
+            <div className="toast" role="status">
+              {notice}
+            </div>
+          )}
+        </div>
+      </RemoteProvider>
     </Workspace.Provider>
   );
 }
 
+const callback = location.origin === config.workspace ? captureGitHub() : undefined;
 const root = createRoot(document.getElementById("root")!);
 async function start() {
   const started = performance.now();
+  if (callback?.mode === "popup" || callback?.mode === "problem") {
+    root.render(
+      <main className="center">
+        <h1>
+          {callback.mode === "problem"
+            ? "This sign-in request is no longer valid"
+            : "Return to the workspace"}
+        </h1>
+        <p>
+          {callback.mode === "problem"
+            ? "Start a new GitHub sign-in from your project."
+            : "You can close this window. If the workspace is waiting, try signing in in that tab."}
+        </p>
+        <a href="/">Open workspace</a>
+      </main>,
+    );
+    return;
+  }
   const query = new URL(location.href).searchParams;
   if (
     location.origin !== config.workspace ||

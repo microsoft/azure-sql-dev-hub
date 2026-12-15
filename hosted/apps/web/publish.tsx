@@ -1,0 +1,434 @@
+import { useEffect, useState } from "react";
+import { ExternalLink, GitCommitHorizontal } from "lucide-react";
+import { config } from "../config.ts";
+import { changedPaths } from "../../packages/contracts/integrity.ts";
+import { type Intent } from "../../packages/github/auth.ts";
+import { repoUrl, sameOwner } from "../../packages/github/api.ts";
+import { guidedTarget, prepareSave, type Target, type Revision } from "../../packages/github/repository.ts";
+import { withTaskDocuments } from "../../packages/github/source.ts";
+import { remoteRevision } from "../../packages/github/compare.ts";
+import { active } from "../../packages/github/actions.ts";
+import { Modal, useWorkspace } from "./workspace.tsx";
+import { commitReviewed, useRemote } from "./remote.tsx";
+import {
+  Account,
+  allowed,
+  CompareRevision,
+  GrantAccess,
+  ProviderInfo,
+  ProviderMessage,
+  RevisionLabel,
+  SourceList,
+  SuggestName,
+} from "./github.tsx";
+import { beginCheck, Terms, Verification } from "./verification.tsx";
+import "./publish.css";
+
+function Instructions() {
+  return (
+    <aside className="stack small steps-info">
+      <h3>What happens</h3>
+      <ol>
+        <li>
+          <strong>Save.</strong> Commit your files to a private repository you own.
+        </li>
+        <li>
+          <strong>Check.</strong> Choose when to run GitHub Actions. It builds your app and tests it against
+          SQL Server.
+        </li>
+        <li>
+          <strong>Deploy.</strong> Review a separate plan for an Azure test environment before creating
+          resources.
+        </li>
+        <li>
+          <strong>Verify.</strong> Sign in to your deployed app and check that you can save and reload a task.
+        </li>
+      </ol>
+      <p>You can stop after saving. Your app won’t deploy on a push.</p>
+    </aside>
+  );
+}
+export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => void }) {
+  const { base, files, model, download, modelError, draft, preview } = useWorkspace();
+  const { busy, connection, session, project, error, run, clear } = useRemote();
+  const { pending, saved } = project;
+  const [name, setName] = useState(
+    () =>
+      saved?.repo.name ||
+      pending?.name ||
+      (model.businessName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, 57)
+        .replace(/^-|-$/g, "") || "team") + "-tasks",
+  );
+  const [target, setTarget] = useState<Target>();
+  const [compare, setCompare] = useState<Revision>();
+  const [verify, setVerify] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [forget, setForget] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const source = withTaskDocuments(files, saved?.files);
+  const changes = saved ? changedPaths(saved.files, source) : [];
+  const changed = !saved || !!changes.length;
+  const first = !saved && !pending;
+  const agent = intent === "agent";
+  const owner = saved?.repo.owner || pending?.owner;
+  const ok = !!connection?.installation.write && (!owner || sameOwner(connection.owner, owner));
+  const blocked = !!busy || !ok || draft.status === "memory" || modelError || draft.files !== files;
+  const valid = allowed(name);
+  useEffect(() => {
+    setTarget(undefined);
+    setCompare(undefined);
+    setTerms(false);
+    setForget(false);
+  }, [session?.owner.id]);
+  useEffect(() => {
+    if (saved) setName(saved.repo.name);
+    else if (pending) setName(pending.name);
+  }, [saved, pending]);
+  async function submit(check: boolean) {
+    if (!connection || !ok || blocked || (check && !terms)) return;
+    setTerms(false);
+    const success = await run("save", async (book) => {
+      const intent =
+        pending ||
+        (await prepareSave(base, source, connection.owner, target?.repo.name || name, saved, target));
+      const revision = await commitReviewed(connection, book, base, intent);
+      if (check) await beginCheck(connection, book, base, revision);
+    });
+    if (success) {
+      setVerify(false);
+      setTarget(undefined);
+      if (agent) onNext();
+    }
+  }
+  function review() {
+    if (!connection) return;
+    void run("recover", async () => {
+      const latest = await remoteRevision(connection, base, saved?.repo.name || name, saved);
+      setCompare(latest);
+    });
+  }
+  return (
+    <div className="publish-layout">
+      <div className="stack">
+        <div className="disclosure">
+          {config.simulation
+            ? "In a live workspace, this step sends your source to a private GitHub repository."
+            : "Saving sends your source and design to a private GitHub repository you own."}{" "}
+          Sample edits stay here. This browser keeps a copy of the saved files and repository details for
+          recovery.
+        </div>
+        <Account intent={intent} />
+        <ProviderMessage />
+        {draft.status === "memory" && (
+          <p className="warning">
+            Saving requires browser storage for recovery. Download your files to keep them.
+          </p>
+        )}
+        {(modelError || !preview.healthy) && (
+          <p className="warning">
+            {modelError ? "Fix the model before saving." : "Check the preview before sharing this revision."}
+          </p>
+        )}
+        {compare ? (
+          <CompareRevision
+            remote={compare}
+            close={() => {
+              clear();
+              setCompare(undefined);
+            }}
+          />
+        ) : (
+          <>
+            {saved && (
+              <div className="stack small">
+                <div className="line">
+                  <GitCommitHorizontal />
+                  <h3>{config.simulation ? "Simulated private save" : "Saved on GitHub"}</h3>
+                </div>
+                <RevisionLabel saved={saved} />
+                <p>
+                  {changes.length
+                    ? changes.length + " changed files in this draft. The saved revision is unchanged."
+                    : "This draft matches the saved source."}
+                </p>
+                <div className="line">
+                  <button onClick={review} disabled={!ok || !!busy || !!pending}>
+                    Compare with GitHub
+                  </button>
+                  {!config.simulation && (
+                    <a
+                      target="_blank"
+                      rel="noreferrer"
+                      href={"https://codespaces.new/" + saved.repo.owner.login + "/" + saved.repo.name}
+                    >
+                      Open in Codespaces <ExternalLink />
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+            {pending ? (
+              <section className="panel stack small">
+                <h3>Finish the previous save</h3>
+                <strong>
+                  {pending.owner.login}/{pending.name}
+                </strong>
+                {pending.repo ? (
+                  <p>
+                    Repository {pending.repo.id} · {pending.repo.branch}
+                  </p>
+                ) : (
+                  <p>
+                    Check whether GitHub created this private repository. Reconnecting will never create a
+                    second one automatically.
+                  </p>
+                )}
+                {pending.candidate && (
+                  <p>
+                    Candidate <code>{pending.candidate}</code>
+                  </p>
+                )}
+                <p>The files below are the revision you approved. Newer draft edits remain separate.</p>
+                <SourceList files={pending.files} prior={saved?.files} />
+                <button className="primary" disabled={blocked} onClick={() => void submit(false)}>
+                  Resume save
+                </button>
+                {error && <GrantAccess />}
+                {!forget ? (
+                  <button disabled={!!busy} onClick={() => setForget(true)}>
+                    Stop tracking this save
+                  </button>
+                ) : (
+                  <>
+                    <p>
+                      Any repository, commit or job already created will remain. Check GitHub before starting
+                      again.
+                    </p>
+                    <div className="line">
+                      <button
+                        disabled={!!busy}
+                        onClick={() => void run("recover", (book) => book.commit({ pending: undefined }))}
+                      >
+                        Clear pending save
+                      </button>
+                      <button onClick={() => setForget(false)}>Keep tracking</button>
+                    </div>
+                  </>
+                )}
+              </section>
+            ) : (
+              <>
+                {first && session && (
+                  <>
+                    <SuggestName
+                      value={name}
+                      set={(value) => {
+                        setName(value);
+                        setTarget(undefined);
+                        clear();
+                      }}
+                    />
+                    {target && (
+                      <div className="stack small panel">
+                        <h3>Confirm the exact initialized repository</h3>
+                        <p>
+                          {target.repo.owner.login}/{target.repo.name} · ID {target.repo.id} · Private ·{" "}
+                          {target.repo.branch}
+                        </p>
+                        <code>{target.parent}</code>
+                        <p>The only file is README.md. Saving will replace its contents below.</p>
+                        <pre tabIndex={0}>{target.readme}</pre>
+                        <button disabled={!!busy} onClick={() => setTarget(undefined)}>
+                          Cancel selection
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+                {changed && <SourceList files={source} prior={saved?.files} />}
+                {ok && changed && (
+                  <>
+                    {!agent && connection.installation.actions && (
+                      <>
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={verify}
+                            onChange={(e) => {
+                              setVerify(e.target.checked);
+                              setTerms(false);
+                            }}
+                          />
+                          Run verification after saving
+                        </label>
+                        {verify && <Terms checked={terms} set={setTerms} />}
+                      </>
+                    )}
+                    {project.check && active(project.check) && (
+                      <>
+                        <p className="warning">Check the ongoing run before saving another revision.</p>
+                        {saved && <Verification saved={saved} onNext={onNext} />}
+                      </>
+                    )}
+                    <div className="line">
+                      <button
+                        className="primary"
+                        disabled={
+                          blocked ||
+                          !valid ||
+                          (verify && !terms) ||
+                          (!!project.check && active(project.check))
+                        }
+                        onClick={() => void submit(verify)}
+                      >
+                        {target
+                          ? "Replace README and save"
+                          : agent
+                            ? "Save and review task"
+                            : verify
+                              ? "Save and verify"
+                              : saved
+                                ? "Save changes to GitHub"
+                                : "Save to GitHub only"}
+                      </button>
+                      {verify && (
+                        <button
+                          disabled={blocked || !valid || (!!project.check && active(project.check))}
+                          onClick={() => void submit(false)}
+                        >
+                          Save only
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+                {saved &&
+                  !changed &&
+                  (agent ? (
+                    <button className="primary" disabled={!ok || !!busy} onClick={onNext}>
+                      Review agent task
+                    </button>
+                  ) : (
+                    <Verification key={saved.head} saved={saved} onNext={onNext} />
+                  ))}
+                {first && session && !target && (
+                  <>
+                    <button
+                      className="link"
+                      aria-expanded={showImport}
+                      onClick={() => setShowImport(!showImport)}
+                    >
+                      Already have a repository or need to create it on GitHub?
+                    </button>
+                    {showImport && (
+                      <div className="stack small panel">
+                        <h3>Open a supported private project</h3>
+                        <p>
+                          Use the name above to inspect a task board saved by this workspace. Review it before
+                          updating your draft.
+                        </p>
+                        <button disabled={!valid || !ok || !!busy} onClick={review}>
+                          Inspect existing project
+                        </button>
+                        <h3>Set up a new repository yourself</h3>
+                        <p>
+                          Create a private personal repository with a README only. Grant the app access to
+                          that repository. Inspect the target and confirm before replacing the README.
+                        </p>
+                        {!config.simulation && valid && (
+                          <a
+                            href={
+                              "https://github.com/new?name=" +
+                              encodeURIComponent(name) +
+                              "&visibility=private"
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Create on GitHub <ExternalLink />
+                          </a>
+                        )}
+                        <GrantAccess />
+                        <button
+                          disabled={!valid || !ok || !!busy}
+                          onClick={() =>
+                            connection &&
+                            void run("recover", async () => {
+                              setTarget(await guidedTarget(connection, name));
+                            })
+                          }
+                        >
+                          Inspect initialized repository
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
+        <div className="line">
+          <button className="link" onClick={download}>
+            Download a ZIP instead
+          </button>
+          {!config.simulation && saved && (
+            <a target="_blank" rel="noreferrer" href={repoUrl(saved.repo)}>
+              Open GitHub <ExternalLink />
+            </a>
+          )}
+        </div>
+      </div>
+      <Instructions />
+    </div>
+  );
+}
+
+export function Publish() {
+  const { model, show } = useWorkspace();
+  const { busy, clear } = useRemote();
+  const [step, setStep] = useState(0);
+  return (
+    <Modal title={"Publish " + model.businessName + " task board"} close={() => show(null)} wide>
+      <div className="stack publish-flow">
+        <ProviderInfo />
+        <ol className="publish-steps">
+          {["Save to GitHub", "Deploy to Azure", "Review and deploy"].map((label, i) => (
+            <li key={label} aria-current={step === i ? "step" : undefined}>
+              <span>
+                Step {i + 1}
+                {i === 1 ? ", optional" : ""}
+              </span>
+              <strong>{label}</strong>
+            </li>
+          ))}
+        </ol>
+        {step === 0 ? (
+          <GitHubStage
+            intent="publish"
+            onNext={() => {
+              clear();
+              setStep(1);
+            }}
+          />
+        ) : (
+          <div className="stack small">
+            <h3>Your project is saved</h3>
+            <p>Azure deployment is unavailable on this host. No Azure resources were created.</p>
+            <button disabled={!!busy} onClick={() => setStep(0)}>
+              Back to GitHub
+            </button>
+          </div>
+        )}
+        <div className="line">
+          <button className="push" onClick={() => show(null)}>
+            Back to workspace
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
