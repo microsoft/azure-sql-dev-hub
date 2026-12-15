@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, useWorkspace, type DialogName } from "./workspace.tsx";
+import { Modal, tabs, useWorkspace, type DialogName } from "./workspace.tsx";
 import { config } from "../config.ts";
 import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
 import { setDraftId } from "./storage.ts";
@@ -8,9 +8,43 @@ import { Manage } from "./manage.tsx";
 import { Publish } from "./publish.tsx";
 
 export function Dialogs({ name }: { name: DialogName }) {
-  const { show, base, replace, download, flush } = useWorkspace();
+  const { show, navigate, base, replace, download, flush, preview } = useWorkspace();
   const [consent, setConsent] = useState(sharingMetrics);
   const close = () => show(null);
+  if (name === "tools")
+    return (
+      <Modal title="Workspace tools" close={close}>
+        <div className="stack small">
+          <div className="line">
+            {(["code", "api", "changes", "project"] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => {
+                  close();
+                  navigate(tab);
+                }}
+              >
+                {tabs[tab]}
+              </button>
+            ))}
+          </div>
+          <button className="primary" onClick={() => show("agent")}>
+            Build with an agent
+          </button>
+          <button
+            onClick={() => {
+              preview.reset();
+              close();
+            }}
+          >
+            Reset sample data
+          </button>
+          <button onClick={download}>Download project</button>
+          <button onClick={() => show("diagnostics")}>Diagnostics and privacy</button>
+          <p>Clearing site data removes the draft on this device.</p>
+        </div>
+      </Modal>
+    );
   if (name === "manage") return <Manage />;
   if (name === "publish") return <Publish />;
   if (name === "discard" || name === "new")

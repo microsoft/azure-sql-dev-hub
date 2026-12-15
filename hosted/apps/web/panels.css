@@ -354,7 +354,15 @@ textarea.text-editor {
     grid-template-columns: 140px minmax(0, 1fr) 205px;
   }
 }
+.phone-tools {
+  display: none;
+}
 @media (max-width: 740px) {
+  .phone-tools {
+    display: inline-flex;
+    padding: 8px;
+    min-height: 38px;
+  }
   .topbar {
     padding: 7px 12px;
     gap: 6px;
@@ -369,6 +377,7 @@ textarea.text-editor {
     display: none;
   }
   .name-wrap {
+    min-width: 0;
     flex-direction: column;
     gap: 0;
     align-items: flex-start;
@@ -407,6 +416,8 @@ textarea.text-editor {
     flex-shrink: 0;
   }
   .phone {
+    /* In the tab order before the preview. Keep the visual bottom bar. */
+    order: 1;
     display: flex;
     justify-content: space-around;
     border-top: 1px solid var(--line);
@@ -516,9 +527,6 @@ textarea.text-editor {
   }
 }
 @media (max-width: 370px) {
-  .toolbar {
-    display: none;
-  }
   .phone > button {
     font-size: 12px;
     padding: 8px 4px;

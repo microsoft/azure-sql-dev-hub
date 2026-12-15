@@ -6,6 +6,7 @@ import {
   CircleAlert,
   Download,
   Maximize2,
+  Menu,
   Minimize2,
   Pause,
   Redo2,
@@ -259,10 +260,39 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
               </span>
             </div>
             <div className="toolbar">{top}</div>
+            <button
+              className="ghost phone-tools"
+              aria-label="Workspace tools"
+              aria-haspopup="dialog"
+              onClick={() => show("tools")}
+            >
+              <Menu />
+            </button>
             <button className="primary publish" onClick={() => show("publish")}>
               Publish
             </button>
           </header>
+          <nav className="phone" aria-label="Mobile workspace">
+            <button
+              aria-current={tab === "design" && !properties ? "page" : undefined}
+              onClick={() => navigate("design")}
+            >
+              Preview
+            </button>
+            <button
+              aria-current={properties ? "page" : undefined}
+              onClick={() => {
+                navigate("design");
+                setProperties(true);
+              }}
+            >
+              Properties
+            </button>
+            <button aria-current={tab === "data" ? "page" : undefined} onClick={() => navigate("data")}>
+              Data
+            </button>
+            <button onClick={() => show("publish")}>Publish</button>
+          </nav>
           <nav className="tabs" aria-label="Workspace">
             {Object.entries(tabs).map(([id, label]) => (
               <button
@@ -388,27 +418,6 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
                     : "Building…"}
             </span>
           </footer>
-          <nav className="phone" aria-label="Mobile workspace">
-            <button
-              aria-current={tab === "design" && !properties ? "page" : undefined}
-              onClick={() => navigate("design")}
-            >
-              Preview
-            </button>
-            <button
-              aria-current={properties ? "page" : undefined}
-              onClick={() => {
-                navigate("design");
-                setProperties(true);
-              }}
-            >
-              Properties
-            </button>
-            <button aria-current={tab === "data" ? "page" : undefined} onClick={() => navigate("data")}>
-              Data
-            </button>
-            <button onClick={() => show("publish")}>Publish</button>
-          </nav>
           {dialog && <Dialogs name={dialog} />}
           {notice && (
             <div className="toast" role="status">
