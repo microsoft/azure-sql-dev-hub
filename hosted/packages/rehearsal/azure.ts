@@ -1,5 +1,6 @@
 // Independent loopback-only Azure state. Exercise the production request parser,
 // authorization checks and orchestration without sending any network traffic.
+import { builderEndpoint, builderState, type BuilderWorld } from "./builder.ts";
 import { setupEndpoint } from "./infrastructure.ts";
 import { releaseActions, setupOperations } from "../azure/access.ts";
 import { Arm, management, versions, type Data } from "../azure/arm.ts";
@@ -38,9 +39,10 @@ export const json = (data: unknown, status = 200, headers?: HeadersInit) =>
 export const reject = (code = 404) => json({ error: { code: "rehearsal" } }, code);
 
 export interface Cloud {
+  builder: BuilderWorld;
   resources: Record<string, Data>;
 }
-export const newCloud = (): Cloud => ({ resources: {} });
+export const newCloud = (): Cloud => ({ resources: {}, builder: builderState() });
 export interface AzureScenario {
   cloud?: Cloud;
   persist?: (cloud: Cloud) => Promise<void>;
@@ -227,6 +229,7 @@ export function azureSimulation({ cloud = newCloud(), persist, intercept, wait }
       preflight(cloud, url, method, data) ||
       identities(cloud, url, method, headers, data) ||
       setupEndpoint(cloud, url, method, data, demoAccount.tenant) ||
+      (await builderEndpoint(cloud, url, init, data, uploadOrigin)) ||
       (method === "GET" && cloud.resources[url.pathname] ? json(cloud.resources[url.pathname]) : reject());
     if (persist && response.ok && method !== "GET") await persist(cloud);
     return intercept ? await intercept(method, url, init, response) : response;
