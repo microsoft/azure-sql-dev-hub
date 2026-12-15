@@ -260,15 +260,30 @@ export interface PublishPlan {
   tenant: string;
   subscription: string;
   group: string;
-  region: string;
+  region: "westus2";
   sqlRegion: string;
   app: string;
   server: string;
   owner: string;
-  allowAzureServices: boolean;
+  allowAzureServices: true;
   allowCrossRegion: boolean;
   expiresAt: string;
   policyDigest: string;
+  mode: "create" | "update" | "migrate" | "rollback";
+  createdAt: string;
+  githubOwnerId: string;
+  workflow: string;
+  verifyRunId: string;
+  verifyWorkflowId: string;
+  verifyOperation: string;
+  verifyAttempt: number;
+  allowCosts: true;
+  syntheticOnly: true;
+  archiveDigest: string;
+  structureDigest: string;
+  inventoryDigest: string;
+  previousDigest?: string;
+  rollbackDigest?: string;
 }
 
 export interface Receipt {

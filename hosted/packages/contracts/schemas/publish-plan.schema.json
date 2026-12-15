@@ -29,21 +29,18 @@
     },
     "operationId": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+      "pattern": "^[0-9a-f]{32}$",
+      "maxLength": 32
     },
     "tenant": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$",
+      "maxLength": 36
     },
     "subscription": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$",
+      "maxLength": 36
     },
     "group": {
       "type": "string",
@@ -52,16 +49,12 @@
       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
     },
     "region": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+      "const": "westus2"
     },
     "sqlRegion": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+      "maxLength": 32,
+      "pattern": "^[a-z0-9]{2,32}$"
     },
     "app": {
       "type": "string",
@@ -77,12 +70,11 @@
     },
     "owner": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$",
+      "maxLength": 36
     },
     "allowAzureServices": {
-      "type": "boolean"
+      "const": true
     },
     "allowCrossRegion": {
       "type": "boolean"
@@ -94,6 +86,91 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
     },
     "policyDigest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "create",
+        "update",
+        "migrate",
+        "rollback"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "githubOwnerId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^[1-9][0-9]{0,19}$"
+    },
+    "workflow": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "verifyRunId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^[1-9][0-9]{0,19}$"
+    },
+    "verifyWorkflowId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^[1-9][0-9]{0,19}$"
+    },
+    "verifyOperation": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "maxLength": 32
+    },
+    "verifyAttempt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9999
+    },
+    "allowCosts": {
+      "const": true
+    },
+    "syntheticOnly": {
+      "const": true
+    },
+    "archiveDigest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "structureDigest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "inventoryDigest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "previousDigest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "rollbackDigest": {
       "type": "string",
       "minLength": 1,
       "maxLength": 71,
@@ -118,7 +195,20 @@
     "allowAzureServices",
     "allowCrossRegion",
     "expiresAt",
-    "policyDigest"
+    "policyDigest",
+    "mode",
+    "createdAt",
+    "githubOwnerId",
+    "workflow",
+    "verifyRunId",
+    "verifyWorkflowId",
+    "verifyOperation",
+    "verifyAttempt",
+    "allowCosts",
+    "syntheticOnly",
+    "archiveDigest",
+    "structureDigest",
+    "inventoryDigest"
   ],
   "additionalProperties": false
 }
