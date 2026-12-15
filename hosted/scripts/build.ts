@@ -1,6 +1,7 @@
 import { build } from "esbuild";
 import { mkdirSync, writeFileSync, copyFileSync, existsSync } from "node:fs";
 import { settings, headers } from "./hosting.ts";
+import { controls } from "../packages/checks/controls.ts";
 import { packageStarter } from "./starter.ts";
 
 const { manifest, files, hash } = await packageStarter();
@@ -51,6 +52,10 @@ for (const app of ["web", "preview"]) {
 copyFileSync("apps/web/index.html", target + "/web/github.html");
 copyFileSync("apps/web/azure.html", target + "/web/azure.html");
 writeFileSync(target + "/web/starter.json", JSON.stringify({ manifest, files }));
+writeFileSync(
+  target + "/web/controls.json",
+  JSON.stringify(controls(hash, config.build, trial ? "" : process.env.PAUSED_OPERATIONS)),
+);
 copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", target + "/web/esbuild.wasm");
 const vendor = "node_modules/monaco-editor/esm/vs";
 await Promise.all([

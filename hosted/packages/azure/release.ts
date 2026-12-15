@@ -63,6 +63,13 @@ export async function execute(execution: Execution): Promise<Published> {
   await enforceAuth(arm, grant, true);
   const app = await attach(arm, grant, db.runtime, shell);
   await progress("database");
+  // Re-check before a temporary SQL administrator change. Restoration itself
+  // must remain unconditional if the operator pauses during migration.
+  if (plan.mode === "create" || plan.mode === "migrate") {
+    await authorize();
+    fresh(plan);
+    await confirmAccess(arm, grant);
+  }
   await initialize(arm, grant, login, db, bundle.trusted, execution.migrate);
   // Fresh head, approval and principal checks after the long SQL operation.
   await authorize();
@@ -77,6 +84,11 @@ export async function execute(execution: Execution): Promise<Published> {
     configuration.site,
     configuration.etag,
     bundle,
+    async () => {
+      await authorize();
+      fresh(plan);
+      await confirmAccess(arm, grant);
+    },
     current,
     rollback,
   );

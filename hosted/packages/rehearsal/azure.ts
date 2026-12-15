@@ -29,6 +29,7 @@ export function demoPolicy(repo: Repo, target: Target, workflow = "b".repeat(40)
     reviewerId: "202",
     sqlRegions: [region, "eastus"],
     uploadOrigin,
+    workspace: "https://workspace.example.invalid",
     appDomain: "test.builder.invalid",
     setupRole: "b32f688a-0000-4444-9999-000000000001",
     updateRole: "b32f688a-0000-4444-9999-000000000002",

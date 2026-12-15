@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { operatorOf } from "../../packages/github/api.ts";
 import { ExternalLink } from "lucide-react";
+import { available } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
+import { milestone, note } from "./diagnostics.ts";
 import { useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
 import { Account, ProviderMessage, RevisionLabel } from "./github.tsx";
@@ -146,13 +148,32 @@ export function AgentRun({
   const direct = op.launchMode === "direct";
   const authorized = connection?.owner.id === operatorOf(saved.repo).id && !!connection?.installation.write;
   const canStart = authorized && (!direct || (directEnabled() && connection?.installation.tasks));
+  const elapsed = (task: AgentOperation) =>
+    task.submittedAt ? Math.max(0, Date.parse(task.observedAt) - Date.parse(task.submittedAt)) : 0;
+  function observed(task: AgentOperation) {
+    if (!task.providerTaskId || task.source !== "github") return;
+    if (!op.providerTaskId) milestone("taskSubmitted");
+    if (unfinished(task) || (op.providerTaskId && !unfinished(op))) return;
+    if (task.state === "completed") milestone("taskJob", elapsed(task));
+    else
+      note(
+        "taskJob",
+        task.state === "cancelled" ? "cancel" : "fail",
+        task.state === "timed_out" ? "timeout" : "none",
+        elapsed(task),
+      );
+  }
   function start() {
     if (!connection || !consent || !canStart) return;
     grant(false);
     void run("agent", async (book) => {
       const remember = (task: AgentOperation) => book.commit({ task });
-      if (direct) await startTask(connection, base, saved, op, remember, consent);
-      else await handoff(connection, base, saved, op, remember);
+      await available(config, "agent");
+      if (direct) observed(await startTask(connection, base, saved, op, remember, consent));
+      else {
+        await handoff(connection, base, saved, op, remember);
+        milestone("taskHandoff");
+      }
     });
   }
   function refresh() {
@@ -162,7 +183,9 @@ export function AgentRun({
         setOptions(await reconcile(connection, saved.repo, op));
         return;
       }
-      await book.commit({ task: await refreshTask(connection, saved.repo, op) });
+      const task = await refreshTask(connection, saved.repo, op);
+      await book.commit({ task });
+      observed(task);
     });
   }
   useEffect(() => {
@@ -198,6 +221,13 @@ export function AgentRun({
           <>
             <p>
               Task <code>{op.providerTaskId}</code> · Last checked {new Date(op.observedAt).toLocaleString()}
+              {op.submittedAt && Number.isFinite(elapsed(op)) && (
+                <>
+                  {" "}
+                  · {Math.floor(elapsed(op) / 60000)} min {Math.floor(elapsed(op) / 1000) % 60} s since
+                  submission at last check
+                </>
+              )}
             </p>
             <div className="line">
               <button disabled={!!busy || !authorized} onClick={refresh}>
@@ -271,9 +301,11 @@ export function AgentRun({
                   disabled={!!busy || !authorized}
                   onClick={() =>
                     connection &&
-                    void run("recover", async (book) =>
-                      book.commit({ task: await attachTask(connection, saved.repo, op, task) }),
-                    )
+                    void run("recover", async (book) => {
+                      const match = await attachTask(connection, saved.repo, op, task);
+                      await book.commit({ task: match });
+                      observed(match);
+                    })
                   }
                 >
                   Attach task {task.slice(0, 8)}

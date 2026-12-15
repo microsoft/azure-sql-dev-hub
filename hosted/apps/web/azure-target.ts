@@ -26,7 +26,10 @@ export async function policyFor(saved: Revision, base: Files, azure: AzureSessio
     "account",
   );
   const workflow = workflowPin(base);
-  if (!config.simulation) return qualified(saved.repo, target, workflow);
+  if (!config.simulation) {
+    const pilot = await qualified(saved.repo, target, workflow);
+    return pilot?.workspace === config.workspace ? pilot : undefined;
+  }
   ensure(/^http:\/\/127\.0\.0\.1:\d+$/.test(location.origin), "binding");
   const { demoPolicy } = await import("../../packages/rehearsal/azure.ts");
   return demoPolicy(saved.repo, target, workflow);

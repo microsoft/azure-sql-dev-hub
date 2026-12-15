@@ -17,11 +17,12 @@ import { config } from "../config.ts";
 import { apply, cardPath, compile, editable, getModel, modelPath } from "../../packages/compiler/model.ts";
 import { archive, changedPaths, verifyPackage } from "../../packages/contracts/integrity.ts";
 import type { Files, ModelOp } from "../../packages/contracts/index.ts";
-import { draftWriter, loadDraft, type Draft } from "./storage.ts";
+import { available, ControlError } from "../../packages/checks/controls.ts";
+import { draftWriter, edits, loadDraft, type Draft } from "./storage.ts";
 import { usePreview } from "./usePreview.tsx";
 import { update } from "./history.ts";
 import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
-import { download, note } from "./diagnostics.ts";
+import { download, monitorFailures, note } from "./diagnostics.ts";
 import { Screens, Inspector } from "./design.tsx";
 import { Api } from "./api.tsx";
 import { Data } from "./data.tsx";
@@ -62,6 +63,24 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const model = lastModel.current;
   const [name, setName] = useState(model.businessName);
   const preview = usePreview(files);
+  const firstPreview = useRef(true);
+  const firstEdit = useRef<"waiting" | "started" | "ready">("waiting");
+  function edited() {
+    if (firstEdit.current !== "waiting") return;
+    firstEdit.current = "started";
+    note("firstEdit", "start", "none", performance.now());
+  }
+  useEffect(() => {
+    if (!preview.healthy) return;
+    if (firstPreview.current) {
+      firstPreview.current = false;
+      note("previewReady", "pass", "none", performance.now());
+    }
+    if (firstEdit.current === "started" && !modelError && files !== initial.files) {
+      firstEdit.current = "ready";
+      note("firstEditReady", "pass", "none", performance.now());
+    }
+  }, [preview.healthy, files, initial, modelError]);
   const modified = useMemo(() => changedPaths(base, files), [files, base]);
   const storage =
     draft.status === "memory"
@@ -130,6 +149,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     if (modelError) return;
     try {
       replace(compile(files, apply(model, op)), key);
+      edited();
       note(op.op === "addField" ? "field" : "edit", "pass");
       setProblemText("");
     } catch (error) {
@@ -151,6 +171,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
         /* Preserve a repairable invalid draft in Code. */
       }
     }
+    if (files[path] !== text) edited();
     replace(next, path);
   }
   function downloadZip() {
@@ -431,6 +452,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
 }
 
 const callback = location.origin === config.workspace ? captureGitHub() : undefined;
+monitorFailures();
 const root = createRoot(document.getElementById("root")!);
 async function start() {
   const started = performance.now();
@@ -477,6 +499,39 @@ async function start() {
     const { files } = await verifyPackage(await response.json(), config.starterHash);
     note("package", "pass", "none", performance.now() - started);
     const draft = await loadDraft(files);
+    try {
+      await available(config, "launch");
+    } catch (error) {
+      note(
+        "open",
+        "blocked",
+        error instanceof ControlError && error.issue === "paused" ? "policy" : "unavailable",
+      );
+      root.render(
+        <main className="center">
+          <h1>Workspace temporarily unavailable</h1>
+          <p>
+            The starter could not be cleared for use. The preview has not run. Your browser draft is
+            unchanged.
+          </p>
+          {draft.revision > 0 && draft.files !== files && (
+            <button
+              onClick={() =>
+                download(
+                  new Blob([new Uint8Array(archive(edits(draft.files)))], { type: "application/zip" }),
+                  "task-board-editable-files.zip",
+                )
+              }
+            >
+              Download editable files only
+            </button>
+          )}
+          <button onClick={() => location.reload()}>Reload workspace</button>
+          <a href={config.hub + "templates/"}>Browse templates</a>
+        </main>,
+      );
+      return;
+    }
     root.render(<App initial={draft} base={files} />);
     note("open", "pass", "none", performance.now() - started);
   } catch {

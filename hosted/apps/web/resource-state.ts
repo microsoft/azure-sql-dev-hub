@@ -1,3 +1,6 @@
+import { config } from "../config.ts";
+import { milestone } from "./diagnostics.ts";
+import { available } from "../../packages/checks/controls.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 import { confirmConnection, type Connection } from "../../packages/github/repository.ts";
 import { ensure } from "../../packages/azure/arm.ts";
@@ -47,6 +50,12 @@ async function record(book: Journal, view: ResourceView) {
       ? { changing: undefined }
       : {}),
   });
+  if (
+    changing &&
+    !book.current().changing &&
+    (changing.action.startsWith("remove") || changing.action === "deleteDatabase")
+  )
+    milestone("resourceRemoved", Date.now() - Date.parse(changing.started));
   return view;
 }
 export async function refreshResources(book: Journal, setup: Setup) {
@@ -63,6 +72,7 @@ export async function applyResourceChange(
 ) {
   ensure(!book.current().changing && view.session === setup.azure, "pending");
   const target = await management(book, setup);
+  if (action === "start") await available(config, "start");
   const scan = await change(setup.azure.arm, target, view.scan, action, confirmation, async (changing) =>
     book.commit({ changing }),
   );
@@ -129,4 +139,5 @@ export async function archiveRemoved(
   const target = await management(book, setup);
   await retireEnvironment(setup.azure.arm, target, connection, view.scan);
   await book.commit({ interrupted: undefined, environment: undefined, inventory: undefined });
+  milestone("environmentClosed");
 }

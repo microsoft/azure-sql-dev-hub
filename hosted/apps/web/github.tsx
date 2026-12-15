@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import { config } from "../config.ts";
+import { milestone } from "./diagnostics.ts";
 import { type Files } from "../../packages/contracts/index.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { repoUrl, repoName, operatorOf, sameOwner } from "../../packages/github/api.ts";
@@ -381,6 +382,7 @@ export function CompareRevision({
         pending: undefined,
         check: remote.head === project.saved?.head ? project.check : undefined,
       });
+      if (project.task) milestone("prMerged");
       replace(result);
       preview.reset();
     });

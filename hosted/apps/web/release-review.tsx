@@ -4,6 +4,7 @@ import { getModel } from "../../packages/compiler/model.ts";
 import { recent } from "../../packages/azure/history.ts";
 import { reviewDays } from "../../packages/azure/inventory.ts";
 import { config } from "../config.ts";
+import { milestone } from "./diagnostics.ts";
 import { useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
 import { ProviderMessage } from "./github.tsx";
@@ -26,6 +27,7 @@ export function ReleaseReview({ choice, back }: { choice: ReviewedTarget; back: 
   const [undo, setUndo] = useState(false);
   const [expired, setExpired] = useState(false);
   useEffect(() => {
+    if (choice.policy && saved) milestone("azureReview");
     const timer = setTimeout(() => setExpired(true), Math.max(0, checkedAt + 300000 - Date.now()));
     return () => clearTimeout(timer);
   }, [checkedAt]);

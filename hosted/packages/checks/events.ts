@@ -5,6 +5,27 @@ const actions = [
   "package",
   "compile",
   "render",
+  "previewReady",
+  "firstEdit",
+  "firstEditReady",
+  "workspaceError",
+  "saveReview",
+  "saved",
+  "checksPassed",
+  "verificationJob",
+  "taskCommitted",
+  "taskSubmitted",
+  "taskJob",
+  "taskHandoff",
+  "prReviewed",
+  "prMerged",
+  "azureReview",
+  "deployApproved",
+  "deploymentJob",
+  "activeRelease",
+  "resourceRemoved",
+  "environmentClosed",
+  "consent",
   "edit",
   "field",
   "undo",
@@ -103,6 +124,26 @@ export interface Metric {
   build: string;
 }
 
+// Keep exact local timing available for troubleshooting. The opt-in stream
+// only receives the rounded upper limit and cannot carry a local clock.
+const bounds = [
+  0, 10, 25, 50, 100, 200, 400, 750, 1000, 1500, 2000, 3000, 5000, 10000, 15000, 30000, 60000, 90000, 120000,
+  180000, 300000, 600000, 900000, 1800000, 3600000,
+];
+export function durationBucket(milliseconds: number) {
+  return bounds.find((bound) => milliseconds <= bound) ?? 3600000;
+}
+export function productMetric(m: Metric): Metric {
+  return {
+    v: 1,
+    action: m.action,
+    result: m.result,
+    cause: m.cause,
+    durationMs: durationBucket(m.durationMs),
+    build: m.build,
+  };
+}
+
 export function isMetric(input: unknown): input is Metric {
   if (!input || typeof input !== "object") return false;
   const m = input as Metric;
@@ -140,7 +181,7 @@ export function recorder(
     buffer.push({ ...data, elapsedMs: Math.round(now() - start) });
     if (buffer.length > 100) buffer.shift();
     try {
-      sink?.({ ...data });
+      sink?.(productMetric(data));
     } catch {
       /* Metrics must not interrupt an edit. */
     }

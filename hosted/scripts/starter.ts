@@ -63,8 +63,7 @@ export function starter(): Files {
   return files;
 }
 
-export async function packageStarter() {
-  const files = starter();
+export async function packageStarter(files: Files = starter()) {
   const manifest = parse("PackageManifest", {
     schema: 1,
     release,

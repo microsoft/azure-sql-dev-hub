@@ -154,7 +154,10 @@ test("metrics require explicit deployment opt-in and closed dimensions including
   ])
     assert.equal((await send("metrics", req({ ...metric, ...patch }), log)).status, 400);
   assert.equal((await gateway({ ...environment, metrics: false })("metrics", req(metric), log)).status, 404);
-  assert.deepEqual(events, [metric]);
+  assert.equal(events.length, 2);
+  assert.deepEqual(events[0], metric);
+  assert.equal((events[1] as Record<string, unknown>).action, "metrics_rejected");
+  assert.ok(!JSON.stringify(events).includes(code));
 });
 
 test("bound per-worker intake without retaining caller identifiers", async () => {
@@ -165,4 +168,62 @@ test("bound per-worker intake without retaining caller identifiers", async () =>
   assert.equal((await send("begin", req({ random, challenge }))).status, 429);
   now += 60000;
   assert.equal((await send("begin", req({ random, challenge }))).status, 200);
+});
+
+test("the Function independently rejects new authorization and code exchange during a GitHub pause", async () => {
+  let calls = 0;
+  const send = gateway({ ...environment, pauseGitHub: true }, async () => {
+    calls++;
+    return Response.json({});
+  });
+  for (const route of ["begin", "exchange"] as const) {
+    const result = await send(route, req({ challenge, random }));
+    assert.equal(result.status, 503);
+    assert.deepEqual(result.jsonBody, { error: "paused" });
+  }
+  assert.equal(calls, 0);
+});
+
+test("reserve capacity before reading and keep metrics and sign-in requests independent", async () => {
+  const service = gateway(environment);
+  const events: Array<Record<string, unknown>> = [];
+  const record = (entry: object) => events.push({ ...entry });
+  const starts = Array.from({ length: 44 }, () => service("begin", req({ challenge, random }), record));
+  const m = {
+    v: 1,
+    build: environment.build,
+    action: "compile",
+    durationMs: 87,
+    result: "pass",
+    cause: "none",
+  };
+  const metrics = Array.from({ length: 12 }, () => service("metrics", req(m), record));
+  const replies = await Promise.all([...starts, ...metrics]);
+  assert.equal(replies.filter((r) => r.status === 200).length, 32);
+  assert.equal(replies.filter((r) => r.status === 204).length, 8);
+  assert.equal(replies.filter((r) => r.status === 429).length, 16);
+  assert.deepEqual(
+    events.filter((e) => e.action === "github_begin" && e.status === 429).map((e) => e.count),
+    [1, 10],
+  );
+  assert.ok(events.filter((e) => e.action === "compile").every((e) => e.durationMs === 100));
+  assert.ok(!JSON.stringify(events).includes(random));
+  assert.equal((await service("begin", req({ challenge, random }))).status, 200);
+});
+test("oversized provider reply fails without disclosing its contents or accepting a token", async () => {
+  const events: unknown[] = [];
+  const bearer = secret();
+  const send = gateway(environment, async () =>
+    Response.json({
+      access_token: bearer,
+      refresh_token: "x".repeat(18000),
+      token_type: "bearer",
+      expires_in: 3600,
+    }),
+  );
+  const state = (await send("begin", req({ challenge, random }))).jsonBody!.state;
+  const reply = await send("exchange", req({ code, state, verifier }), (e) => events.push(e));
+  assert.equal(reply.status, 502);
+  assert.equal((events[0] as Record<string, unknown>).cause, "provider");
+  assert.ok(!JSON.stringify([reply, events]).includes(bearer));
 });

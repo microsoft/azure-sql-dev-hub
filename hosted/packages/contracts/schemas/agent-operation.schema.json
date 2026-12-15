@@ -63,6 +63,12 @@
       "maxLength": 128,
       "pattern": "^[a-zA-Z0-9_-]+$"
     },
+    "submittedAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
     "observedAt": {
       "type": "string",
       "minLength": 1,

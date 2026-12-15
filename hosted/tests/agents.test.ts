@@ -130,6 +130,8 @@ test("direct start requires separate approval, correct base and task permissions
   await assert.rejects(startTask(f.conn, base, f.saved, task, nop, true), /policy/);
   const observed = await refreshTask(f.conn, f.saved.repo, task);
   assert.equal(observed.state, "completed");
+  assert.ok(task.submittedAt && Date.parse(task.submittedAt) <= Date.parse(observed.observedAt));
+  assert.equal(observed.submittedAt, task.submittedAt);
   assert.equal(f.repo.pulls.length, 0);
   f.repo.tasks[0].state = "waiting_for_user";
   assert.equal((await refreshTask(f.conn, f.saved.repo, task)).state, "waiting_for_user");

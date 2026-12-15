@@ -93,6 +93,7 @@ test("direct task resumes after reload and creates a separately reviewed field o
   await btn(page, "Connect demo account").click();
   await expect(btn(page, "Refresh task")).toBeVisible();
   await expect(btn(page, "Simulate Copilot task")).toHaveCount(0);
+  await expect(dialog(page)).toContainText("since submission at last check");
   await btn(page, "Refresh task").click();
   await btn(page, "Simulate pull request").click();
   await expect(dialog(page)).toContainText("4 pending regeneration");

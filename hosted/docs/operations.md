@@ -1,0 +1,93 @@
+# Operating the hosted SQL workspace
+
+Use the [Function guide](../services/auth/README.md) to configure sign-in. Keep the gallery entry off until its hosts pass qualification. No production enrollment or monitoring resource ships in this project.
+
+## Before exposing a build
+
+- Give the workspace and Function the same unique public `BUILD_VERSION` and origin. Validate the packaged starter and its digest, inspect `/controls.json` on the actual workspace origin, confirm `Cache-Control: no-store` and test the deployed headers on both static roots. Keep the previous complete release for recovery.
+- Keep editor and preview on separate sites with separate credentials. Exclude both from session replay, third-party analytics and upstream request capture. Remove query strings, authorization and cookie headers, payloads, IP addresses and identifiers from access, exception and dependency logs before enabling a host. Verify this at the first network hop, including OAuth callbacks.
+- Restrict log access. Test retention, deletion and incident escalation with the service owner. Review cost caps, alerts, distributed throttles and the impact of sampling. The Function limits each worker independently. It has no shared quota state.
+- Use a synthetic account in staging. Run a sign-in, denied request, private save, verification, manual approval, interrupted operation, cleanup and revocation exercise under an approved plan. Verify the emitted field names and values. A local rehearsal cannot establish provider permissions or guarantee cloud recovery.
+
+## Pause and recover
+
+Generate `controls.json` with `PAUSED_OPERATIONS` at build time. For an incident, publish just the reviewed controls file with an updated `paused` array, preserving the current `v`, `starterHash` and `build`. Deploy via the host's controlled change process. Disable caching there, purge stale responses and fetch the file from each affected region. Each name occurs at most once. An empty list removes these pauses. A pause can only narrow the operations already permitted by the caller and policy.
+
+| Setting | Effect |
+|---|---|
+| `launch` | Keep new sessions out of the editor. A readable saved draft can still export editable files. Existing tabs keep their current view. |
+| `github` | Refuse new connections. Also set `PAUSED_OPERATIONS=github` on the Function and restart its workers to refuse both steps of the exchange. |
+| `save` | Block new repository saves, including brief and generated PR commits. |
+| `agent` | Block new task submissions and opening a new guided handoff through the workspace. |
+| `verify` | Block new verification dispatches. |
+| `deploy` | Block deployment setup and continuation through the workspace and the enrolled release job. |
+| `create`, `update`, `migrate`, `rollback` | Restrict the matching plan mode. Combine names with commas. |
+| `start` | Block starting an existing test app through Manage. |
+| `package` | Apply all of the above to this build. Also set `PAUSED_OPERATIONS=package` on the Function to stop authorizations. |
+
+The browser checks before launch and sensitive actions. A read failure, redirect or mismatched digest prevents the action. A different build requires a reload. The trusted job resolves the enrollment's workspace origin independently and checks its own expected starter digest before credentials and again at sensitive phases. It still attempts administrator recovery. Recording the final result, viewing existing work and removing access must remain possible. These checks cannot cancel accepted work, recall downloaded code, remove existing GitHub grants or replace provider controls.
+
+1. If credentials or a release are suspect, stop distribution, pause the affected operations, disable relevant jobs at the provider and use owner controls to withdraw access. Preserve the private operation record. Rotate the Function secret if affected and revoke compromised grants with the provider. Do not retry an ambiguous submission.
+2. Use Project to compare the repository, revision, operation, reviewer and Actions run with the private `sql-app-releases` branch. Inspect the Builder version, administrator, network exception, role assignment and federated credential separately. Confirm removal on the authoritative provider. A cancelled run can leave resources and costs behind.
+3. Check whether the recovery administrator is in control of SQL. Escalate any mismatch to the subscription owner immediately. Removing the deployment role alone does not transfer database ownership. Keep the runtime identity and database until the owner has confirmed the intended disposition.
+4. Repair the underlying cause, validate a clean build and recheck the interrupted state before unpausing. Rehearse recovery from a fresh profile. Use a fresh reviewed plan for a new deployment. Do not rerun a deployment job or silently restore an older database.
+
+## What is recorded
+
+| Channel | Contents and limits |
+|---|---|
+| Diagnostics download | Last 100 events in memory, millisecond timings, public release, build and simulation indicator. Up to five unexpected browser failures per page, recorded only as a category. The user chooses when to download. |
+| Usage | Off by default. Requires `ENABLE_METRICS=true` on **both** hosts and a page-session opt-in in Diagnostics. Only the first preview and first edit timings and subsequent events are eligible. Turning it off stops new sends. No retries, persistent visitor ID, account or session key. |
+| Authorization | Independent operational records for `github_begin` and `github_exchange`, with status, cause, public build, bounded elapsed time and count. Invalid metrics produce `metrics_rejected` when enabled. High-volume rejection categories emit samples at counts 1, 10, 100, 1000 and 10000 per route, cause, worker and minute. |
+| Private evidence | Project records and release receipts can identify repos and resources. Review privately. Never attach a receipt, plan, GitHub workflow log, repository, screenshot or browser trace to a public support issue. |
+
+`packages/checks/events.ts` is the usage schema. Both sender and gateway allow only `v`, `action`, `result`, `cause`, `durationMs` and `build`. Timings are rounded up to a fixed bound and capped at one hour. Untrusted metrics are unsuitable for billing, authorization or audit. Anyone can fabricate a request. No shared identifier supports unique-user counts, precise conversion or attribution across sessions.
+
+- `previewReady`, `firstEdit` and `firstEditReady` measure elapsed time since page navigation. The latter includes time spent deciding what to change. Check `compile` and `render` separately.
+- `saveReview`, `saved`, `taskCommitted`, `taskHandoff`, `taskSubmitted`, `prReviewed` and `prMerged` separate the visible choices and confirmed outcomes. A handoff records preparation only. A merged proposal is counted when imported.
+- `taskJob`, `verificationJob` and `deploymentJob` measure submission to an observed terminal result. They include time away from the page and polling delay. Missing timing on a recovered record appears as zero. `checksPassed` is separate from a successful status refresh.
+- `azureReview`, `deployApproved` and `activeRelease` distinguish plan display, owner approval and confirmed activation after removal of temporary access. `sql` with result `manual` records a human report. It cannot prove the row contents or grant access. `resourceRemoved` and `environmentClosed` follow inventory confirmation.
+- Treat `fail`, `cancel`, `blocked` and `conflict` independently. Keep `simulated` separate. A successful refresh, disconnection or stop-tracking request says nothing about the underlying cloud job.
+
+## Inspect the service
+
+The Function writes each application record as `sql_workspace` followed by one JSON object. Check the [Functions category and sampling settings](https://learn.microsoft.com/en-us/azure/azure-functions/configure-monitoring) before using the [AppTraces table](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/apptraces). The examples target workspace-based Azure Monitor Logs. Validate them against the staged deployment and log routing. They report retained records. Sampling, worker restarts, client opt-in, missed browser observations and suppression of repeated rejections all affect volume.
+
+Check exchange latency, service failures and rejection spikes by build. The highest rejection counter is a per-worker lower bound, never a sum. Confirm rate and volume at the edge.
+
+```kusto
+AppTraces
+| where TimeGenerated > ago(24h)
+| where Message contains "sql_workspace "
+| extend e = parse_json(extract(@"sql_workspace (\{.*\})", 1, Message))
+| where toint(e.v) == 1
+| where tostring(e.action) in ("github_begin", "github_exchange", "metrics_rejected")
+| summarize records=count(), highestCounter=max(toint(e.count)), p95Ms=percentile(tolong(e.elapsedMs), 95)
+    by bin(TimeGenerated, 5m), build=tostring(e.build), action=tostring(e.action),
+       status=toint(e.status), cause=tostring(e.cause)
+| order by TimeGenerated desc
+```
+
+Compare usage counts and timings for recent builds. A drop from reviews to approvals can reflect a choice to stop. Inspect failures and policy blocks independently. Do not infer the behavior of a particular visitor.
+
+```kusto
+AppTraces
+| where TimeGenerated > ago(7d)
+| where Message contains "sql_workspace "
+| extend e = parse_json(extract(@"sql_workspace (\{.*\})", 1, Message))
+| where toint(e.v) == 1 and isnotempty(e.result) and tostring(e.result) != "simulated"
+| extend duration = tolong(e.durationMs)
+| summarize records=count(), timed=countif(duration > 0),
+    p95Ms=percentile(iff(duration > 0, duration, long(null)), 95)
+    by bin(TimeGenerated, 1h), build=tostring(e.build), action=tostring(e.action),
+       result=tostring(e.result), cause=tostring(e.cause)
+| order by TimeGenerated desc
+```
+
+## Triage
+
+- **Immediate investigation** for an unexpected active revision, exposed credentials, an unrecognized cross-account write, unintended data access, a remaining grant, a mismatched SQL administrator or a release with missing evidence. Pause the affected path and reconcile against the providers before resuming.
+- **Authorization** checks differ by status. Inspect origin forwarding for 403, expiration for 401, configuration and pauses for 503, provider responses for 502, then quota and edge behavior for 429. The gateway allows 32 concurrent auth operations and 8 metric operations. Per worker minute the ceilings are 300 begins, 300 exchanges and 6000 measurements. A request body has 5 seconds and 2048 bytes. Log no request body during diagnosis.
+- **Availability** needs an independent external check for static files and credentials-free responses. A down site cannot report its own failures. Monitor HTTPS, CSP, the manifest digest, `controls.json` consistency, Function success and external dependencies. Set thresholds from a controlled baseline. Evaluate low-volume failures with synthetic checks, never an automatic write or a paid task.
+- **Product regression** starts with the version and action. Reproduce with synthetic data on that build. Compare browser errors, startup and completion timing distributions by build and step. Inspect the individual journal and private run only with the project owner's authorization. If repeated reads show `partial`, reconcile the original request before any new write.
+- **Support** can ask for the local diagnostics export, browser family, visible step and approximate time if the user consents. Inspect the report before sharing. Requests for provider IDs, incident timestamps and resource evidence belong on the restricted support channel. Never request passwords, session storage, tokens, authorization codes or an unfiltered HAR file.

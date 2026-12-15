@@ -31,6 +31,7 @@ export interface Run {
   simulation: boolean;
   attempt: number;
   result: "unconfirmed" | "queued" | "running" | "waiting" | "passed" | "failed" | "cancelled";
+  requestedAt?: string;
   observedAt: string;
 }
 export const checkSteps = [
@@ -85,6 +86,7 @@ export async function dispatch(
     simulation: api.simulation,
     attempt: 1,
     result: "unconfirmed",
+    requestedAt: stamp(),
     observedAt: stamp(),
   };
   await remember(intent);

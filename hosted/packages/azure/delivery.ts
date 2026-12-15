@@ -68,6 +68,7 @@ export async function deliver(
   site: string,
   expectedTag: string,
   bundle: Bundle,
+  authorize: () => Promise<void>,
   previous?: Published,
   rollback?: Published,
 ) {
@@ -87,6 +88,9 @@ export async function deliver(
   const request = rollback
     ? { versionId: token(rollback.receipt.activeAppVersionId) }
     : await transfer(arm, plan, bundle);
+  // The artifact may have taken minutes to upload. Re-evaluate the policy,
+  // review, source and identity before allowing activation.
+  await authorize();
   const app = await currentApp(arm, binding);
   ensure(app.created === appCreated, "ownership");
   ensure(app.resource.etag === expectedTag, "changed");

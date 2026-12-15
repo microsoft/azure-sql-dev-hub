@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -156,6 +157,20 @@ test("recover protected approval after reload and download a version receipt wit
   await button(page, "Simulate app check").click();
   await expect(dialog(page)).toContainText("Simulated check ·");
   expect((await proof(page)).manual).toBeTruthy();
+  await button(page, "Back to workspace").click();
+  await button(page, "Diagnostics").click();
+  const report = page.waitForEvent("download");
+  await button(page, "Download diagnostics").click();
+  const data = readFileSync(await (await report).path(), "utf8");
+  expect(data).not.toContain(state.head);
+  expect(data).not.toContain("demo-owner");
+  const events = JSON.parse(data).events;
+  for (const name of ["deploymentJob", "activeRelease"]) {
+    const records = events.filter((e: { action: string }) => e.action === name);
+    expect(records).toHaveLength(1);
+    expect(records[0].result).toBe("simulated");
+    expect(records[0].durationMs).toBeGreaterThan(0);
+  }
 });
 test("cancel before approval, confirm the grant was removed and keep the saved revision", async ({
   page,

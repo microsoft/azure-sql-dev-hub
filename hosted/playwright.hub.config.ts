@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 const baseURL = process.env.HUB_URL || "http://127.0.0.1:4175/";
 export default defineConfig({
   testDir: "tests/hub",
+  outputDir: "test-results/hub",
   timeout: 35000,
   workers: 2,
   expect: { timeout: 10000 },

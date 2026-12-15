@@ -26,7 +26,8 @@ import {
 import { published, readLedger, recordResult } from "../../packages/azure/history.ts";
 import { qualified } from "../../packages/azure/policy.ts";
 import { validateBinding } from "../../packages/azure/access.ts";
-import { starter } from "../starter.ts";
+import { starter, packageStarter } from "../starter.ts";
+import { available, ControlError } from "../../packages/checks/controls.ts";
 import { credentials, awaitAccess } from "./identity.ts";
 import { migration } from "./database.ts";
 
@@ -116,6 +117,10 @@ export async function main(command: string, env: NodeJS.ProcessEnv) {
     }
     const base = { ...starter(), [callerPath]: caller(plan.workflow) };
     const loaded = await sourceForJob(api, repo, inputs, base, policy);
+    // This origin is provided only by the immutable enrollment. The reviewed
+    // caller is the sole starter byte that changes after the toolchain pin.
+    const expected = { workspace: policy.workspace, starterHash: (await packageStarter(base)).hash };
+    await available(expected, plan.mode);
     ensure(loaded.ledger.commit === ledger.commit, "stale");
     if (command === "review") {
       const lines = [
@@ -138,7 +143,10 @@ export async function main(command: string, env: NodeJS.ProcessEnv) {
       appendFileSync(required(env, "GITHUB_STEP_SUMMARY"), lines.join("\n"));
       return;
     }
-    const check = () => confirmJob(api, repo, runId, inputs, policy, loaded.review.revision);
+    const check = async () => {
+      await available(expected, plan.mode);
+      await confirmJob(api, repo, runId, inputs, policy, loaded.review.revision);
+    };
     await check();
     const get = credentials(
       {
@@ -178,7 +186,10 @@ export async function main(command: string, env: NodeJS.ProcessEnv) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   main(process.argv[2], process.env).catch((error) => {
-    const code = error instanceof AzureError || error instanceof GitHubError ? error.issue : "invalid";
+    const code =
+      error instanceof AzureError || error instanceof GitHubError || error instanceof ControlError
+        ? error.issue
+        : "invalid";
     const id = error instanceof AzureError || error instanceof GitHubError ? error.requestId : undefined;
     console.error("::error title=SQL app release::" + code + (id ? " · provider request " + id : ""));
     process.exitCode = 1;

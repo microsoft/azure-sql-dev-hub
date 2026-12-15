@@ -20,6 +20,7 @@ export interface AgentOperation {
     | "timed_out"
     | "cancelled";
   providerTaskId?: string;
+  submittedAt?: string;
   observedAt: string;
   retry: "none" | "reconcile" | "manual";
   source: "local" | "github";

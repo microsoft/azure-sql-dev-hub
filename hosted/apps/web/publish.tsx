@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { ExternalLink, GitCommitHorizontal } from "lucide-react";
 import { config } from "../config.ts";
+import { milestone } from "./diagnostics.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { type Intent } from "../../packages/github/auth.ts";
 import { repoUrl, sameOwner, operatorOf, selectedOwner } from "../../packages/github/api.ts";
@@ -88,6 +89,10 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
   const inspectFirst = first && ok && !connection.installation.create;
   const blocked = !!busy || !ok || draft.status === "memory" || modelError || draft.files !== files;
   const valid = allowed(name);
+  const reviewVisible = ok && changed && !project.task && !showImport && !compare;
+  useEffect(() => {
+    if (reviewVisible) milestone("saveReview");
+  }, [reviewVisible]);
   useEffect(() => {
     setTarget(undefined);
     setCompare(undefined);

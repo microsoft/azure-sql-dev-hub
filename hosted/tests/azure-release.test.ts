@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { controls, check } from "../packages/checks/controls.ts";
+import { administrator } from "../packages/azure/sql.ts";
 import { record } from "../packages/azure/arm.ts";
 import { authorize, revoke, prepareIdentity } from "../packages/azure/access.ts";
 import { approve, admissionKey, recheck, type History } from "../packages/azure/plan.ts";
@@ -111,7 +113,7 @@ test("end to end rehearsal requires sign-in, distinct identity, exact binary tra
   assert.equal(result.receipt.environment, "simulation");
   assert.equal(archive, grant.plan.archiveDigest);
   assert.equal(result.evidence.archiveDigest, archive);
-  assert.deepEqual(counts(), { approvals: 2, migrations: 1 });
+  assert.deepEqual(counts(), { approvals: 4, migrations: 1 });
   const auth = actions.indexOf("PUT " + paths.auth);
   const patch = actions.indexOf("PATCH " + paths.builder);
   const sql = actions.indexOf("PUT " + paths.admin);
@@ -302,4 +304,28 @@ test("recheck after provisioning blocks revoked approval, stale SHA, changed dat
   db.databaseId = result.evidence.databaseId;
   record(cloud.resources[paths.builder].systemData).createdAt = "2026-01-01T00:00:00Z";
   await assert.rejects(observe(arm, grant, result), issue("ownership"));
+});
+
+test("a pause before setup, admin elevation, build or activation prevents the next change and leaves cleanup available", async () => {
+  for (const stop of [1, 2, 3, 4]) {
+    const { arm, grant, execution, cloud, paths, counts } = await ready();
+    const { plan } = grant;
+    let count = 0;
+    await assert.rejects(
+      execute({
+        ...execution,
+        authorize: async () =>
+          check(controls(plan.digest, "stage", ++count === stop ? "deploy" : ""), plan.mode),
+      }),
+      /paused/,
+    );
+    assert.equal(count, stop);
+    assert.equal(counts().migrations, stop > 2 ? 1 : 0);
+    assert.equal(Object.keys(cloud.builder.uploads).length, stop === 4 ? 1 : 0);
+    assert.equal(Object.keys(cloud.builder.versions).length, 0);
+    if (stop > 1) assert.equal(await administrator(arm, plan), plan.owner);
+    else assert.equal(cloud.resources[paths.sql], undefined);
+    await revoke(arm, grant);
+    assert.equal(cloud.resources[paths.federation], undefined);
+  }
 });

@@ -114,7 +114,8 @@ export function Dialogs({ name }: { name: DialogName }) {
                   setConsent(e.target.checked);
                 }}
               />
-              Share these measurements for this page session
+              Share these measurements for this page session. This includes first preview and edit timings
+              plus future events. Times are rounded. Uncheck to stop sending new events.
             </label>
           ) : (
             <p>Usage reporting is off in this build.</p>

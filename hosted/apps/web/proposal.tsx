@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
+import { available } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
+import { milestone } from "./diagnostics.ts";
 import { useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
 import { CompareRevision } from "./github.tsx";
@@ -113,6 +115,7 @@ export function ProposalView({
     if (!candidate || !connection) return;
     void run("proposal", async (book) => {
       clear();
+      await available(config, "save");
       const newSha = await commitGenerated(connection, base, saved, op, candidate);
       const updated = await resolveProposal(connection, base, saved, op, candidate.proposal.number);
       requireThat(updated.proposal.headSha === newSha, "stale");
@@ -125,6 +128,7 @@ export function ProposalView({
     const success = await run("proposal", async (book) => {
       const next = await recordReview(connection, base, saved, op, candidate, candidate.proposal.headSha);
       await book.commit({ proposal: next });
+      if (current?.reviewedSha !== next.reviewedSha) milestone("prReviewed");
     });
     if (!success) clear();
   }

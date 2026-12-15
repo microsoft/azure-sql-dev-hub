@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isMetric, recorder } from "../packages/checks/events.ts";
+import { isMetric, recorder, durationBucket, productMetric, type Metric } from "../packages/checks/events.ts";
 import { request } from "../packages/preview-data/index.ts";
 import { starter } from "../scripts/starter.ts";
 import { getModel } from "../packages/compiler/model.ts";
@@ -25,6 +25,28 @@ test("keep diagnostics bounded and reject any extra dimension", () => {
     { build: "path/to/repo" },
   ])
     assert.ok(!isMetric({ ...metric, ...extra }));
+});
+
+test("only rounded durations and approved dimensions can leave the page", () => {
+  const sent: Metric[] = [];
+  const record = recorder(
+    "local",
+    (m) => sent.push(m),
+    () => 42,
+  );
+  for (const ms of [0, 1, 24, 51, 300, 750, 751, 1250, 10000, 85000, 299999, 3600010]) {
+    record.note("verificationJob", "pass", "none", ms);
+  }
+  assert.deepEqual(
+    sent.map((m) => m.durationMs),
+    [0, 10, 25, 100, 400, 750, 1000, 1500, 10000, 90000, 300000, 3600000],
+  );
+  assert.equal(record.records()[2].durationMs, 24);
+  for (const m of sent) {
+    assert.ok(isMetric(m));
+    assert.equal(durationBucket(m.durationMs), m.durationMs);
+    assert.deepEqual(productMetric(Object.assign({ repo: "private", elapsedMs: 123 }, m)), m);
+  }
 });
 
 test("draft undo groups continuous typing and discards redo on a branch", () => {

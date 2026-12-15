@@ -2,10 +2,11 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { AzureError } from "../../packages/azure/arm.ts";
 import { azureCause, azureFailure, useAzure } from "./azure-session.ts";
 import { currentRequest, initialOperation } from "../../packages/agent-handoff/request.ts";
+import { available, ControlError } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
 import { useWorkspace } from "./workspace.tsx";
 import { draftId, clearEdits, loadDraft } from "./storage.ts";
-import { note } from "./diagnostics.ts";
+import { milestone, note } from "./diagnostics.ts";
 import {
   journal,
   read,
@@ -44,6 +45,10 @@ type Failure = {
 };
 type Callback = Extract<ReturnFlow, { mode: "redirect" }>;
 const messages: Record<string, string> = {
+  paused:
+    "The site operator paused this action. You can inspect existing work, download a copy and check any active runs.",
+  unavailable: "Couldn’t check whether this action is enabled. Check your connection and try again.",
+  outdated: "This workspace version has changed. Download your draft, then reload to continue.",
   invalid: "Check the repository name and the files you are saving.",
   configuration:
     "This workspace has no working GitHub connection. Download a copy or contact the site owner.",
@@ -78,6 +83,7 @@ const messages: Record<string, string> = {
 };
 function failure(error: unknown): Failure {
   if (error instanceof AzureError) return azureFailure(error);
+  if (error instanceof ControlError) return { issue: error.issue, message: messages[error.issue] };
   if (error instanceof GitHubError || error instanceof AuthError || error instanceof JournalError) {
     return {
       issue: error.issue,
@@ -91,6 +97,12 @@ function failure(error: unknown): Failure {
 }
 const cause = (key: string): Cause => {
   switch (key) {
+    case "paused":
+      return "policy";
+    case "outdated":
+      return "stale";
+    case "unavailable":
+      return "unavailable";
     case "policy":
     case "stale":
     case "rate":
@@ -121,6 +133,7 @@ const cause = (key: string): Cause => {
 
 async function client(id: string, getGrant?: () => Promise<GitHubGrant>) {
   if (config.simulation && /^http:\/\/127\.0\.0\.1:\d+$/.test(location.origin)) {
+    await available(config, "github");
     const { newWorld, simulation, simulatedSlug } = await import("../../packages/rehearsal/github.ts");
     const key = "rehearsal:" + id;
     let { data, counter } = await read(key, newWorld());
@@ -146,6 +159,7 @@ export async function commitReviewed(
   const { saved, pending } = book.current();
   if (book.current().task || book.current().deployment) throw new GitHubError("policy");
   if (pending && pending.key !== intent.key) throw new JournalError("concurrent");
+  await available(config, "save");
   if (!pending) await book.commit({ pending: intent });
   const revision = await save(connection, base, saved, intent, async (pending) => book.commit({ pending }));
   const newRequest =
@@ -166,6 +180,8 @@ export async function commitReviewed(
     check: saved?.head === revision.head ? book.current().check : undefined,
     ...extra?.(revision),
   });
+  if (saved?.head !== revision.head) milestone("saved");
+  if (newRequest) milestone("taskCommitted");
   return revision;
 }
 
@@ -267,7 +283,13 @@ function useConnection(callback?: Callback) {
       setError(detail);
       note(
         action,
-        detail.issue === "cancel" ? "cancel" : detail.issue === "concurrent" ? "conflict" : "fail",
+        detail.issue === "cancel"
+          ? "cancel"
+          : detail.issue === "concurrent"
+            ? "conflict"
+            : detail.issue === "paused"
+              ? "blocked"
+              : "fail",
         e instanceof AzureError ? azureCause(e.issue) : cause(detail.issue),
         performance.now() - start,
       );
@@ -285,7 +307,9 @@ function useConnection(callback?: Callback) {
       }
       const { api, slug } = await client(
         id,
-        complete || (() => connect(config.githubClientId, id, intent, method, signal)),
+        complete ||
+          (() =>
+            connect(config.githubClientId, id, intent, method, signal, () => available(config, "github"))),
       );
       try {
         const owner = await api.user();

@@ -6,7 +6,9 @@ import { type Files } from "../../packages/contracts/index.ts";
 import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
 import { type Journal } from "./journal.ts";
+import { available } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
+import { jobResult } from "./diagnostics.ts";
 
 export const labels: Record<Run["result"], string> = {
   queued: "Waiting for a runner",
@@ -37,6 +39,7 @@ export function Terms({ checked, set }: { checked: boolean; set: (v: boolean) =>
 export async function beginCheck(connection: Connection, book: Journal, base: Files, saved: Revision) {
   const previous = book.current().check;
   if (previous && active(previous)) return;
+  await available(config, "verify");
   await dispatch(connection, base, saved, (check) => book.commit({ check }));
 }
 export function Verification({ saved, onNext }: { saved: Revision; onNext: () => void }) {
@@ -63,6 +66,7 @@ export function Verification({ saved, onNext }: { saved: Revision; onNext: () =>
             }
           : {}),
       });
+      jobResult(check, next);
     });
   }
   useEffect(() => {

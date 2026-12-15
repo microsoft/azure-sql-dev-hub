@@ -6,7 +6,16 @@ export interface GitHubGrant {
 }
 export type Intent = "publish" | "agent";
 export type AuthIssue =
-  "configuration" | "popup" | "cancel" | "denied" | "storage" | "state" | "network" | "expired" | "rate";
+  | "configuration"
+  | "paused"
+  | "popup"
+  | "cancel"
+  | "denied"
+  | "storage"
+  | "state"
+  | "network"
+  | "expired"
+  | "rate";
 export class AuthError extends Error {
   issue: AuthIssue;
   constructor(issue: AuthIssue) {
@@ -53,7 +62,11 @@ async function send(path: string, body: object, signal?: AbortSignal) {
       if (response.status === 429) throw new AuthError("rate");
       if (response.status === 401) throw new AuthError("expired");
       if (response.status === 403) throw new AuthError("state");
-      throw new AuthError(response.status === 503 ? "configuration" : "network");
+      if (response.status === 503) {
+        const payload = await response.json().catch(() => undefined);
+        throw new AuthError(payload?.error === "paused" ? "paused" : "configuration");
+      }
+      throw new AuthError("network");
     }
     return await response.json();
   } catch (error) {
@@ -119,8 +132,10 @@ export async function connect(
   intent: Intent,
   method: "popup" | "redirect",
   signal: AbortSignal,
+  beforeStart?: () => Promise<void>,
 ): Promise<GitHubGrant> {
   if (method === "redirect") {
+    await beforeStart?.();
     const { attempt, url } = await authorization(clientId, draft, intent, signal);
     try {
       sessionStorage.setItem(key, JSON.stringify(attempt));
@@ -136,6 +151,7 @@ export async function connect(
   popup.opener = null;
   let channel: BroadcastChannel | undefined;
   try {
+    await beforeStart?.();
     const { attempt, url } = await authorization(clientId, draft, intent, signal);
     if (signal.aborted || popup.closed) throw new AuthError("cancel");
     const inbox = new BroadcastChannel("github." + attempt.state);

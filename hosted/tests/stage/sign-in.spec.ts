@@ -1,3 +1,4 @@
+import { durationBucket, isMetric, type Metric } from "../../packages/checks/events.ts";
 import { entra } from "./entra.ts";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -35,6 +36,7 @@ for (const flow of ["popup", "redirect"])
       const identity = entra(web, failures);
       const app = simulation({ delay: 0 });
       const events: object[] = [];
+      const sent: Metric[] = [];
       let challenge = "",
         exchanges = 0,
         metrics = 0;
@@ -118,7 +120,19 @@ for (const flow of ["popup", "redirect"])
               : url.pathname.endsWith("/begin")
                 ? "begin"
                 : "exchange";
-          if (api === "metrics") metrics++;
+          if (api === "metrics") {
+            metrics++;
+            const event = r.postDataJSON();
+            if (
+              headers.referer ||
+              headers.authorization ||
+              headers.cookie ||
+              !isMetric(event) ||
+              durationBucket(event.durationMs) !== event.durationMs
+            )
+              return reject("unsafe metrics");
+            sent.push(event);
+          }
           const result = await handler(
             api,
             new Request(r.url(), { headers, method: r.method(), body: r.postData() }),
@@ -144,6 +158,7 @@ for (const flow of ["popup", "redirect"])
       await page.getByLabel("Business name").fill("Redacted example");
       await page.getByLabel("Business name").press("Enter");
       await expect(page.locator(".save-status")).toContainText("Saved in this browser");
+      await expect(page.locator("footer")).toContainText("Running on sample data");
       await button("Publish").click();
       await expect(page.getByRole("dialog")).not.toContainText("Simulation");
       await button(flow === "popup" ? "Connect GitHub" : "Sign in in this tab").click();
@@ -187,7 +202,25 @@ for (const flow of ["popup", "redirect"])
       await page.getByLabel("Share these measurements").check();
       await button("Close").click();
       await button("Project").click();
-      await expect.poll(() => metrics).toBeGreaterThan(0);
+      const actions = () => sent.map((m) => m.action);
+      const startup = flow === "popup" ? ["previewReady", "firstEdit", "firstEditReady"] : ["previewReady"];
+      await expect.poll(actions).toEqual(expect.arrayContaining([...startup, "consent", "project"]));
+      for (const name of startup) expect(actions().filter((a) => a === name)).toHaveLength(1);
+      for (const past of ["save", "auth", "edit", "verificationJob", "saved", "preflight", "subscriptions"])
+        expect(actions()).not.toContain(past);
+      await button("Diagnostics").click();
+      await page.getByLabel("Share these measurements").uncheck();
+      await button("Close").click();
+      await page.evaluate(() =>
+        window.dispatchEvent(new ErrorEvent("error", { message: "Redacted example" })),
+      );
+      await button("Diagnostics").click();
+      await expect(page.getByRole("dialog")).toContainText("workspaceError");
+      await page.getByLabel("Share these measurements").check();
+      await expect.poll(() => actions().filter((a) => a === "consent").length).toBe(2);
+      await page.getByLabel("Share these measurements").uncheck();
+      expect(actions()).not.toContain("workspaceError");
+      for (const name of startup) expect(actions().filter((a) => a === name)).toHaveLength(1);
       const stored = await page.evaluate(async () => {
         const db = await new Promise<IDBDatabase>((resolve) => {
           const request = indexedDB.open("azure-sql-work-v1");

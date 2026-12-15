@@ -110,7 +110,12 @@ export async function startTask(
   eligible(connection, repo, op);
   requireThat(approved && op.state === "prepared" && !op.providerTaskId, "policy");
   const request = await confirmRequest(connection, base, revision, op);
-  const pending = state(op, { state: "unconfirmed", source: "local", retry: "reconcile" });
+  const pending = state(op, {
+    state: "unconfirmed",
+    submittedAt: timestamp(),
+    source: "local",
+    retry: "reconcile",
+  });
   await remember(pending);
   requireThat((await head(api, repo)) === revision.head, "stale");
   let result: AgentOperation;

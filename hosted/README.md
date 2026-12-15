@@ -20,7 +20,7 @@ The first variant is `task-board/react-dab`. Browser capability does not change 
 
 Open [the local workspace](http://127.0.0.1:4173/) after starting both origins with `npm start`. The preview on port 4174 only accepts messages from the workspace. Leave both ports available. Change the business name and press Enter. Add Customer reference from Data, inspect its migration in Changes, edit a task, and try an invalid TSX change in Code. Undo it and download the project. A refresh restores your draft and resets sample rows. Another tab editing the same revision gets a separate local URL on a write conflict.
 
-The mobile workspace uses Preview, Properties, Data and Publish. Open Properties to reach the remaining tools. Clearing browser site data removes drafts. Download a ZIP before moving to a different browser or device. Do not put sensitive material in application source, sample data or task text.
+On a phone use Preview, Properties, Data and Publish. Open Workspace tools to reach code, project history, agent work and diagnostics. Clearing browser site data removes drafts. Download a ZIP before moving to a different browser or device. Do not put sensitive material in application source, sample data or task text.
 
 Use `npx playwright install chromium firefox webkit`, `npm run build` and `npm run test:browser` for the browser matrix. Playwright starts the loopback hosts if needed. Automated axe checks run in Chromium. They supplement manual keyboard, assistive technology and real-device review.
 
@@ -33,6 +33,10 @@ The public site offers the editor only when the site owner has set `sqlapp_works
 `npm run test:hub` exercises the generated site, including history, offline links, keyboard focus, phone controls and the launch URL. It can start the local servers as needed. To check a staged project site, supply its `HUB_REPOSITORY` containing `_site` and a loopback `HUB_URL` including the base path. Set `SITE_BASEURL` to that path when running the link checker.
 
 The versioned descriptor in `_data/sqlapp/browser.json` names the browser package and its [evidence](docs/task-board-react-dab-1.0.0.md). Disable it by setting its status to `disabled` and rebuilding the Hub. An empty workspace origin has the same effect. The v1 catalog and VS Code prompt remain available. Remove a compromised package at the editor origin as well.
+
+## Operation and recovery
+
+See [operations and recovery](docs/operations.md) for emergency pauses, log fields and queries, private evidence, incident handling and the limits of opt-in usage measurements. Test with synthetic input before enabling a service.
 
 ## Local release checks
 

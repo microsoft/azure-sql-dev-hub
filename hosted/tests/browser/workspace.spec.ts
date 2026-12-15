@@ -152,13 +152,29 @@ test("storage denial is visible and diagnostics exclude project data", async ({ 
   await launch(page);
   await expect(page.locator(".storage-alert")).toContainText("unavailable");
   await name(page, "Private marker 438");
+  await expect(page.locator("footer")).toContainText("Running on sample data");
+  await page.evaluate(() => {
+    for (let i = 0; i < 9; i++)
+      window.dispatchEvent(
+        new ErrorEvent("error", {
+          message: "Private marker 439",
+          filename: "https://example.org/private",
+          error: new Error("Private marker 440"),
+        }),
+      );
+  });
   await button(page, "Diagnostics").click();
   const downloading = page.waitForEvent("download");
   await button(page, "Download diagnostics").click();
   const diagnostics = readFileSync(await (await downloading).path(), "utf8");
   expect(diagnostics).not.toContain("Private marker");
   expect(diagnostics).not.toContain("http");
-  expect(JSON.parse(diagnostics).events.length).toBeGreaterThan(2);
+  const report = JSON.parse(diagnostics);
+  expect(report.simulation).toBe(true);
+  const actions = report.events.map((e: { action: string }) => e.action);
+  for (const name of ["previewReady", "firstEdit", "firstEditReady", "support"])
+    expect(actions.filter((a: string) => a === name)).toHaveLength(1);
+  expect(actions.filter((a: string) => a === "workspaceError")).toHaveLength(5);
 });
 
 test("phone canvas, properties, data and project navigation fit", async ({ page }) => {

@@ -29,6 +29,7 @@ test("Node Functions host enforces state and collects only bounded metrics", { t
     GITHUB_APP_CLIENT_ID: "Iv23SampleClient",
     GITHUB_APP_CLIENT_SECRET: marker,
     ENABLE_METRICS: "true",
+    PAUSED_OPERATIONS: "",
     BUILD_VERSION: "loopback",
     APPLICATIONINSIGHTS_CONNECTION_STRING: "",
     APPINSIGHTS_INSTRUMENTATIONKEY: "",
@@ -95,7 +96,17 @@ test("Node Functions host enforces state and collects only bounded metrics", { t
     const metric = { v: 1, build: "loopback", action: "open", result: "pass", durationMs: 25, cause: "none" };
     assert.equal((await post("metrics", metric)).status, 204);
     assert.equal((await post("metrics", { ...metric, personal: marker })).status, 400);
-    assert(!output.includes(marker) && !output.includes(pair.random) && !output.includes(state));
+    for (let i = 0; i < 60 && !output.includes('"metrics_rejected"'); i++) await delay(50);
+    const messages = Array.from(output.matchAll(/sql_workspace (\{[^\r\n]*\})/g), (m) => JSON.parse(m[1]));
+    assert.ok(messages.some((m) => m.action === "github_begin" && m.status === 200 && m.count === 1));
+    assert.ok(messages.some((m) => m.action === "github_exchange" && m.status === 403));
+    assert.ok(messages.some((m) => m.action === "metrics_rejected" && m.status === 400));
+    assert.deepEqual(
+      messages.find((m) => m.action === "open"),
+      metric,
+    );
+    for (const value of [marker, pair.random, pair.challenge, state, "fake_code_1234", "personal"])
+      assert(!output.includes(value));
   } finally {
     if (job.exitCode === null && !failed) {
       const closed = once(job, "exit");

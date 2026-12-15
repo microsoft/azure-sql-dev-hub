@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { isMetric, type Metric } from "../../../packages/checks/events.ts";
+import { isMetric, productMetric, durationBucket, type Metric } from "../../../packages/checks/events.ts";
 
 interface RequestData {
   method: string;
@@ -14,9 +14,20 @@ export interface Settings {
   secret: string;
   build: string;
   metrics: boolean;
+  pauseGitHub?: boolean;
 }
 type Route = "begin" | "exchange" | "metrics";
-type Event = Metric | { action: "github_begin" | "github_exchange"; status: number; elapsedMs: number };
+type Event =
+  | Metric
+  | {
+      v: 1;
+      action: "github_begin" | "github_exchange" | "metrics_rejected";
+      status: number;
+      cause: string;
+      build: string;
+      elapsedMs: number;
+      count: number;
+    };
 const cache = {
   "Cache-Control": "no-store, max-age=0",
   Pragma: "no-cache",
@@ -34,21 +45,29 @@ const digest = (data: string) => createHash("sha256").update(data).digest("base6
 const nonce = /^[A-Za-z0-9_-]{43}$/;
 const ttl = 10 * 60 * 1000;
 
-async function body(request: RequestData) {
+async function body(request: Pick<RequestData, "headers" | "body">, limit = 2048) {
   const length = request.headers.get("content-length");
-  if (length !== null && (!/^\d+$/.test(length) || Number(length) > 2048)) return null;
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > limit)) return null;
   const reader = request.body?.getReader();
   if (!reader) return null;
   const chunks: Uint8Array[] = [];
   let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value || (size += value.length) > 2048) {
-      await reader.cancel();
-      return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("timeout")), 5000);
+    });
+    while (true) {
+      const { done, value } = await Promise.race([reader.read(), timeout]);
+      if (done) break;
+      if (!value?.length || (size += value.length) > limit) throw new Error("size");
+      chunks.push(value);
     }
-    chunks.push(value);
+  } catch {
+    void reader.cancel().catch(() => {});
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
   const raw: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
   return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
@@ -69,9 +88,11 @@ export function gateway(
 ) {
   // Bound each worker's in-flight calls and per-minute intake. Operators should
   // also apply distributed abuse controls at the edge before a public rollout.
-  let minute = 0,
-    active = 0;
+  let minute = 0;
+  const active = { auth: 0, metrics: 0 };
+  const rejections = new Map<string, number>();
   const counts = { begin: 0, exchange: 0, metrics: 0 };
+  const build = /^[a-zA-Z0-9._-]{1,48}$/.test(settings.build) ? settings.build : "unknown";
   const { origin, appId, secret } = settings;
   let trusted = false;
   try {
@@ -87,20 +108,16 @@ export function gateway(
       return failed(403, "origin");
     if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json")
       return failed(415, "content");
+    if (route !== "metrics" && settings.pauseGitHub) return failed(503, "paused");
     if (route === "metrics" && !settings.metrics) return failed(404, "disabled");
     if (route !== "metrics" && (!/^[a-zA-Z0-9_.-]{10,80}$/.test(appId) || secret.length < 24))
       return failed(503, "configuration");
-    const current = Math.floor(now() / 60000);
-    if (current !== minute) {
-      minute = current;
-      counts.begin = counts.exchange = counts.metrics = 0;
-    }
-    if (++counts[route] > (route === "metrics" ? 6000 : 300) || active >= 32) return failed(429, "rate");
+    if (++counts[route] > (route === "metrics" ? 6000 : 300)) return failed(429, "rate");
     const input = await body(req).catch(() => null);
     if (!input) return failed(400, "invalid");
     if (route === "metrics") {
       if (!isMetric(input) || input.build !== settings.build) return failed(400, "invalid");
-      emit(input);
+      emit(productMetric(input));
       return result(204);
     }
     if (route === "begin") {
@@ -137,7 +154,6 @@ export function gateway(
       !timingSafeEqual(Buffer.from(mac), Buffer.from(signature(settings, stamp, random, digest(verifier))))
     )
       return failed(403, "state");
-    active++;
     try {
       const response = await requestGitHub("https://github.com/login/oauth/access_token", {
         method: "POST",
@@ -158,7 +174,7 @@ export function gateway(
         }),
       });
       if (!response.ok) return response.status === 429 ? failed(429, "rate") : failed(502, "provider");
-      const data = await response.json();
+      const data = await body(response, 16384);
       if (data?.error === "bad_verification_code") return failed(401, "expired");
       if (data?.error === "incorrect_client_credentials" || data?.error === "redirect_uri_mismatch")
         return failed(503, "configuration");
@@ -166,6 +182,7 @@ export function gateway(
         typeof data?.access_token !== "string" ||
         !/^[a-zA-Z0-9_.-]{20,2048}$/.test(data.access_token) ||
         data.token_type !== "bearer" ||
+        typeof data.expires_in !== "number" ||
         !Number.isInteger(data.expires_in) ||
         data.expires_in <= 60 ||
         data.expires_in > 28800
@@ -175,12 +192,16 @@ export function gateway(
       return result(200, { token: data.access_token, expiresIn: data.expires_in });
     } catch {
       return failed(502, "provider");
-    } finally {
-      active--;
     }
   }
   return async (route: Route, request: RequestData, log: (e: Event) => void = () => {}) => {
     const start = now();
+    const current = Math.floor(start / 60000);
+    if (current !== minute) {
+      minute = current;
+      counts.begin = counts.exchange = counts.metrics = 0;
+      rejections.clear();
+    }
     const emit = (event: Event) => {
       try {
         log(event);
@@ -188,12 +209,50 @@ export function gateway(
         /* Do not interrupt a successful exchange. */
       }
     };
-    const reply = await handle(route, request, emit).catch(() => failed(500, "internal"));
-    if (route !== "metrics" && reply.status !== 429 && reply.status !== 403)
+    // Reserve synchronously, before even the first body chunk. Metrics have a
+    // separate pool so they cannot consume sign-in capacity.
+    const pool = route === "metrics" ? "metrics" : "auth";
+    const reply =
+      active[pool] >= (pool === "auth" ? 32 : 8)
+        ? failed(429, "rate")
+        : await (async () => {
+            active[pool]++;
+            try {
+              return await handle(route, request, emit);
+            } catch {
+              return failed(500, "internal");
+            } finally {
+              active[pool]--;
+            }
+          })();
+    if (route === "metrics" && (reply.status === 204 || !settings.metrics)) return reply;
+    // Only internal error categories produced above, never caller or provider
+    // values. Bound noisy rejection logging to a few records per worker minute.
+    const cause = reply.status < 400 ? "none" : String(reply.jsonBody?.error || "internal");
+    const noisy =
+      reply.status === 403 ||
+      reply.status === 429 ||
+      route === "metrics" ||
+      cause === "paused" ||
+      cause === "configuration" ||
+      cause === "content" ||
+      cause === "method";
+    let count = 1;
+    if (noisy) {
+      const key = route + "/" + cause;
+      count = (rejections.get(key) || 0) + 1;
+      rejections.set(key, count);
+    }
+    if (!noisy || [1, 10, 100, 1000, 10000].includes(count))
       emit({
-        action: route === "begin" ? "github_begin" : "github_exchange",
+        v: 1,
+        action:
+          route === "begin" ? "github_begin" : route === "exchange" ? "github_exchange" : "metrics_rejected",
         status: reply.status,
-        elapsedMs: Math.max(0, now() - start),
+        cause,
+        build,
+        count,
+        elapsedMs: durationBucket(Math.max(0, now() - start)),
       });
     return reply;
   };

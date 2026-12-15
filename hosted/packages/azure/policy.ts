@@ -51,6 +51,7 @@ export interface Pilot {
   reviewerId: string;
   sqlRegions: string[];
   uploadOrigin: string;
+  workspace: string;
   appDomain: string;
   setupRole: string;
   updateRole: string;
@@ -111,8 +112,13 @@ export async function policyHash(policy: Pilot, repo: Repo, target: Target) {
     "binding",
   );
   const origin = new URL(policy.uploadOrigin);
+  const workspace = new URL(policy.workspace);
   ensure(
-    origin.origin === policy.uploadOrigin &&
+    workspace.origin === policy.workspace &&
+      workspace.protocol === "https:" &&
+      !workspace.port &&
+      workspace.origin !== origin.origin &&
+      origin.origin === policy.uploadOrigin &&
       origin.protocol === "https:" &&
       !origin.port &&
       /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(policy.appDomain),
@@ -124,6 +130,7 @@ export async function policyHash(policy: Pilot, repo: Repo, target: Target) {
   } else
     ensure(
       policy.mode === "simulation" &&
+        workspace.hostname.endsWith(".invalid") &&
         origin.hostname.endsWith(".invalid") &&
         policy.appDomain.endsWith(".invalid"),
       "binding",

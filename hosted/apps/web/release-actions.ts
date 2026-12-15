@@ -11,7 +11,8 @@ import { type Phase } from "../../packages/azure/release.ts";
 import type { Action } from "../../packages/checks/events.ts";
 import { policyFor, type Selection } from "./azure-target.ts";
 import { type Environment, type Journal } from "./journal.ts";
-import { note } from "./diagnostics.ts";
+import { jobResult, milestone, note } from "./diagnostics.ts";
+import { available } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
 
 export interface Accounts {
@@ -37,7 +38,11 @@ async function prepare(book: Journal, { base, connection, azure }: Accounts) {
   ensure(policy, "binding");
   const context: Owner = { base, connection, policy, arm: azure.arm, revision: saved };
   const job = await openOperation(context, deployment, {
-    remember: async (deployment) => book.commit({ deployment }),
+    remember: async (deployment) => {
+      const prior = book.current().deployment?.run;
+      await book.commit({ deployment });
+      jobResult(prior, deployment.run);
+    },
     started: (action) => note(action, "start"),
   });
   return { job, context };
@@ -76,9 +81,11 @@ export async function launch(
   if (rollback) ensure(history.rollback, "history");
   else delete history.rollback;
   const plan = await approve({ base, revision: saved, verify: checked, policy, history }, discovery, consent);
+  await available(config, plan.mode);
   await checkRole(azure.arm, { repo: saved.repo, policy, plan });
   // Keep enough information to resume without replaying an uncertain write.
   await book.commit({ deployment: begin(plan, ledger) });
+  milestone("deployApproved");
   const { job } = await prepare(book, accounts);
   await job.launch();
 }
@@ -91,6 +98,7 @@ export async function act(
   const { job, context } = await prepare(book, accounts);
   switch (command) {
     case "deploy":
+      await available(config, job.current().plan.mode);
       await job.launch();
       return;
     case "revoke":
@@ -113,6 +121,7 @@ export async function act(
       const { rehearse } = await import("../../packages/rehearsal/release.ts");
       const status = await job.refresh();
       ensure(active(status), "operation");
+      await available(config, job.current().plan.mode);
       await rehearse(context, job.current(), async (phase) => {
         await job.phase(phase);
         note(phaseEvents[phase], "simulated");
@@ -125,5 +134,6 @@ export async function act(
   if (!release) return;
   const environment = { release, confirmedAt: new Date().toISOString() };
   await book.commit({ deployment: undefined, environment, interrupted: undefined, inventory: undefined });
+  milestone("activeRelease", Date.now() - Date.parse(release.plan.createdAt));
   return environment;
 }
