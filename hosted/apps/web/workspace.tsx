@@ -31,6 +31,7 @@ export type DialogName =
   | "types"
   | "discard"
   | "reset"
+  | "recorded"
   | "desktop"
   | "codespaces"
   | "diagnostics"

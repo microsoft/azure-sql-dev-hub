@@ -34,6 +34,8 @@ export const steps = {
   starterReviewed: ["github", "Review starter update"],
   starterUpdated: ["github", "Update starter"],
   desktopExport: ["storage", "Download saved project"],
+  releaseSource: ["github", "Read recorded app source"],
+  releaseExport: ["storage", "Download recorded app"],
   zipReview: ["storage", "Inspect project ZIP"],
   draftRestored: ["storage", "Restore draft"],
   draftList: ["storage", "Find drafts"],

@@ -9,6 +9,7 @@ import { RestoreProject } from "./restore.tsx";
 import { TypeReview } from "./types.tsx";
 import { Repair, ReviewBinding } from "./repair.tsx";
 import { Agent } from "./agent.tsx";
+import { RecordedApp } from "./recorded.tsx";
 import { ContinueProject } from "./desktop.tsx";
 import { Manage } from "./manage.tsx";
 import { Publish } from "./publish.tsx";
@@ -20,6 +21,7 @@ export function Dialogs({ name }: { name: DialogName }) {
   if (name === "drafts") return <Drafts />;
   if (name === "new" || name === "copy") return <NewDraft copy={name === "copy"} />;
   if (name === "examples") return <Examples />;
+  if (name === "recorded") return <RecordedApp />;
   if (name === "restore") return <RestoreProject />;
   if (name === "repair") return <Repair />;
   if (name === "binding") return <ReviewBinding />;

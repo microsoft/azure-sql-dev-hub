@@ -2,7 +2,7 @@ import { CheckCircle2, Cloud, Database, History } from "lucide-react";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { withTaskDocuments } from "../../packages/github/source.ts";
 import { overdue, reviewDate } from "./review-date.ts";
-import { config } from "../config.ts";
+import { config, githubEnabled } from "../config.ts";
 import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
 import { Region } from "./azure.tsx";
@@ -123,10 +123,17 @@ export function ProjectRelease() {
                 </div>
               )}
               {!original && (
-                <p>
-                  The saved commit <code>{saved.head.slice(0, 10)}</code> differs from the last recorded
-                  deployment <code>{release.receipt.sha.slice(0, 10)}</code>.
-                </p>
+                <div className="line">
+                  <p>
+                    The saved commit <code>{saved.head.slice(0, 10)}</code> differs from the last recorded
+                    deployment <code>{release.receipt.sha.slice(0, 10)}</code>.
+                  </p>
+                  {githubEnabled && (
+                    <button className="link push" onClick={() => show("recorded")}>
+                      Compare with recorded app
+                    </button>
+                  )}
+                </div>
               )}
               {proposal && (
                 <button className="link" onClick={() => show("agent")}>

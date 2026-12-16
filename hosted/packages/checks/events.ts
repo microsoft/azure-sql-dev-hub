@@ -22,6 +22,8 @@ const actions = [
   "starterReviewed",
   "starterUpdated",
   "desktopExport",
+  "releaseSource",
+  "releaseExport",
   "zipReview",
   "draftRestored",
   "draftList",

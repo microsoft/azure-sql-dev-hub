@@ -133,6 +133,19 @@ The browser checks the task card, form and header when you edit their source. Th
 
 On **Project**, open **Continue in VS Code**. **Download project** contains your current draft. **Download saved revision** includes the approved brief and task records exactly as saved, even if you kept editing the draft. A matching deployment receipt can be included explicitly. The workspace checks repository ID, commit and SHA-256 source digest first. Keep the receipt out of version control. In the matching MS SQL preview, open the freshly extracted folder and choose **Compare extracted files** before installing packages. The extension checks the saved bytes against the local receipt in Restricted Mode. Check the workflow and active Azure state separately.
 
+### Compare the saved project with the recorded app
+
+On **Project**, look for the two commits under the test environment. A new save or a restore can put GitHub ahead of the app in your last deployment receipt.
+
+1. Choose **Compare with recorded app**. Check the repository and both commits. Reconnect the original GitHub account if needed.
+2. Choose **Read recorded commit**. The workspace checks access and reads that exact commit from the selected private repository. The files must match the receipt and a recognized starter. The workspace never runs them as part of this check.
+3. Pick a changed file to compare. Removed lines come from the recorded app and added lines from the saved revision. Local edits stay separate.
+4. Choose **Download recorded app** for its source. Include the receipt only if you want its repository and run IDs in this ZIP. Open the newer saved ZIP and the recorded app in separate folders. A restore can leave the database on a newer schema. Check current releases and migrations before applying SQL.
+
+A local receipt identifies a previous action. Use **Manage resources** to check whether the environment still exists and which version is active. Closing the comparison discards the retrieved files from that view. The next inspection reads them again.
+
+### Open a Codespace
+
 **Open in Codespaces** reviews GitHub's [default branch link](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/setting-up-your-repository/facilitating-quick-creation-and-resumption-of-codespaces). Check the branch, actual commit, access and costs before creating a Codespace. Simulation offers no live link. In either environment follow the [starter guide](templates/task-board/react-dab/README.md) to use the in-memory preview or `npm run dev:sql` with a real disposable SQL Server database and a simulated owner. Stop the session from the terminal. Keep all ports private.
 
 For cross-repository verification build both origins, install Playwright and run this from `hosted/`.

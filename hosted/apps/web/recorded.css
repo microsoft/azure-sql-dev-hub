@@ -1,0 +1,20 @@
+.recorded-source,
+.recorded-source :is(.line, .stack, .panel, label, .diff) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.recorded-source select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 6px;
+  text-overflow: ellipsis;
+}
+.recorded-source button {
+  max-width: 100%;
+  white-space: normal;
+}
+.recorded-source .diff pre {
+  max-height: 40vh;
+  overflow: auto;
+}

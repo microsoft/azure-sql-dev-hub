@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Modal, useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
-import { config } from "../config.ts";
+import { config, githubEnabled } from "../config.ts";
 import { download, note } from "./diagnostics.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { withTaskDocuments } from "../../packages/github/source.ts";
@@ -124,7 +124,12 @@ export function ContinueProject({ hosted }: { hosted: boolean }) {
                   </p>
                 )}
                 {receipt && !same && (
-                  <p>The deployment receipt belongs to another revision and will stay out of this ZIP.</p>
+                  <>
+                    <p>The deployment receipt belongs to another revision and will stay out of this ZIP.</p>
+                    {githubEnabled && receipt.sha !== saved.head && (
+                      <button onClick={() => show("recorded")}>Compare with recorded app</button>
+                    )}
+                  </>
                 )}
                 <button onClick={desktop} disabled={exporting}>
                   Download saved revision

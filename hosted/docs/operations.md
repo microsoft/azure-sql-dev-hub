@@ -93,6 +93,14 @@ In **Recover source**, download the current draft before replacing files. Check 
 
 Only the latest draft goes into the ordinary project download. A separate copy of previously rendered editable source may be present in this browser while the new preview is pending, paused or broken. It can be unavailable after a starter update, a storage failure or an edit before the first render. With an unsaved warning, keep the tab open and download the current code before closing or clearing storage. **Remove local copy** removes both from that draft. A different tab with unsaved edits can create a separate draft when it saves. Never collect the browser database for support.
 
+## Compare a prior deployment with saved work
+
+When the recorded app differs from the saved revision, the owner can [compare the two commits](../README.md#compare-the-saved-project-with-the-recorded-app). This comparison uses the receipt on the device and the GitHub App session. No Azure access, deployment operation or branch change is involved.
+
+- If **Read recorded commit** is unavailable, check the current account and the GitHub App installation for the saved repository. Reconnect as the original operator. The site must allow GitHub access.
+- On failure check repository visibility, authorization, the commit listed in the receipt and any changes to the default branch name. An unavailable commit, unrecognized protected source, flagged text or different digest stops the download. Never substitute the branch head for the requested commit.
+- `releaseSource` covers the explicit read and checks. `releaseExport` covers ZIP preparation. As with any download, the browser can decline a file after preparation. Neither event includes repository details, digests, file names, IDs or contents. A matching receipt does not confirm the current running version.
+
 ## When the editor warns about a credential
 
 Check the file and line shown in **Publish** or **Export**. The browser checks editable text, model labels and briefs locally for common pastes such as private key headers, bearer tokens, credential assignments and signed URL parameters. A warning blocks a new save of those files. Agent text must pass review before copying or submitting a task. The checks do not prove a project is safe to share. Inspect the actual files, private history and pending changes separately.

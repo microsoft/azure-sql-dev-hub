@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { sites } from "./origins.ts";
 import { readFileSync } from "node:fs";
 import { downloadBoard, verifyDesktopProject } from "./desktop.ts";
@@ -256,6 +257,99 @@ test("an additive migration retains newer columns when the previous app is resto
     activeAppVersionId: before.receipt.activeAppVersionId,
     previousAppVersionId: after.receipt.activeAppVersionId,
   });
+});
+
+test("compare a previous release, recover an offline read and export only its verified source", async ({
+  page,
+}) => {
+  await verified(page);
+  await target(page);
+  await authorize(page);
+  await approve(page);
+  const initial = await proof(page);
+  await button(page, "Back to workspace").click();
+  await button(page, "Design").click();
+  const business = page.getByLabel("Business name");
+  await business.fill("Next saved board");
+  await business.press("Enter");
+  await button(page, "Publish").click();
+  await expect(dialog(page)).toContainText("The saved revision is unchanged");
+  await button(page, "Save changes to GitHub").click();
+  await expect(dialog(page)).toContainText("This draft matches the saved source.");
+  await button(page, "Back to workspace").click();
+  const newer = await proof(page);
+  expect(newer.head).not.toEqual(initial.head);
+  expect(newer.receipt).toEqual(initial.receipt);
+  await page.reload();
+  await expect(business).toHaveValue("Next saved board");
+  await business.fill("More local changes");
+  await business.press("Enter");
+  await button(page, "Project").click();
+  await button(page, "Compare with recorded app").click();
+  const compare = dialog(page);
+  const read = compare.getByRole("button", { name: "Read recorded commit" });
+  await expect(read).toBeDisabled();
+  await expect(compare).toContainText(initial.head.slice(0, 12));
+  await expect(compare).toContainText(newer.head.slice(0, 12));
+  await expect(compare).not.toContainText("More local changes");
+  await button(page, "Connect demo account").click();
+  await expect(read).toBeEnabled();
+  await page.route("**/controls.json", (route) => route.abort(), { times: 1 });
+  await read.click();
+  await expect(compare.getByRole("alert")).toContainText("Couldn’t check whether");
+  await expect(button(page, "Download recorded app")).toHaveCount(0);
+  await read.click();
+  await expect(compare.getByRole("heading", { name: "Files match the deployment receipt" })).toBeFocused();
+  await expect(compare.locator(".diff")).toContainText("Next saved board");
+  await expect(compare).not.toContainText("More local changes");
+  await compare.getByLabel("Changed file").selectOption("dab/ui/src/generated/model.ts");
+  await expect(compare.locator(".diff")).toContainText("dab");
+  const include = compare.getByLabel(/Include the simulated receipt/);
+  await expect(include).not.toBeChecked();
+  const original = await downloadBoard(page, "Download recorded app");
+  expect(original["model/app.json"]).not.toContain("Next saved board");
+  expect(original[".azuresql/receipt.json"]).toBeUndefined();
+  await include.check();
+  const receipt = await downloadBoard(page, "Download recorded app");
+  expect(receipt).toEqual({
+    ...original,
+    ".azuresql/receipt.json": JSON.stringify(initial.receipt, null, 2) + "\n",
+  });
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await fit(page);
+  if (page.context().browser()?.browserType().name() === "chromium") {
+    const results = await new AxeBuilder({ page })
+      .setLegacyMode()
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(results.violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
+  }
+  await page.keyboard.press("Escape");
+  await button(page, "Compare with recorded app").click();
+  await expect(read).toBeEnabled();
+  await expect(button(page, "Download recorded app")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect(await proof(page)).toEqual(newer);
+  await button(page, "Design").click();
+  await expect(business).toHaveValue("More local changes");
+  await button(page, "Workspace tools").click();
+  await button(page, "Diagnostics and privacy").click();
+  const ready = page.waitForEvent("download");
+  await button(page, "Download diagnostics").click();
+  const report = readFileSync(await (await ready).path(), "utf8");
+  expect(report).toContain("releaseSource");
+  expect(report).toContain("releaseExport");
+  for (const text of [
+    initial.head,
+    newer.head,
+    "More local changes",
+    "Next saved board",
+    "demo-owner",
+    ".azuresql/receipt.json",
+  ])
+    expect(report).not.toContain(text);
 });
 
 async function resource(page: Page, name: string, typed = false) {

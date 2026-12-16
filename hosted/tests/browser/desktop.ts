@@ -14,16 +14,33 @@ export async function downloadBoard(page: Page, button: string) {
   checkFiles(files);
   return files;
 }
-export async function verifyDesktopProject(files: Record<string, string>, directory: string) {
+export async function verifyDesktopProject(
+  files: Record<string, string>,
+  directory: string,
+  variant: "loans" | "soon" | "restored" = "loans",
+) {
+  checkFiles(files);
   const { [".azuresql/receipt.json"]: raw, ...source } = files;
   const record = parse("Receipt", JSON.parse(raw));
   expect(record.environment).toEqual("simulation");
   expect(await snapshotDigest(source)).toEqual(record.digest);
   expect(source[".gitignore"]).toContain(".azuresql/receipt.json");
-  expect(source["model/app.json"]).toContain("Equipment");
-  expect(source["db/migrations/0002_equipment.sql"]).toContain("ADD [equipment] nvarchar(80) NULL");
-  expect(source["dab/ui/src/components/LoanDesk.tsx"]).toContain("LoanEditor");
-  expect(source["tests/agent-loans.test.ts"]).toContain("stale edits fail");
+  if (variant === "loans") {
+    expect(source["model/app.json"]).toContain("Equipment");
+    expect(source["db/migrations/0002_equipment.sql"]).toContain("ADD [equipment] nvarchar(80) NULL");
+    expect(source["dab/ui/src/components/LoanDesk.tsx"]).toContain("LoanEditor");
+    expect(source["tests/agent-loans.test.ts"]).toContain("stale edits fail");
+  } else {
+    expect(JSON.parse(source["model/app.json"])).toMatchObject({
+      businessName: "Cedar workshop",
+      fields: [],
+    });
+    const updated = variant === "soon";
+    expect(Object.hasOwn(source, "dab/ui/src/components/dueSoon.ts")).toBe(updated);
+    expect(Object.hasOwn(source, "tests/agent-due-soon.test.ts")).toBe(updated);
+    expect(Object.keys(source).some((path) => path.startsWith(".azuresql/requests/"))).toBe(updated);
+    expect(record.previousAppVersionId).toBeTruthy();
+  }
   expect(source["scripts/dev.ts"]).toContain("developmentServer");
   expect(source[".devcontainer/devcontainer.json"]).toContain("5174");
   for (const [path, body] of Object.entries(files)) {
