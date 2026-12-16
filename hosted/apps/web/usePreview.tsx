@@ -17,6 +17,7 @@ export function usePreview(files: Files, title = "Sample app") {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [bundle, setBundle] = useState<Bundle>();
   const [rendered, setRendered] = useState<Files>();
+  const [shown, setShown] = useState<Bundle>();
   const [retry, setRetry] = useState(0);
   const bridge = useRef<ReturnType<typeof connect> | null>(null);
   const lastGood = useRef<Bundle | undefined>(undefined);
@@ -27,11 +28,20 @@ export function usePreview(files: Files, title = "Sample app") {
   current.current = files;
   const compiler = useRef<ReturnType<typeof createCompiler> | null>(null);
   const watchdog = useRef(0);
-  const restart = () => {
+  const detach = () => {
     compiler.current?.stop();
     bridge.current?.close();
+    window.clearTimeout(watchdog.current);
+    sent.current = undefined;
+    // Retain the source for recovery, but a fresh frame must confirm its
+    // own render. It must not start by executing a stale pending bundle.
+    setBundle(undefined);
+    setShown(undefined);
     setReady(false);
     setProblem(null);
+  };
+  const restart = () => {
+    detach();
     setFrameKey((i) => i + 1);
     setRetry((i) => i + 1);
     setSampleEdits(0);
@@ -81,6 +91,7 @@ export function usePreview(files: Files, title = "Sample app") {
 
   const load = (next: Bundle) => {
     sent.current = next;
+    setShown(undefined);
     bridge.current?.send({ v: 1, type: "load", buildId: ++sequence.current, css: next.css, js: next.js });
     window.clearTimeout(watchdog.current);
     watchdog.current = window.setTimeout(() => {
@@ -129,9 +140,10 @@ export function usePreview(files: Files, title = "Sample app") {
         setSampleEdits((n) => n + 1);
         break;
       case "rendered":
-        if (msg.buildId !== sequence.current) break;
+        if (msg.buildId !== sequence.current || !sent.current) break;
         window.clearTimeout(watchdog.current);
-        if (sent.current?.id === job.current.id && job.current.files === current.current) {
+        setShown(sent.current);
+        if (sent.current.id === job.current.id && job.current.files === current.current) {
           lastGood.current = sent.current;
           setRendered(job.current.files);
           setProblem(null);
@@ -140,10 +152,13 @@ export function usePreview(files: Files, title = "Sample app") {
         break;
       case "error": {
         window.clearTimeout(watchdog.current);
+        setShown(undefined);
         setProblem({ file: msg.file, line: msg.line, column: msg.column, message: msg.message });
         note("render", "fail", "runtime");
         const previous = lastGood.current;
-        if (previous && previous !== sent.current) {
+        const failed = sent.current;
+        sent.current = undefined;
+        if (previous && failed && previous !== failed) {
           // Use a new monotonic wire ID for the fallback. This is a stale
           // display and cannot satisfy checks for the failed revision.
           setBundle(previous);
@@ -163,10 +178,7 @@ export function usePreview(files: Files, title = "Sample app") {
   }
   function pause() {
     if (!paused) {
-      compiler.current?.stop();
-      window.clearTimeout(watchdog.current);
-      bridge.current?.close();
-      setReady(false);
+      detach();
       setPaused(true);
     } else {
       setPaused(false);
@@ -187,11 +199,15 @@ export function usePreview(files: Files, title = "Sample app") {
       src={config.preview + "/"}
       onLoad={(event) => {
         bridge.current?.close();
+        window.clearTimeout(watchdog.current);
+        sent.current = undefined;
+        setReady(false);
+        setShown(undefined);
         bridge.current = connect(event.currentTarget, mode, receive);
       }}
     />
   );
-  const healthy = ready && rendered === files && !problem && !paused;
+  const healthy = ready && !!shown && shown === lastGood.current && rendered === files && !problem && !paused;
   return {
     frame,
     mode,
@@ -207,7 +223,8 @@ export function usePreview(files: Files, title = "Sample app") {
     pause,
     restart,
     healthy,
-    hasPreview: !!rendered,
+    lastRendered: rendered,
+    hasPreview: !!shown,
     loading: !paused && !problem && !healthy,
   };
 }

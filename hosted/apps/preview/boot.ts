@@ -6,6 +6,9 @@ let mode: Mode = "interact";
 let challenge: string | undefined;
 let port: MessagePort | undefined;
 let lastBuild = 0;
+let attempt = 0;
+let failed = false;
+let observer: MutationObserver | undefined;
 let saved: Extract<PreviewMessage, { type: "load" }> | undefined;
 
 function send(message: PreviewMessage) {
@@ -56,6 +59,9 @@ function setMode(next: Mode) {
 }
 
 function problem(reason: unknown) {
+  if (failed) return;
+  failed = true;
+  observer?.disconnect();
   const text = reason instanceof Error ? reason.message : "The preview stopped.";
   send({ v: 1, type: "error", message: text.slice(0, 400), file: "", line: 0, column: 0 });
 }
@@ -70,6 +76,9 @@ async function load(input: Extract<PreviewMessage, { type: "load" }>, reset = fa
   const { buildId, js, css } = input;
   if (buildId < lastBuild) return;
   lastBuild = buildId;
+  const run = ++attempt;
+  failed = false;
+  observer?.disconnect();
   const url = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
   try {
     const app = window as Window & { unmountBoard?: () => void; boardSample?: unknown };
@@ -80,10 +89,11 @@ async function load(input: Extract<PreviewMessage, { type: "load" }>, reset = fa
     document.body.replaceChildren(root);
     appStyle.textContent = css;
     await import(url);
+    if (run !== attempt || failed) return;
     // Animation frames are suspended for hidden iframes, for example while
     // editing the data model. Observe the mount itself instead.
     const complete = () => {
-      if (buildId !== lastBuild) return;
+      if (run !== attempt || failed) return;
       if (!root.childElementCount) {
         problem(new Error("The app rendered an empty screen."));
         return;
@@ -93,14 +103,15 @@ async function load(input: Extract<PreviewMessage, { type: "load" }>, reset = fa
     };
     if (root.childElementCount) complete();
     else {
-      const observer = new MutationObserver(() => {
-        observer.disconnect();
+      const pending = new MutationObserver(() => {
+        pending.disconnect();
         complete();
       });
-      observer.observe(root, { childList: true });
+      observer = pending;
+      pending.observe(root, { childList: true });
     }
   } catch (error) {
-    problem(error);
+    if (run === attempt) problem(error);
   } finally {
     URL.revokeObjectURL(url);
   }

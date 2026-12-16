@@ -19,7 +19,7 @@ import { archive, changedPaths, verifyPackage } from "../../packages/contracts/i
 import type { Files, ModelOp } from "../../packages/contracts/index.ts";
 import { available, ControlError } from "../../packages/checks/controls.ts";
 import { edits } from "../../packages/compiler/draft.ts";
-import { draftWriter, loadDraft, type Draft } from "./storage.ts";
+import { clearRecovery, draftWriter, loadDraft, type Draft } from "./storage.ts";
 import { usePreview } from "./usePreview.tsx";
 import { update } from "./history.ts";
 import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
@@ -106,9 +106,14 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     setName(model.businessName);
     document.title = model.businessName + " task board | SQL Developer Hub";
   }, [model.businessName]);
+  const lastPreview = preview.lastRendered ?? initial.recovery;
+  const recovery = lastPreview && lastPreview !== files ? lastPreview : undefined;
   useEffect(() => {
-    if (files !== writer.read().files) void writer.save(files);
-  }, [files, writer]);
+    if (files !== writer.read().files) void writer.save(files, recovery);
+  }, [files, writer, recovery]);
+  useEffect(() => {
+    if (preview.healthy && draft.files === files && draft.recovery) void clearRecovery(draft);
+  }, [draft, files, preview.healthy]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => toast(""), 4000);
@@ -221,6 +226,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     path: Object.hasOwn(files, path) ? path : cardPath,
     jump,
     draft,
+    recovery,
     navigate,
     code,
     operation,
@@ -401,6 +407,11 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
                         </button>
                       ) : (
                         <button onClick={preview.restart}>Restart preview</button>
+                      )}
+                      {(recovery || modified.length > 0) && (
+                        <button className="link" onClick={() => show("repair")}>
+                          Recover source
+                        </button>
                       )}
                       <button
                         className="link"

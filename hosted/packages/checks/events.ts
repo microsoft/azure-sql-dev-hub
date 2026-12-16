@@ -22,6 +22,8 @@ const actions = [
   "desktopExport",
   "zipReview",
   "draftRestored",
+  "previewBackup",
+  "previewRepair",
   "codespaces",
   "saved",
   "checksPassed",

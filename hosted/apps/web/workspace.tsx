@@ -19,6 +19,7 @@ export type DialogName =
   | "agent"
   | "examples"
   | "restore"
+  | "repair"
   | "discard"
   | "reset"
   | "desktop"
@@ -38,6 +39,7 @@ export interface Work {
   path: string;
   jump: number;
   draft: Draft;
+  recovery?: Files;
   navigate: (tab: Tab) => void;
   code: (path: string, line?: number) => void;
   edit: (path: string, text: string) => void;

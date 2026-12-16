@@ -44,6 +44,7 @@ The browser checks before launch and sensitive actions. A read failure, redirect
 `packages/checks/events.ts` is the usage schema. Both sender and gateway allow only `v`, `action`, `result`, `cause`, `durationMs` and `build`. Timings are rounded up to a fixed bound and capped at one hour. Untrusted metrics are unsuitable for billing, authorization or audit. Anyone can fabricate a request. No shared identifier supports unique-user counts, precise conversion or attribution across sessions.
 
 - `previewReady`, `firstEdit` and `firstEditReady` measure elapsed time since page navigation. The latter includes time spent deciding what to change. Check `compile` and `render` separately.
+- `previewBackup` reports a discarded invalid copy, a retry without the spare copy under storage pressure, or unavailable cleanup. `previewRepair` records an accepted source restoration. Check the next `render` for the outcome. Both actions omit paths, errors, code and draft IDs. A preview confirms only that the sample mounted.
 - `zipReview` reports a local archive check. `draftRestored` counts only the separate draft write. Neither event carries a file name, path, contents, receipt or draft ID. On a failed write, preserve the ZIP, check browser storage and try again.
 - `saveReview`, `saved`, `taskCommitted`, `taskHandoff`, `taskSubmitted`, `prReviewed` and `prMerged` separate the visible choices and confirmed outcomes. A handoff records preparation only. A merged proposal is counted when imported.
 - `prSearch` and `prActivity` measure on-demand reads. A successful read can return no matches, no runs or partial visibility. It conveys no approval or deployment result. Diagnostics omit the search text, pull request, commit, users, review decisions and links.
@@ -52,6 +53,12 @@ The browser checks before launch and sensitive actions. A read failure, redirect
 - `exampleReview` records whether the workspace could prepare and validate a built-in change. `exampleApplied` records a local edit after the preview loads. These events omit the selected example, file paths, sample values and task text. Neither proves that SQL ran.
 - `reviewEvent` counts a calendar download request. It carries no date or project reference. Only the owner can import the file or choose an alert.
 - Treat `fail`, `cancel`, `blocked` and `conflict` independently. Keep `simulated` separate. A successful refresh, disconnection or stop-tracking request says nothing about the underlying cloud job.
+
+## Help someone recover an edit
+
+In **Recover source**, download the current draft before replacing files. Check the differences and restore the affected file first. Verify regenerated migrations when restoring the model. If multiple edits depend on each other, review **Entire draft**. Use **Undo** in the same tab to reverse a repair. **Restart preview** retries the current source after a worker or host failure.
+
+Only the latest draft goes into the ordinary project download. A separate copy of previously rendered editable source may be present in this browser while the new preview is pending, paused or broken. It can be unavailable after a starter update, a storage failure or an edit before the first render. With an unsaved warning, keep the tab open and download the current code before closing or clearing storage. **Remove local copy** removes both from that draft. A different tab with unsaved edits can create a separate draft when it saves. Never collect the browser database for support.
 
 ## Inspect the service
 

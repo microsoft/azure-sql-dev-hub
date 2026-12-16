@@ -5,6 +5,7 @@ import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagno
 import { setDraftId } from "./storage.ts";
 import { Examples } from "./examples.tsx";
 import { RestoreProject } from "./restore.tsx";
+import { Repair } from "./repair.tsx";
 import { Agent } from "./agent.tsx";
 import { ContinueProject } from "./desktop.tsx";
 import { Manage } from "./manage.tsx";
@@ -16,6 +17,7 @@ export function Dialogs({ name }: { name: DialogName }) {
   const close = () => show(null);
   if (name === "examples") return <Examples />;
   if (name === "restore") return <RestoreProject />;
+  if (name === "repair") return <Repair />;
   if (name === "tools")
     return (
       <Modal title="Workspace tools" close={close}>

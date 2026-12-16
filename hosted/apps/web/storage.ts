@@ -2,17 +2,21 @@ import { release, type Files } from "../../packages/contracts/index.ts";
 import { checkFiles } from "../../packages/contracts/integrity.ts";
 import { edits, rebuildDraft } from "../../packages/compiler/draft.ts";
 import { note } from "./diagnostics.ts";
+import { config } from "../config.ts";
+import { modelPath, editable } from "../../packages/compiler/model.ts";
 
 export interface Draft {
   id: string;
   revision: number;
   files: Files;
+  recovery?: Files;
   status: "saved" | "memory" | "conflict";
 }
 interface Stored {
   release: string;
   revision: number;
   edits: Files;
+  recovery?: { starterHash: string; edits: Files };
   cleared?: true;
 }
 const store = "drafts";
@@ -69,6 +73,53 @@ export async function addDraft(files: Files) {
   }
 }
 
+function recoveryFiles(base: Files, record: Stored): Files | undefined {
+  const copy = record.recovery;
+  if (record.cleared || !copy || copy.starterHash !== config.starterHash) return;
+  try {
+    checkFiles(copy.edits);
+    if (!Object.hasOwn(copy.edits, modelPath) || !Object.keys(copy.edits).every(editable)) return;
+    return rebuildDraft(base, copy.edits);
+  } catch {
+    note("previewBackup", "fail", "invalid");
+    return;
+  }
+}
+
+// A successful render retires the previous source. This housekeeping write
+// must never advance a revision, revive a deletion or touch another tab's edit.
+export async function clearRecovery(draft: Draft) {
+  if (!draft.recovery || draft.status === "memory") return;
+  let db: IDBDatabase | undefined;
+  try {
+    db = await open();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db!.transaction(store, "readwrite");
+      const table = tx.objectStore(store);
+      const read = table.get(draft.id);
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      read.onsuccess = () => {
+        const record = read.result as Stored | undefined;
+        if (
+          record &&
+          !record.cleared &&
+          record.release === release &&
+          record.revision === draft.revision &&
+          record.recovery?.starterHash === config.starterHash
+        ) {
+          delete record.recovery;
+          table.put(record, draft.id);
+        }
+      };
+    });
+  } catch {
+    note("previewBackup", "fail", "unavailable");
+  } finally {
+    db?.close();
+  }
+}
+
 export async function loadDraft(base: Files): Promise<Draft> {
   const id = draftId();
   let db: IDBDatabase | undefined;
@@ -87,6 +138,7 @@ export async function loadDraft(base: Files): Promise<Draft> {
       id,
       revision: record.revision,
       files: record.cleared === true ? base : restore(base, record.edits),
+      recovery: recoveryFiles(base, record),
       status: "saved",
     };
   } catch {
@@ -114,7 +166,17 @@ async function write(draft: Draft): Promise<Draft> {
         const fork = (previous?.revision ?? 0) !== draft.revision;
         const id = fork ? crypto.randomUUID() : draft.id;
         const revision = fork ? 1 : draft.revision + 1;
-        table.put({ release, revision, edits: edits(draft.files) }, id);
+        const record: Stored = { release, revision, edits: edits(draft.files) };
+        if (draft.recovery && draft.recovery !== draft.files)
+          record.recovery = { starterHash: config.starterHash, edits: edits(draft.recovery) };
+        try {
+          if (fork) table.add(record, id);
+          else table.put(record, id);
+        } catch (error) {
+          tx.abort();
+          reject(error);
+          return;
+        }
         result = {
           ...draft,
           id,
@@ -130,16 +192,21 @@ async function write(draft: Draft): Promise<Draft> {
 
 export function draftWriter(initial: Draft, report: (draft: Draft) => void) {
   let current = initial;
-  let pending: Files | undefined;
+  let pending: Pick<Draft, "files" | "recovery"> | undefined;
   let active: Promise<void> | undefined;
   const loop = async () => {
     while (pending) {
-      current = { ...current, files: pending };
+      current = { ...current, ...pending };
       pending = undefined;
       if (current.status !== "memory") {
         try {
           checkFiles(current.files);
-          const saved = await write(current);
+          const saved = await write(current).catch(async (error) => {
+            // A spare copy is optional. Preserve the newest edit first.
+            if (!current.recovery || error?.name !== "QuotaExceededError") throw error;
+            note("previewBackup", "fail", "quota");
+            return write({ ...current, recovery: undefined });
+          });
           if (saved.id !== current.id) {
             setDraftId(saved.id);
             note("draft", "conflict", "stale");
@@ -161,8 +228,8 @@ export function draftWriter(initial: Draft, report: (draft: Draft) => void) {
     return active.then(() => (pending ? flush() : undefined));
   }
   return {
-    save(files: Files) {
-      pending = files;
+    save(files: Files, recovery?: Files) {
+      pending = { files, recovery };
       return flush();
     },
     flush,

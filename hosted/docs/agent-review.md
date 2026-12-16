@@ -6,7 +6,7 @@ In **Design**, select a task card, the header or a task form and choose **Ask an
 
 Edit the task and its acceptance examples before review. Closing the dialog keeps your edits in this tab until reload. Choosing a different part offers **Use this suggestion** and **Undo example**. Review saves a recovery copy in this browser. Inspect the exact project files and brief before committing them to GitHub. A provider with repository access can read more than the selected file.
 
-A broken preview can still be committed to the default branch. To avoid that, download a copy and repair it first. Fix invalid model data in **Code** before saving.
+A broken preview can still be committed to the default branch. Before sharing it, choose **Recover source** and **Download current draft**. Review the file differences and restore just the failed file to keep unrelated edits. If the model is invalid, repair it in **Code** or review the regenerated SQL when restoring the model. Check the working preview and review the changes before saving.
 
 ## Try equipment loans without an account
 

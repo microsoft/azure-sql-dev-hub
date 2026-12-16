@@ -19,7 +19,11 @@ export function createCompiler(onResult: (result: Result) => void) {
   let latest = 0;
   function stop() {
     window.clearTimeout(timer);
-    worker?.terminate();
+    if (worker) {
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.terminate();
+    }
     worker = undefined;
   }
   function fail(message: string) {

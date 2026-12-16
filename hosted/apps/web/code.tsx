@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { diffLines } from "diff";
 import { LockKeyhole } from "lucide-react";
 import { useWorkspace, Modal } from "./workspace.tsx";
+import { useRemote } from "./remote.tsx";
 import { editable, uiRoot } from "../../packages/compiler/model.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
@@ -45,7 +46,9 @@ export function FilesPane() {
   );
 }
 export function Editor() {
-  const { base, files, preview, path, navigate, edit, code, show } = useWorkspace();
+  const { base, files, preview, path, navigate, edit, code, show, recovery, modified } = useWorkspace();
+  const { project } = useRemote();
+  const original = base[path] ?? project.saved?.files[path];
   const [plain, setPlain] = useState(() => innerWidth < 760);
   const [reset, setReset] = useState(false);
   const locked = !editable(path);
@@ -65,8 +68,15 @@ export function Editor() {
           <span>
             <LockKeyhole /> Read-only
           </span>
+        ) : original === undefined ? (
+          <span
+            className="caption"
+            title="This file was added to the draft. There is no original version to restore."
+          >
+            New file
+          </span>
         ) : (
-          <button className="ghost" disabled={files[path] === base[path]} onClick={() => setReset(true)}>
+          <button className="ghost" disabled={files[path] === original} onClick={() => setReset(true)}>
             Reset file
           </button>
         )}
@@ -91,6 +101,11 @@ export function Editor() {
       <div className="problems">
         <div className="line">
           <h3>Problems {preview.problem ? 1 : 0}</h3>
+          {preview.problem && (recovery || modified.length > 0) && (
+            <button className="link repair-phone" onClick={() => show("repair")}>
+              Recover source
+            </button>
+          )}
           {!locked && path.startsWith(uiRoot) && !preview.problem && (
             <button className="link" onClick={() => show("agent", { kind: "file", path })}>
               Ask about this file
@@ -112,15 +127,18 @@ export function Editor() {
           </p>
         )}
       </div>
-      {reset && (
+      {reset && original !== undefined && (
         <Modal title="Reset this file?" close={() => setReset(false)}>
-          <p>Replace your changes with the template version of {short(path)}. You can undo this change.</p>
+          <p>
+            Replace your changes with the {base[path] === undefined ? "last saved GitHub" : "template"}{" "}
+            version of {short(path)}. You can undo this change.
+          </p>
           <div className="actions">
             <button onClick={() => setReset(false)}>Cancel</button>
             <button
               className="primary"
               onClick={() => {
-                edit(path, base[path]);
+                edit(path, original);
                 setReset(false);
               }}
             >
@@ -148,7 +166,18 @@ export function FileDiff({
   return (
     <article className="diff" id={anchor ? "diff-" + path : undefined}>
       <h3>
-        <code>{path}</code>
+        <code>
+          {path.split("/").map((part, index) => (
+            <span key={index}>
+              {index > 0 && (
+                <>
+                  /<wbr />
+                </>
+              )}
+              {part}
+            </span>
+          ))}
+        </code>
       </h3>
       <pre tabIndex={0}>
         {parts

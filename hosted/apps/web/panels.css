@@ -575,3 +575,15 @@ textarea.text-editor {
   align-items: center;
   border-radius: 6px;
 }
+
+.repair {
+  overflow-wrap: anywhere;
+}
+.repair .diff pre {
+  max-height: min(35dvh, 320px);
+}
+@media (width > 740px) {
+  .problems button.repair-phone {
+    display: none;
+  }
+}
