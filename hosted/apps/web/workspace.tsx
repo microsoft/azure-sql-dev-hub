@@ -5,6 +5,7 @@ import type { Endpoint } from "../../packages/preview-data/index.ts";
 import type { Draft } from "./storage.ts";
 import type { useTypes } from "./useTypes.ts";
 import type { useBindings } from "./useBindings.ts";
+import type { Location } from "./find.ts";
 import type { Preview } from "./usePreview.tsx";
 import type { AgentTarget } from "./agent-context.ts";
 
@@ -46,11 +47,12 @@ export interface Work {
   types: ReturnType<typeof useTypes>;
   tab: Tab;
   path: string;
-  jump?: { path: string; line: number; column: number };
+  jump?: Location;
+  recent: string[];
   draft: Draft;
   recovery?: Files;
   navigate: (tab: Tab, api?: Endpoint) => void;
-  code: (path: string, line?: number, column?: number) => void;
+  code: (path: string, line?: number, column?: number, length?: number) => void;
   edit: (path: string, text: string) => void;
   operation: (op: ModelOp, key?: string) => void;
   replace: (value: Files, key?: string) => void;

@@ -46,6 +46,14 @@ Choose **Drafts** in the footer or **Browse local drafts** in Project or Workspa
 
 A draft link identifies local data in this browser profile. A different device needs the project ZIP or access to the saved repository. If the browser has no copy of a linked draft, it shows the starter and offers to open a ZIP. To remove a draft, open it first and choose **Project** → **Manage resources** → **Remove local copy**. This leaves real repositories, jobs and Azure resources in place.
 
+### Find a file or a line
+
+In **Code**, choose **Find in project** or press Ctrl+P (Command+P on macOS). Type **TaskCard**, **views.sql:8** or **:15:4** to go to a file or a line and column in the current file. Recent files appear first until you reload. Use the arrow keys to move through results, Enter to open and Escape to return. The same keys navigate the desktop file list. Home and End jump to its ends.
+
+Switch to **All text** or press Ctrl+Shift+F (Command+Shift+F on macOS) and try **task.title**. The search checks the current draft, including unsaved edits and read-only project files. The first 100 literal matches include a line, column and excerpt. Select **This file** or **Match case** to narrow the list. Selecting a result focuses and selects the matching text in either editor. In the simple text editor Ctrl+F or Command+F searches the open file.
+
+Choose **Copy file path** for the project-relative path. If the clipboard is unavailable, copy the selected path yourself. For a generated file, use its link to the model or inspect fields in Data. The workspace keeps search text, source excerpts, paths and history out of diagnostics.
+
 ### Check the current app source
 
 Choose **Check types** in Code or **Run checks** in Project. In Project, the first row checks your edited React app. The other three checks exercise the starter's sample client. You can keep editing while types are checked. An edit cancels the old check and clears its results.

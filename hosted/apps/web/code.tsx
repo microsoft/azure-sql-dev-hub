@@ -6,7 +6,9 @@ import { components } from "./agent-context.ts";
 import { TypeCheckButton } from "./types.tsx";
 import { BindingNote } from "./binding-note.tsx";
 import { useRemote } from "./remote.tsx";
-import { editable, uiRoot } from "../../packages/compiler/model.ts";
+import { modelOutput } from "./find.ts";
+import { FileTools } from "./find-controls.tsx";
+import { editable, modelPath, uiRoot } from "../../packages/compiler/model.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 
@@ -15,19 +17,39 @@ const short = (path: string) => (path.startsWith(uiRoot) ? path.slice(uiRoot.len
 
 export function FilesPane() {
   const { files, path, modified, code } = useWorkspace();
+  const [focused, setFocused] = useState<string>();
   const paths = Object.keys(files).sort();
   const groups = {
     Editable: paths.filter(editable),
-    "Model outputs": paths.filter(
-      (f) => f.startsWith("db/") || f.includes("/generated/") || f.endsWith("dab-config.json"),
-    ),
-    "Project files": paths.filter(
-      (f) =>
-        !editable(f) && !f.startsWith("db/") && !f.includes("/generated/") && !f.endsWith("dab-config.json"),
-    ),
+    "Model outputs": paths.filter(modelOutput),
+    "Project files": paths.filter((f) => !editable(f) && !modelOutput(f)),
   };
   return (
-    <aside className="rail files">
+    <aside
+      className="rail files"
+      aria-label="File explorer"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(undefined);
+      }}
+      onKeyDown={(e) => {
+        if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+        const items = Array.from(e.currentTarget.querySelectorAll("button"));
+        const index = items.findIndex((item) => item === e.target);
+        const next =
+          e.key === "ArrowDown"
+            ? index + 1
+            : e.key === "ArrowUp"
+              ? index - 1
+              : e.key === "Home"
+                ? 0
+                : e.key === "End"
+                  ? items.length - 1
+                  : undefined;
+        if (index < 0 || next === undefined) return;
+        e.preventDefault();
+        items[next]?.focus();
+      }}
+    >
       {Object.entries(groups).map(([name, items]) => (
         <div key={name}>
           <h2 className="overline">{name}</h2>
@@ -36,6 +58,8 @@ export function FilesPane() {
               key={file}
               title={file}
               className="nav-option"
+              tabIndex={(focused ?? path) === file ? 0 : -1}
+              onFocus={() => setFocused(file)}
               aria-pressed={path === file}
               onClick={() => code(file)}
             >
@@ -82,7 +106,7 @@ export function Editor() {
     const column = Math.min(jump.column - 1, lines[row].length);
     const start = lines.slice(0, row).reduce((n, s) => n + s.length + 1, 0) + column;
     field.focus({ preventScroll: true });
-    field.setSelectionRange(start, start);
+    field.setSelectionRange(start, start + (jump.length ?? 0));
     const css = getComputedStyle(field);
     field.scrollTop = Math.max(0, row * parseFloat(css.lineHeight) - field.clientHeight / 2);
     field.scrollLeft = Math.max(0, column * parseFloat(css.fontSize) * 0.6 - field.clientWidth / 2);
@@ -99,6 +123,7 @@ export function Editor() {
               </option>
             ))}
         </select>
+        <FileTools plain={plain} />
         {locked ? (
           <span>
             <LockKeyhole /> Read-only
@@ -163,9 +188,22 @@ export function Editor() {
           </p>
         ) : (
           <p>
-            {locked
-              ? "Read-only in this workspace. Download to edit all files."
-              : "Preview checks syntax. Check types to review the whole app source."}
+            {modelOutput(path) ? (
+              <>
+                Generated from{" "}
+                <button className="link" onClick={() => code(modelPath)}>
+                  model/app.json
+                </button>
+                .{" "}
+                <button className="link" onClick={() => navigate("data")}>
+                  Review fields in Data
+                </button>
+              </>
+            ) : locked ? (
+              "Read-only in this workspace. Download to edit all files."
+            ) : (
+              "Preview checks syntax. Check types to review the whole app source."
+            )}
           </p>
         )}
       </div>

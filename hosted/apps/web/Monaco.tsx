@@ -79,8 +79,9 @@ export default function Monaco() {
   }, [files, path]);
   useEffect(() => {
     if (jump?.path === path && editor.current) {
-      editor.current.setPosition({ lineNumber: jump.line, column: jump.column });
-      editor.current.revealLineInCenter(jump.line);
+      const range = new monaco.Range(jump.line, jump.column, jump.line, jump.column + (jump.length ?? 0));
+      editor.current.setSelection(range);
+      editor.current.revealRangeInCenter(range);
       editor.current.focus();
     }
   }, [path, jump]);

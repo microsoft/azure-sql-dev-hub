@@ -1,0 +1,118 @@
+.editor-bar .find-button,
+.editor-bar .copy-path {
+  padding-inline: 6px;
+  flex: none;
+}
+.editor-bar .find-button span {
+  color: inherit;
+  font: inherit;
+}
+.editor-bar .find-button svg,
+.editor-bar .copy-path svg {
+  width: 15px;
+  height: 15px;
+}
+.find-panel {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 769px) {
+  .modal[open]:has(> .find-panel) {
+    margin-top: max(4dvh, (100dvh - 680px) / 2);
+    margin-bottom: auto;
+  }
+}
+.find-panel .result-position {
+  white-space: nowrap;
+  font-weight: 400;
+}
+.find-panel .segmented {
+  margin-bottom: 0;
+}
+.find-panel .segmented button {
+  padding-inline: 3px;
+  min-height: 36px;
+}
+.find-panel ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: clamp(135px, 43dvh, 392px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--nav);
+}
+.find-panel li + li {
+  border-top: 1px solid var(--line);
+}
+.find-panel ol button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 12px;
+  text-align: left;
+  border-radius: 0;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.find-panel ol button:hover:not(:disabled),
+.find-panel ol button:focus-visible {
+  background: var(--wash);
+}
+.find-panel ol button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -3px;
+}
+.find-panel .result-path {
+  font-weight: 600;
+  color: var(--link);
+}
+.find-panel ol code {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: pre-wrap;
+  tab-size: 2;
+  max-width: 100%;
+}
+.find-panel mark {
+  background-color: #ffdf8d;
+  color: #241e0b;
+  border-radius: 2px;
+}
+@media (max-width: 510px) {
+  .editor-bar .find-button span {
+    display: none;
+  }
+  .source .editor-bar select {
+    min-width: calc(100% - 80px);
+    min-height: 36px;
+  }
+  .source .editor-bar button {
+    min-height: 36px;
+  }
+  .source .editor-bar .copy-path,
+  .source .editor-bar .find-button {
+    min-width: 33px;
+    padding-inline: 5px;
+  }
+  .find-panel .result-path bdi {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .find-panel .segmented button {
+    font-size: 12px;
+  }
+}
+@media (forced-colors: active) {
+  .find-panel mark {
+    outline: 1px solid MarkText;
+  }
+  .find-panel button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}

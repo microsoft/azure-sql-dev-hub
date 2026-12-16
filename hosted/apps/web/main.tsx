@@ -23,6 +23,7 @@ import { clearRecovery, draftWriter, loadDraft, validDraftId, type Draft } from 
 import { useTypes } from "./useTypes.ts";
 import { useBindings } from "./useBindings.ts";
 import { usePreview } from "./usePreview.tsx";
+import { recentPaths, type Location } from "./find.ts";
 import { update } from "./history.ts";
 import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
 import { download, monitorFailures, note } from "./diagnostics.ts";
@@ -51,7 +52,8 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const writer = useMemo(() => draftWriter(initial, setDraft), [initial]);
   const [tab, setTab] = useState<Tab>("design");
   const [path, setPath] = useState(cardPath);
-  const [jump, setJump] = useState<{ path: string; line: number; column: number }>();
+  const [jump, setJump] = useState<Location>();
+  const [recent, setRecent] = useState([cardPath]);
   const [full, setFull] = useState(false);
   const [properties, setProperties] = useState(false);
   const [agentTarget, setTarget] = useState<AgentTarget | undefined>(
@@ -167,10 +169,11 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     setFull(false);
     note(next, "pass");
   }
-  function code(next: string, line = 0, column = 1) {
+  function code(next: string, line = 0, column = 1, length?: number) {
     if (Object.hasOwn(files, next)) {
       setPath(next);
-      setJump(line > 0 ? { path: next, line, column } : undefined);
+      setRecent((previous) => recentPaths(previous, next));
+      setJump(line > 0 ? { path: next, line, column, length } : undefined);
       navigate("code");
     }
   }
@@ -246,6 +249,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     tab,
     path: Object.hasOwn(files, path) ? path : cardPath,
     jump,
+    recent,
     draft,
     recovery,
     navigate,
