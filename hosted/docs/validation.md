@@ -46,9 +46,30 @@ Review the [SQL Server container terms](https://go.microsoft.com/fwlink/?LinkId=
 node scripts/validate.ts --accept-sql-container-terms
 ```
 
+## Measure idle time and the first request
+
+For a separate wall-clock check, use the same tools, isolated checkout and SQL Server terms as above. Only proceed if authorized to accept those terms. The script starts its own loopback test container with the terms accepted, a packaged DAB process and synthetic owner headers. Run from `hosted/` after `npm run setup:starter`. Rebuild both outputs for the revision under test. Do not run other starter builds against this checkout at the same time.
+
+```sh
+npm run build --prefix templates/task-board/react-dab
+npm run package:dab --prefix templates/task-board/react-dab
+node tests/sql/idle.ts --quick
+```
+
+The quick version holds for five seconds. Choose either command below for a 30-minute run. The second deliberately blocks the first refresh in the disposable database until each browser shows **Waking the database…**. Keep the machine awake throughout.
+
+```sh
+node tests/sql/idle.ts --30-minutes
+node tests/sql/idle.ts --30-minutes --delay-read
+```
+
+The test leaves both the board and its app check open in Chromium, Firefox and WebKit. It expects zero idle API calls and no increase in SQL logins, batches or RPCs counted for the runtime principal by the [Extended Events counter](https://learn.microsoft.com/en-us/sql/relational-databases/extended-events/targets-for-extended-events-in-sql-server?view=sql-server-ver16#event_counter-target). After 30 minutes it also expects zero open runtime sessions. A short run can still have a pooled connection. Check the printed counts, refresh time, optional wake message delay and app check time per browser. The app check writes a row, reads it back and removes it. Both modes verify activity before and after idle and check the final row count.
+
+This measures the local client, DAB and SQL Server. Delaying a read with a lock exercises the waiting state. Real Azure SQL pause and resume, site cold start, sign-in renewal, infrastructure probes and billing need an approved hosted test.
+
 ## Reading results
 
-Each invocation writes `.cache/validation-*/report.json` under `hosted/`. It identifies the Git revision, dirty state, start time, operating system, Node version and each selected step with elapsed milliseconds. The runner stops on the first failure. Pending steps have no result and a step left running after an interruption needs a fresh check. Identical clean revisions before and after a complete run help identify the code tested. Keep the machine isolated during the run. The report has no signature and cannot prove that a cloud job succeeded.
+Each `node scripts/validate.ts` invocation writes `.cache/validation-*/report.json` under `hosted/`. It identifies the Git revision, dirty state, start time, operating system, Node version and each selected step with elapsed milliseconds. The runner stops on the first failure. Pending steps have no result and a step left running after an interruption needs a fresh check. Identical clean revisions before and after a complete run help identify the code tested. Keep the machine isolated during the run. The report has no signature and cannot prove that a cloud job succeeded.
 
 Inspect console output and local traces privately. Keep file paths, generated code, histories and screenshots out of public issues. Use [operations and recovery](operations.md) for diagnosing customer issues. The runner ignores workspace host and account settings in the shell. It does not sandbox the checkout or third-party packages. Review the code first.
 
