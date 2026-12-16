@@ -44,6 +44,19 @@ In **Data**, select a custom field and choose **Edit display**. Enter a unique l
 
 The two display files are `model/app.json` and `dab/ui/src/generated/model.ts`. The SQL name, type, prior migrations and stored values stay the same. If regeneration would change another file, the editor stops. Inspect the model and generated files first. Check your preview if you customized a component or hard-coded a label.
 
+### Try a write without a server
+
+In **API**, choose **Try a write**. From **Project** you can also choose **Explore task commands** and **Build a sample command**. Each run uses a fresh in-memory copy of the original rows and the fields from your current model. Enter synthetic values only.
+
+1. Keep **Update task**. Select a sample, edit its title and set any custom fields. The example starts with a status change. Expand **Request headers and body** to inspect the request ID, action and JSON-encoded payload. An empty optional field sends null.
+2. Choose **Retry the same request** and **Run sample**. Inspect the two receipts and the columns that changed. An identical retry returns the original result. The row advances once.
+3. Choose **Edit from an older version**. Another edit runs first. Your stale version gets `version_conflict`. Compare the current row with what you tried to save. **Reuse the ID with a changed request** shows `request_id_conflict`. **Omit the required title** shows `invalid_request`.
+4. Try a create or delete. Only an existing task has a version. Delete sends only the ID and version in its payload.
+
+The starter client serializes and interprets the command against the in-memory sample. The demo never calls DAB, uses a signed-in identity or sends a request to the preview. Closing it discards the values. The preview board, activity list, source and saved project remain independent.
+
+Under **Project → Run checks**, the starter client now checks filters, literal search, replay, stale writes and preservation of newer fields across an edit from an older version. It also checks that explicit nulls clear values. Check the source result separately. Use [local SQL verification](docs/validation.md#optional-sql-checks) or verify the saved commit for database evidence.
+
 ### Follow a board change through the API
 
 Save a task in Design. In **API** look under **Preview activity** for `POST /api/task-commands` and the three reads after it. The newest entry appears first. **Show example** opens a request for the same endpoint and client outcome using starter rows. Choose **View SQL** for the corresponding read-only view or procedure. From Data, select Members or Projects and follow the view name to open the matching example.

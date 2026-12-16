@@ -143,7 +143,7 @@ test("two tabs fork instead of overwriting and the project checks use fixtures",
   await expect(frame(other).getByText("Other edit")).toBeVisible();
   await go(other, "Project");
   await button(other, "Run checks").click();
-  await expect(other.getByText("Pass on sample data")).toHaveCount(3);
+  await expect(other.getByText("Pass on sample data")).toHaveCount(5);
   await expect(other.getByText("Requires Azure SQL")).toBeVisible();
 });
 

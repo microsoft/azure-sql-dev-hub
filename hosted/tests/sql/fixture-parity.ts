@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import {
+  prepare,
+  runSample,
+  scenarios,
+  startingRow,
+  startEditing,
+  type Scenario,
+} from "../../packages/preview-data/commands.ts";
+import {
   command,
   emptyTask,
   type Command,
@@ -36,19 +44,21 @@ export async function compareCommands(
   async function current() {
     return (await local.read()).tasks.find((item) => item.id === nextId);
   }
-  async function compare(change: Command, code: Receipt["code"]) {
-    const expected = await local.write(change);
-    assert.equal(expected.code, code);
+  async function verify(change: Command, expected: Receipt, id: number, row: unknown) {
     status = 0;
     wire = undefined;
     const actual = await remote.write(change);
     assert.equal(status, 201, "inspect the command receipt even for an HTTP success");
     assert.deepEqual((wire as { value: unknown }).value, [expected]);
     assert.deepEqual(actual, expected);
-    const get = await fetch(origin + "/api/tasks?$filter=id%20eq%20" + nextId, { headers: principal });
+    const get = await fetch(origin + "/api/tasks?$filter=id%20eq%20" + id, { headers: principal });
     assert.equal(get.status, 200);
-    const row = await current();
     assert.deepEqual((await get.json()).value, row ? [row] : []);
+  }
+  async function compare(change: Command, code: Receipt["code"]) {
+    const expected = await local.write(change);
+    assert.equal(expected.code, code);
+    await verify(change, expected, nextId, await current());
   }
   const initial = {
     ...emptyTask(1, schema),
@@ -104,4 +114,26 @@ export async function compareCommands(
   await compare(update, "applied");
   await compare({ ...remove, requestId: randomUUID() }, "version_conflict");
   assert.equal(await current(), undefined);
+
+  // A distinct untouched seed row for every scenario keeps the same initial
+  // state as the browser dialog. Execute the exact displayed command bytes.
+  const { board } = sample();
+  let id = 21;
+  for (const scenario of Object.keys(scenarios) as Scenario[]) {
+    const row = startingRow(schema, board, id++);
+    const form = {
+      ...startEditing(row),
+      title: "Read back an example · 🌿",
+      memberId: "",
+      dueDate: "",
+      score: "0",
+      renewal: "2028-02-29",
+      approved: "false",
+      customerRef: "Réf. 5",
+    };
+    const plan = prepare(board, schema, row, form, "update", scenario);
+    assert.ok(plan);
+    const trial = await runSample(schema, plan);
+    for (const turn of trial.turns) await verify(turn.input, turn.receipt, row.id, turn.row);
+  }
 }

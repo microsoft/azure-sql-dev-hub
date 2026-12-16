@@ -75,6 +75,8 @@ export const steps = {
   fieldSource: ["preview", "Open field source"],
   fieldQuery: ["preview", "Try a sample field query"],
   fieldDisplay: ["preview", "Change field display"],
+  sampleCheck: ["preview", "Check the model on sample data"],
+  sampleCommand: ["preview", "Run a sample command"],
   fieldImpact: ["preview", "Review a field change"],
   field: ["preview", "Add field"],
   undo: ["preview", "Undo change"],

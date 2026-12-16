@@ -91,7 +91,7 @@ test("opt-in source check finds a type error behind a healthy preview and jumps 
   await button(page, "Project").click();
   await button(page, "Run checks").click();
   await expect(button(page, "Types passed")).toBeVisible(checkTime);
-  await expect(page.getByText("Pass on sample data")).toHaveCount(3);
+  await expect(page.getByText("Pass on sample data")).toHaveCount(5);
   const checks = await events(page);
   expect(checks.map((x) => [x.result, x.cause])).toEqual([
     ["fail", "validation"],
@@ -175,6 +175,8 @@ test("a damaged model routes directly to repair before a type worker can run", a
   await text(page).fill("{");
   await button(page, "Project").click();
   await button(page, "Run checks").click();
+  await expect(page.getByText("Pass on sample data")).toHaveCount(0);
+  await expect(page.getByText("Repair the model to run the sample checks.")).toBeVisible();
   await button(page, "Model needs repair").click();
   await button(page, "Open model").click();
   await expect(page.getByLabel("Project file")).toHaveValue("model/app.json");

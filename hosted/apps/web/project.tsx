@@ -9,12 +9,7 @@ import {
   Palette,
   ExternalLink,
 } from "lucide-react";
-import {
-  command,
-  emptyTask,
-  filterTasks,
-} from "../../templates/task-board/react-dab/dab/ui/src/data/board.ts";
-import { fixture } from "../../templates/task-board/react-dab/dab/ui/src/data/fixture.ts";
+import { checkLabels, runProjectChecks } from "../../packages/preview-data/project-checks.ts";
 import { useWorkspace } from "./workspace.tsx";
 import { note } from "./diagnostics.ts";
 import { useRemote } from "./remote.tsx";
@@ -78,7 +73,7 @@ function Card({
 }
 
 export function Project({ children }: { children?: ReactNode }) {
-  const { model, preview, download, show, navigate, code, files, types } = useWorkspace();
+  const { model, modelError, preview, download, show, navigate, code, files, types } = useWorkspace();
   const { project } = useRemote();
   const { saved, pending, check, task, proposal, lastProposal, environment } = project;
   const title = task && saved && taskTitle(saved);
@@ -86,20 +81,26 @@ export function Project({ children }: { children?: ReactNode }) {
   const [proof, setProof] = useState<{ source: typeof files; results: boolean[] }>();
   async function checkSamples() {
     types.run();
-    const api = fixture();
-    const data = await api.read();
-    const c = command({ ...emptyTask(1), title: "Check task" });
-    const receipt = await api.write(c);
-    const repeat = await api.write(c);
-    const after = await api.read();
-    const results = [
-      filterTasks(data.tasks, { projectId: 1, memberId: 3, overdue: true }, "2027-03-15").length === 1,
-      filterTasks(data.tasks, { search: "%" }).length === 1 &&
-        filterTasks(data.tasks, { search: "_" }).length === 1,
-      receipt.code === "applied" && repeat.id === receipt.id && after.tasks.length === data.tasks.length + 1,
-    ];
-    setProof({ source: files, results });
-    note("verify", results.every(Boolean) ? "pass" : "fail");
+    if (modelError) {
+      setProof(undefined);
+      note("sampleCheck", "blocked", "invalid");
+      return;
+    }
+    const start = performance.now();
+    try {
+      const results = await runProjectChecks(model.fields);
+      const passed = results.length === checkLabels.length && results.every(Boolean);
+      setProof({ source: files, results });
+      note(
+        "sampleCheck",
+        passed ? "pass" : "fail",
+        passed ? "none" : "validation",
+        performance.now() - start,
+      );
+    } catch {
+      setProof({ source: files, results: [] });
+      note("sampleCheck", "fail", "runtime", performance.now() - start);
+    }
   }
   return (
     <section className="project content">
@@ -291,24 +292,38 @@ export function Project({ children }: { children?: ReactNode }) {
                 <TypeCheckButton />
               </div>
               <p className="caption">
-                These three checks use the starter's sample client separately from your edited UI.
+                These checks use your model and the current starter's sample client. They run separately from
+                your edited UI and database.
               </p>
-              {[
-                "Combine project, member and overdue filters",
-                "Match % and _ as text",
-                "Create once across a retry",
-              ].map((label, i) => (
+              {modelError && <p className="warning">Repair the model to run the sample checks.</p>}
+              {checkLabels.map((label, i) => (
                 <div key={i} className="test-row">
                   {label}
                   <span className={"badge " + (proof?.source === files && proof.results[i] ? "success" : "")}>
-                    {proof?.source === files
-                      ? proof.results[i]
-                        ? "Pass on sample data"
-                        : "Failed"
-                      : "Ready to test"}
+                    {modelError
+                      ? "Model needs repair"
+                      : proof?.source === files
+                        ? !proof.results.length
+                          ? "Unavailable"
+                          : proof.results[i]
+                            ? "Pass on sample data"
+                            : "Failed"
+                        : "Ready to test"}
                   </span>
                 </div>
               ))}
+              {proof?.source === files && (
+                <p role="status" className="caption">
+                  {proof.results.length === 0
+                    ? "Could not run the sample. Try again or reopen this draft."
+                    : proof.results.every(Boolean)
+                      ? "Sample checks passed. Review source and deployment checks separately."
+                      : "A sample check failed. Inspect the model and try a sample command in API."}
+                </p>
+              )}
+              <button className="link" onClick={() => navigate("api", "task-commands")}>
+                Explore task commands
+              </button>
               <div className="test-row">
                 Save, reload and remove a task in your deployed app
                 <span className="badge">{environment ? cloudLabel(project) : "Requires Azure SQL"}</span>

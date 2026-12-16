@@ -63,6 +63,8 @@ const actions = [
   "fieldTrace",
   "fieldSource",
   "fieldQuery",
+  "sampleCommand",
+  "sampleCheck",
   "fieldImpact",
   "fieldDisplay",
   "undo",

@@ -10,6 +10,7 @@ import {
 
 import { columnQuery } from "./field-source.ts";
 import { activityLimit } from "../../packages/preview-data/activity.ts";
+import { CommandDemo } from "./command-demo.tsx";
 import "./api.css";
 
 function example(key: Endpoint) {
@@ -77,7 +78,8 @@ function ActivityPanel({ inspect }: { inspect: (entity: Endpoint, state: Example
 }
 
 export function Api({ initial, column }: { initial: Endpoint; column?: string }) {
-  const { model, files, code, show } = useWorkspace();
+  const { model, files, modelError, code, show } = useWorkspace();
+  const [trying, setTrying] = useState(false);
   const [entity, setEntity] = useState<Endpoint>(initial);
   const [query, setQuery] = useState(
     () =>
@@ -145,10 +147,20 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
         <ActivityPanel inspect={select} />
         <div className="cards">
           <div className="panel">
-            <h3>How a write works</h3>
+            <div className="line">
+              <h3>How a write works</h3>
+              <button
+                className="link"
+                aria-haspopup="dialog"
+                onClick={() => setTrying(true)}
+                disabled={modelError}
+              >
+                Try a write
+              </button>
+            </div>
             <p>
-              Each change sends a request ID and the expected task version. Repeat an identical request to get
-              the saved result. Refresh if the version changed.
+              A request ID makes an identical retry safe. Update and delete also require the expected task
+              version. Refresh if it has changed.
             </p>
           </div>
           <div className="panel">
@@ -191,6 +203,14 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
             readOnly={entity === "task-commands"}
           />
         </label>
+        {entity === "task-commands" &&
+          (modelError ? (
+            <p className="warning">Repair the model before trying a write.</p>
+          ) : (
+            <button aria-haspopup="dialog" onClick={() => setTrying(true)}>
+              Build a sample command
+            </button>
+          ))}
         <div className="pills">
           {examples.map((name) => (
             <button key={name} aria-pressed={outcome === name} onClick={() => setOutcome(name)}>
@@ -225,6 +245,7 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
           Ask an agent about this API
         </button>
       </aside>
+      {trying && <CommandDemo close={() => setTrying(false)} />}
     </div>
   );
 }
