@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { canonical } from "../../packages/contracts/index.ts";
 import { temp } from "../temp.ts";
 import { packageHost } from "../../scripts/platform/package.ts";
 import { verifyHost } from "../../scripts/platform/inventory.ts";
@@ -28,6 +29,10 @@ test(
       assert.equal(b.build, "example-preflight-1");
       const json = (file: string) => JSON.parse(readFileSync(join(b.root, file), "utf8"));
       const manifest = json("manifest.json");
+      assert.equal(
+        readFileSync(join(b.root, "web/starter.json"), "utf8"),
+        canonical(json("web/starter.json")),
+      );
       assert.deepEqual(readdirSync(b.root).sort(), ["api", "manifest.json", "preview", "web"]);
       assert.deepEqual(readdirSync(join(b.root, "api")).sort(), [
         "dist",

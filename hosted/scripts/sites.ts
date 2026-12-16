@@ -1,3 +1,4 @@
+import { canonical } from "../packages/contracts/index.ts";
 import { copyText } from "./platform/text.ts";
 import { build } from "esbuild";
 import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
@@ -50,7 +51,8 @@ export async function compileSites(
   }
   copyText("apps/web/index.html", target + "/web/github.html");
   copyText("apps/web/azure.html", target + "/web/azure.html");
-  writeFileSync(target + "/web/starter.json", JSON.stringify({ manifest, files }));
+  // Directory enumeration order varies by operating system.
+  writeFileSync(target + "/web/starter.json", canonical({ manifest, files }));
   writeFileSync(target + "/web/controls.json", JSON.stringify(controls(hash, config.build, paused)));
   copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", target + "/web/esbuild.wasm");
   const vendor = "node_modules/monaco-editor/esm/vs";
