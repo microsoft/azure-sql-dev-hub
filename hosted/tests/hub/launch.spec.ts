@@ -152,3 +152,73 @@ test.describe("static brief link", () => {
     await expect(action).toHaveAttribute("referrerpolicy", "no-referrer");
   });
 });
+
+test("an equipment loan idea opens a known example on a phone and copies only on request", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        async writeText(value: string) {
+          document.documentElement.dataset.testCopy = value;
+        },
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 810 });
+  await page.goto("templates/");
+  const text = "equipment loans AcmeConfidential";
+  const match = page.locator("#sa-match");
+  await page.locator("#sa-idea-text").fill(text);
+  await page.locator("#sa-find").click();
+  await expect(page.locator("#sa-closest [aria-pressed=true]")).toHaveText("Team task board");
+  await expect(match).toContainText("cannot prevent double booking");
+  const local = match.getByRole("link", { name: "Try equipment loans" });
+  await expect(local).toHaveAttribute("href", edit + "#equipment-loans");
+  await expect(match.getByRole("link", { name: "Build with an agent" })).toHaveAttribute(
+    "href",
+    edit + "&intent=agent#equipment-loans",
+  );
+  expect(await page.evaluate(() => document.documentElement.dataset.testCopy)).toBeUndefined();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await match.getByRole("button", { name: "Copy my idea" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-test-copy", text);
+  await local.click();
+  await expect(page.locator("dialog[open]")).toContainText("Review 10 changed files");
+  await expect(page).toHaveURL(edit);
+  expect(await page.evaluate(() => document.referrer)).toBe("");
+  expect(requests.join(" ")).not.toContain("AcmeConfidential");
+  await page
+    .frameLocator("iframe[title='Proposed app']")
+    .getByRole("button", { name: "Loans", exact: true })
+    .click();
+  await page.reload();
+  await expect(page.locator("footer")).toContainText("Running on sample data");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
+test("gallery loans suggest an editable task but ordinary inventory and financial requests do not select loans", async ({
+  page,
+}) => {
+  await page.goto("templates/");
+  const match = page.locator("#sa-match");
+  const idea = page.locator("#sa-idea-text");
+  for (const text of ["Track inventory and stock", "A payment plan to finance equipment loans"]) {
+    await idea.fill(text);
+    await page.locator("#sa-find").click();
+    await expect(match.getByRole("link", { name: "Try equipment loans" })).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Equipment loans", exact: true }).click();
+  await expect(idea).toHaveValue(/Track equipment loans/);
+  await idea.fill("Check out a camera for AcmeConfidential");
+  await page.locator("#sa-find").click();
+  await match.getByRole("link", { name: "Build with an agent" }).click();
+  await expect(page.getByLabel("Task for the agent")).toHaveValue(/Track equipment loans/);
+  await expect(page.getByLabel("Task for the agent")).not.toHaveValue(/AcmeConfidential/);
+  await expect(page.getByLabel("Allowed changes")).toHaveValue("add-field");
+  await expect(page).toHaveURL(edit + "&intent=agent");
+  await expect(page.getByRole("button", { name: "Try example in browser" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review GitHub save" })).toBeVisible();
+});

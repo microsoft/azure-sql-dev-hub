@@ -20,7 +20,10 @@ export async function verifyDesktopProject(files: Record<string, string>, direct
   expect(record.environment).toEqual("simulation");
   expect(await snapshotDigest(source)).toEqual(record.digest);
   expect(source[".gitignore"]).toContain(".azuresql/receipt.json");
-  expect(source["model/app.json"]).toContain("Customer reference");
+  expect(source["model/app.json"]).toContain("Equipment");
+  expect(source["db/migrations/0002_equipment.sql"]).toContain("ADD [equipment] nvarchar(80) NULL");
+  expect(source["dab/ui/src/components/LoanDesk.tsx"]).toContain("LoanEditor");
+  expect(source["tests/agent-loans.test.ts"]).toContain("stale edits fail");
   expect(source["scripts/dev.ts"]).toContain("developmentServer");
   expect(source[".devcontainer/devcontainer.json"]).toContain("5174");
   for (const [path, body] of Object.entries(files)) {

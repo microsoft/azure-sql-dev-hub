@@ -490,13 +490,33 @@ function init() {
   const min = catalog.ideas.minLength;
   const max = catalog.ideas.maxLength;
   const HINT_IDLE = hint.textContent;
-  const HINT_READY = "Your coding agent proposes the screens and tables first and waits for your OK.";
+  const find = document.getElementById("sa-find");
+  const HINT_READY = find
+    ? "Your idea stays on this page. Copy it to paste into the workspace."
+    : "Your coding agent proposes the screens and tables first and waits for your OK.";
 
   function ideaReady() {
     return ta.value.trim().length >= min;
   }
-  const find = document.getElementById("sa-find");
   const match = document.getElementById("sa-match");
+  const descriptor = JSON.parse(root.dataset.saBrowser || "null");
+  const board = core.getItem(catalog, "task-board");
+  const boardUrl = board && core.workspaceLink(root.dataset.saOrigin, descriptor, board.id);
+  function wantsLoans() {
+    const text = ta.value;
+    return !!boardUrl && /\b(equipment|tools?|devices?|laptops?|cameras?|projectors?)\b/i.test(text)
+      && /\b(loans?|loaning|loaned|borrow(?:ed|ing|ers?)?|lend(?:ing)?|check(?:ed|ing)?[ -]?out|return(?:s|ed|ing)?)\b/i.test(text)
+      && !/\b(financ(?:e|ing)|interest|payment|mortgage)\b/i.test(text);
+  }
+  function matchesForIdea() {
+    const text = ta.value.trim();
+    if (text.length < 3) return [];
+    const hits = core.closestTemplates(catalog, text, 3);
+    // The checked-in loan example is available only on this browser variant.
+    // Keep the VS Code catalog, other gallery matches and idea text untouched.
+    if (!find || !wantsLoans()) return hits;
+    return [board, ...hits.filter((h) => h.id !== board.id)].slice(0, 3);
+  }
   function selectMatch(hits, selected, focus) {
     const hit = hits[selected];
     if (!hit) {
@@ -507,14 +527,22 @@ function init() {
       return;
     }
     closest.hidden = false;
-    closest.innerHTML = `<b>Closest templates</b> ${hits.map((h, i) => `<button type="button" class="sa-chip" aria-pressed="${i === selected}">${esc(h.title)}</button>`).join(" ")}`;
+    closest.innerHTML = `<b>Closest templates</b> ${hits.map((h, i) => `<button type="button" class="sa-chip sa-chip-o" aria-pressed="${i === selected}"><span class="sa-chip-check" aria-hidden="true">${icon("check", 14)}</span>${esc(h.title)}</button>`).join(" ")}`;
     const choices = [...closest.querySelectorAll("button")];
     choices.forEach((button, i) => button.addEventListener("click", () => selectMatch(hits, i, true)));
-    const descriptor = JSON.parse(root.dataset.saBrowser || "null");
     const link = core.workspaceLink(root.dataset.saOrigin, descriptor, hit.id, "agent");
     match.innerHTML = `<a class="sa-link" href="${esc(pageUrl(`templates/${hit.id}/`))}">View ${esc(hit.title)}</a>`;
     if (link) {
-      match.innerHTML += `<a class="sa-btn sa-btn-p" referrerpolicy="no-referrer" href="${esc(link)}">Build with an agent</a><small>Describe your change in the workspace. Your idea stays on this page.</small>`;
+      const loans = hit === board && wantsLoans();
+      if (loans) {
+        match.innerHTML += `<a class="sa-btn sa-btn-p" referrerpolicy="no-referrer" href="${esc(boardUrl)}#equipment-loans">Try equipment loans</a>`;
+      }
+      const action = loans ? "sa-btn-s" : "sa-btn-p";
+      const agent = loans ? link + "#equipment-loans" : link;
+      match.innerHTML += `<a class="sa-btn ${action}" referrerpolicy="no-referrer" href="${esc(agent)}">Build with an agent</a>`;
+      if (loans) {
+        match.innerHTML += "<small>Track each loan as a task with a borrower and due date. The board cannot prevent double booking.</small>";
+      }
     } else {
       const blank = document.getElementById("sa-blank-brief");
       if (blank && /^[a-z0-9-]+$/.test(hit.id)) {
@@ -525,12 +553,30 @@ function init() {
         }
       }
     }
+    const lastAction = match.querySelector("a.sa-btn:last-of-type");
+    if (lastAction) {
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "sa-btn sa-btn-s";
+      copy.innerHTML = "<span>Copy my idea</span>";
+      copy.addEventListener("click", async () => {
+        if (await copyText(ta.value.trim())) {
+          flashCopied(copy);
+          toast("Idea copied. Paste it into the workspace and review it before sharing.");
+        } else {
+          ta.focus();
+          ta.select();
+          announce("Your idea is selected. Use your device’s Copy command.");
+        }
+      });
+      lastAction.after(copy);
+    }
     match.hidden = false;
     if (focus) choices[selected].focus();
   }
   find?.addEventListener("click", () => {
     clearTimeout(closestTimer);
-    selectMatch(ta.value.trim().length >= 3 ? core.closestTemplates(catalog, ta.value, 3) : [], 0, true);
+    selectMatch(matchesForIdea(), 0, true);
   });
   let closestTimer = 0;
   function onIdea() {
@@ -546,7 +592,7 @@ function init() {
     counter.classList.toggle("is-near", len >= max - 20);
     clearTimeout(closestTimer);
     closestTimer = window.setTimeout(() => {
-      const hits = ta.value.trim().length >= 3 ? core.closestTemplates(catalog, ta.value, 3) : [];
+      const hits = matchesForIdea();
       if (find && hits.length) return selectMatch(hits, 0, false);
       if (match) match.hidden = true;
       closest.hidden = hits.length === 0;

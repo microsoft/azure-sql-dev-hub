@@ -36,7 +36,7 @@
           </div>
         </div>
         <div class="sa-idea-meta">
-          <p class="sa-hint" id="sa-idea-hint">Type at least {{ c.ideas.minLength }} characters, then copy the prompt into your coding agent.</p>
+          <p class="sa-hint" id="sa-idea-hint">{% if sa_live %}Your idea stays on this page. Use at least {{ c.ideas.minLength }} characters for a coding prompt.{% else %}Type at least {{ c.ideas.minLength }} characters, then copy the prompt into your coding agent.{% endif %}</p>
           <p class="sa-count" id="sa-idea-count" hidden></p>
         </div>
         <div class="sa-try" role="group" aria-label="Ideas to try">
@@ -44,6 +44,9 @@
           {%- for s in c.ideas.suggestions %}
           <button class="sa-chip sa-chip-s" type="button" data-sa-idea="{{ s | escape }}">{{ s }}</button>
           {%- endfor %}
+          {%- if sa_live %}
+          <button class="sa-chip sa-chip-s" type="button" data-sa-idea="Track equipment loans, borrowers, overdue dates and returns.">Equipment loans</button>
+          {%- endif %}
           <button class="sa-chip sa-chip-s" type="button" data-sa-surprise>{% include sqlapp-icon.html name="sparkle" size=14 %}Surprise me</button>
         </div>
         <p class="sa-closest" id="sa-closest" tabindex="-1" hidden></p>
@@ -53,7 +56,6 @@
           Have a different idea?
           <a class="sa-link" id="sa-blank-brief" referrerpolicy="no-referrer" href="{{ site.sqlapp_workspace | escape }}/?intent=brief&amp;template=custom"
             data-event="site/action" data-event-action="outboundClicked" data-event-destination-id="sqlapp-brief" data-event-destination-type="other">Start a blank project brief</a>.
-          Copy any text you want to keep. Your idea stays on this page.
         </p>
         {%- endif %}
       </div>

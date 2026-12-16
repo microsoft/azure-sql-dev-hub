@@ -40,7 +40,7 @@ For cross-repository verification build both origins, install Playwright and run
 npm run test:browser -- --grep "desktop handoff|accepted task" --output test-results/handoff
 ```
 
-The test prints `SQLAPP_BOARD_FIXTURE` for Chromium's extracted personalized ZIP. Point that environment variable at the printed path while running the SQL app project tests in the matching MSSQL extension checkout. The simulated receipt, generated field and Restricted Mode assertions require no provider tokens. A rerun replaces that test output.
+The test prints `SQLAPP_BOARD_FIXTURE` for Chromium's extracted personalized ZIP. Point that environment variable at the printed path while running the SQL app project tests in the matching MSSQL extension checkout. This path starts with Equipment loans, applies the reviewed source, and compares the matching migration and app digest with the simulated receipt. Import in Restricted Mode needs no provider token. A rerun replaces that test output.
 
 ### Measure preview performance
 
@@ -53,6 +53,8 @@ Builds stage both sites and the bundled Function before replacing their generate
 ## Try the Developer Hub gallery
 
 The public site offers the editor only when the site owner has set `sqlapp_workspace` to a trusted HTTPS origin and published an eligible release. To test locally, run `npm ci` and `npm run build:site -- --workspace` at the repository root with Ruby, Bundler and the gems installed. The flag uses `hosted/hub.local.yml` with analytics disabled. Run `npm run check:links`. From this directory run `npm run serve:hub` alongside `npm start`. Open [Templates](http://127.0.0.1:4175/templates/) and choose **Runs in browser**. Select the task board and try Browser, VS Code and Prompt. The existing desktop prompt and its Next.js stack are separate from this preview.
+
+In the idea box, try **Equipment loans**. The gallery matches borrower, due date and return requirements to the task board. Choose **Try equipment loans** for the browser example or **Build with an agent** to review the suggested request. The link adds a single public fragment, `#equipment-loans`, that the workspace consumes once. The text you enter stays on the gallery page. **Copy my idea** puts it on your clipboard to paste into the editor.
 
 `npm run test:hub` exercises the generated site, including history, offline links, keyboard focus, phone controls and the launch URL. It can start the local servers as needed. To check a staged project site, supply its `HUB_REPOSITORY` containing `_site` and a loopback `HUB_URL` including the base path. Set `SITE_BASEURL` to that path when running the link checker.
 

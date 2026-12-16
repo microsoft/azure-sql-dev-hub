@@ -1,3 +1,4 @@
+import { examples } from "../../packages/agent-handoff/examples.ts";
 import { dueSoon, type Brief } from "../../packages/agent-handoff/request.ts";
 import { cardPath, editable, uiRoot } from "../../packages/compiler/model.ts";
 import type { AppModel, Files } from "../../packages/contracts/index.ts";
@@ -7,6 +8,7 @@ import type { Slot } from "./bridge.ts";
 
 type Entity = Exclude<Endpoint, "task-commands">;
 export type AgentTarget =
+  | { kind: "loans" }
   | { kind: "design"; slot: Slot }
   | { kind: "model"; table: Entity; field?: string }
   | { kind: "api"; endpoint: Endpoint }
@@ -51,6 +53,8 @@ export function suggestion(
 ): Selection | undefined {
   if (!target) return;
   switch (target.kind) {
+    case "loans":
+      return { title: examples.loans.title, brief: examples.loans.brief };
     case "design": {
       if (!Object.hasOwn(components, target.slot)) return;
       const c = components[target.slot];

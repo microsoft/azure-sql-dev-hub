@@ -8,14 +8,16 @@ const fit = async (page: Page) =>
   expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
 
 async function verified(page: Page, personalize = false) {
-  await page.goto("/");
+  await page.goto(personalize ? "/?template=task-board&variant=react-dab#equipment-loans" : "/");
   await expect(page.locator("footer")).toContainText("Running on sample data");
   if (personalize) {
+    await expect(dialog(page)).toContainText("Review 10 changed files");
+    await button(page, "Apply to draft").click();
+    await expect(
+      page.frameLocator("iframe[title='Sample app']").getByRole("button", { name: "Loans", exact: true }),
+    ).toBeVisible();
     await page.getByLabel("Business name").fill("Desktop handoff");
     await page.getByLabel("Business name").press("Enter");
-    await page.locator("nav.tabs > button").filter({ hasText: "Data" }).click();
-    await page.getByLabel("Label", { exact: true }).fill("Customer reference");
-    await button(page, "Apply field").click();
     await expect(page.locator("footer")).toContainText("Running on sample data");
   }
   await button(page, "Publish").click();

@@ -43,8 +43,13 @@
 .sa-edit-actions{grid-row:6;display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;position:relative;z-index:1}
 .sa-edit-actions .sa-btn{padding-inline:12px}
 .sa .sa-browser-filter[aria-pressed=true]{background:var(--bg-muted);color:var(--accent);border-color:var(--accent)}
-.sa-match{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px}
-.sa-match small{font-size:13px;color:var(--text-2)}
+.sa-idea:has(#sa-find){max-width:1020px}
+.sa-closest:has(.sa-chip){display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-top:14px;border-top:1px solid var(--border-2)}
+.sa-match{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:12px}
+.sa-match small{flex-basis:100%;font-size:13px;color:var(--text-2)}
+@media(max-width:480px){
+  .sa-match .sa-btn{flex:1 0 100%;min-height:44px}
+}
 .sa-brief-note,.sa-brief-start p{font-size:14px;line-height:1.5;color:var(--text-2)}
 .sa-brief-note{margin:12px 0 0}
 .sa-brief-start{display:flex;flex-direction:column;gap:10px;min-width:0}
