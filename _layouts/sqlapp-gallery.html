@@ -48,6 +48,14 @@
         </div>
         <p class="sa-closest" id="sa-closest" tabindex="-1" hidden></p>
         {%- if sa_live %}<div class="sa-match" id="sa-match" hidden></div>{% endif %}
+        {%- if sa_briefs %}
+        <p class="sa-brief-note">
+          Have a different idea?
+          <a class="sa-link" id="sa-blank-brief" referrerpolicy="no-referrer" href="{{ site.sqlapp_workspace | escape }}/?intent=brief&amp;template=custom"
+            data-event="site/action" data-event-action="outboundClicked" data-event-destination-id="sqlapp-brief" data-event-destination-type="other">Start a blank project brief</a>.
+          Copy any text you want to keep. Your idea stays on this page.
+        </p>
+        {%- endif %}
       </div>
     </div>
   </header>

@@ -16,6 +16,8 @@ repo: "https://github.com/microsoft/azure-sql-dev-hub"
 
 # Set to the approved workspace's HTTPS origin only after publishing the package and evidence.
 sqlapp_workspace: ""
+# Offer reviewed project briefs for catalog items without a packaged browser preview.
+sqlapp_project_briefs: false
 
 # Sites this hub points at. Kept here so a link change is one edit, not twelve.
 container_repo: "https://github.com/microsoft/azure-sql-database-container"

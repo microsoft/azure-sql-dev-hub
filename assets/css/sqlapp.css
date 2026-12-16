@@ -45,6 +45,10 @@
 .sa .sa-browser-filter[aria-pressed=true]{background:var(--bg-muted);color:var(--accent);border-color:var(--accent)}
 .sa-match{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px}
 .sa-match small{font-size:13px;color:var(--text-2)}
+.sa-brief-note,.sa-brief-start p{font-size:14px;line-height:1.5;color:var(--text-2)}
+.sa-brief-note{margin:12px 0 0}
+.sa-brief-start{display:flex;flex-direction:column;gap:10px;min-width:0}
+.sa-brief-start h3{border-top:1px solid var(--border-2);padding-top:14px;font-size:15px;font-weight:600;margin:2px 0 0}
 .sa-mode{min-width:0;margin:0;padding:0;border:0}
 .sa-mode legend,.sa-browser-start h3{font-size:14px;font-weight:600}
 .sa-mode .sa-seg{display:flex;margin-top:6px}

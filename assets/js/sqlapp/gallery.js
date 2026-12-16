@@ -515,6 +515,15 @@ function init() {
     match.innerHTML = `<a class="sa-link" href="${esc(pageUrl(`templates/${hit.id}/`))}">View ${esc(hit.title)}</a>`;
     if (link) {
       match.innerHTML += `<a class="sa-btn sa-btn-p" referrerpolicy="no-referrer" href="${esc(link)}">Build with an agent</a><small>Describe your change in the workspace. Your idea stays on this page.</small>`;
+    } else {
+      const blank = document.getElementById("sa-blank-brief");
+      if (blank && /^[a-z0-9-]+$/.test(hit.id)) {
+        const project = new URL(blank.href);
+        if (project.origin === root.dataset.saOrigin) {
+          project.searchParams.set("template", hit.id);
+          match.innerHTML += `<a class="sa-btn sa-btn-p" referrerpolicy="no-referrer" href="${esc(project.href)}">Build on GitHub</a><small>Review a brief for this template, then build it with an agent or Codespaces.</small>`;
+        }
+      }
     }
     match.hidden = false;
     if (focus) choices[selected].focus();

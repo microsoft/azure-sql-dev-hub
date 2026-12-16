@@ -94,6 +94,16 @@
             <p class="sa-help">No installs or Azure subscription needed to start. Preview 1.0.0 uses sample data in this browser.</p>
           </div>
           {%- endif %}
+          {%- if sa_briefs and runs == false %}
+          <div class="sa-brief-start">
+            <a class="sa-btn sa-btn-s" referrerpolicy="no-referrer" data-sa-project-brief="{{ t.id | escape }}"
+               href="{{ site.sqlapp_workspace | escape }}/?intent=brief&amp;template={{ t.id | url_encode }}"
+               data-event="site/action" data-event-action="outboundClicked" data-event-destination-id="sqlapp-brief"
+               data-event-destination-type="other" data-event-scenario="{{ t.id | escape }}">Build on GitHub</a>
+            <p>Review a project brief for {{ t.stack.label | escape }}. Download it or save it privately, then build with Codespaces or an agent. No running preview yet.</p>
+            <h3>Or start with a prompt</h3>
+          </div>
+          {%- endif %}
           <p class="sa-nojs-only sa-help">Copy the prompt from this page's <a href="{{ twin }}">Markdown version</a> and paste it into your coding agent in an empty folder.</p>
 
           {%- if runs %}<div class="sa-other-start" data-sa-other-start hidden>{% endif %}

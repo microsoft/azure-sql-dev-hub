@@ -1,4 +1,5 @@
 # Explicit opt-in for a loopback build. Never use this file for GitHub Pages.
 sqlapp_workspace: "http://127.0.0.1:4173"
+sqlapp_project_briefs: true
 analytics:
   enabled: false

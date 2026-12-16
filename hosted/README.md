@@ -70,6 +70,10 @@ Install Chromium with `npx playwright install chromium` before the parity check.
 
 `npm run test:sql` requires .NET 10 and Docker. Set `BOARD_CONTAINER_ENGINE=podman` to select Podman. This launches isolated SQL Server 2022 containers and requires accepting the [container license terms](https://go.microsoft.com/fwlink/?LinkId=746388). It exercises cold schema setup, additive migration, grants, concurrent writes, the packaged DAB guard and a simulated Easy Auth proxy on loopback. A passing run provides local evidence only.
 
+## Start a project without a browser preview
+
+Open a [blank brief](http://127.0.0.1:4173/?intent=brief&template=custom) or a [CRM project](http://127.0.0.1:4173/?intent=brief&template=crm-lite). Review two Markdown files, download them or save them privately. Follow the [project brief walkthrough](docs/project-briefs.md) for GitHub permissions, recovery and provider handoff.
+
 ## Work with an agent
 
 See the [provider setup, local walkthrough and review guide](docs/agent-review.md) to rehearse a task, compare a proposal with the saved source and check a human merge. Direct provider dispatch defaults off outside the simulator.

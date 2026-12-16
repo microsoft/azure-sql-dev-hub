@@ -109,3 +109,46 @@ test.describe("no script", () => {
     }
   });
 });
+
+test("idea matches and custom projects link to briefs without sharing gallery text", async ({ page }) => {
+  await page.goto("templates/");
+  const blank = page.getByRole("link", { name: "Start a blank project brief" });
+  const path = "http://127.0.0.1:4173/?intent=brief&template=";
+  await expect(blank).toHaveAttribute("href", path + "custom");
+  await page.locator("#sa-idea-text").fill("CRM for a small team AcmeConfidential");
+  await page.locator("#sa-find").click();
+  await page.locator("#sa-closest").getByRole("button", { name: "CRM for a small team" }).click();
+  const match = page.locator("#sa-match").getByRole("link", { name: "Build on GitHub" });
+  await expect(match).toHaveAttribute("href", path + "crm-lite");
+  await match.click();
+  await expect(page.getByLabel("What should it do?")).not.toHaveValue(/AcmeConfidential/);
+  await expect(page.getByLabel("What should it do?")).toHaveValue(/Deal pipeline/);
+  expect(await page.evaluate(() => document.referrer)).toBe("");
+  await page.goBack();
+  await blank.click();
+  await expect(page.getByLabel("What should it do?")).toHaveValue("");
+});
+
+test("a native detail offers a project brief independently from the source prompt", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 810 });
+  await page.goto("templates/crm-lite/");
+  const action = page.getByRole("link", { name: "Build on GitHub" });
+  await expect(action).toBeVisible();
+  await expect(page.locator("[data-sa-browser-start]")).toHaveCount(0);
+  await expect(page.locator("[data-sa-copy-main]")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
+  await action.click();
+  await expect(page.getByText("C# · ASP.NET Core · EF Core", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
+
+test.describe("static brief link", () => {
+  test.use({ javaScriptEnabled: false });
+  test("links to the catalog choice with scripts disabled", async ({ page }) => {
+    await page.goto("templates/python-api/");
+    const action = page.locator("a[data-sa-project-brief]");
+    await expect(action).toBeVisible();
+    await expect(action).toHaveAttribute("href", "http://127.0.0.1:4173/?intent=brief&template=python-api");
+    await expect(action).toHaveAttribute("referrerpolicy", "no-referrer");
+  });
+});
