@@ -2,6 +2,8 @@
 
 This preview runs on synthetic data. Its evidence ID identifies the set of checks below. Deployment targets remain empty until hosted qualification. Build output uses an embedded file digest so the host only loads its own packaged version.
 
+Use the [validation guide](validation.md) to repeat these checks in groups from a clean checkout.
+
 | Local evidence | How to reproduce |
 | --- | --- |
 | Eligible package, restricted file list, deterministic bytes, unsupported model changes and protocol checks | `npm run check` and `npm test` |

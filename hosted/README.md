@@ -66,6 +66,8 @@ For earlier saved boards see [starter updates](docs/starter-updates.md) for reco
 
 ## Local release checks
 
+Run `node scripts/validate.ts` after installing both projects and the starter. The [local validation guide](docs/validation.md) covers grouped checks, the result file, prerequisites and the optional manual Actions workflow.
+
 Install Chromium with `npx playwright install chromium` before the parity check. The test compares an esbuild fixture bundle and a Vite build with a fixed clock. Screenshots are in `.cache/parity`. The export check uses npm and the .NET 10 SDK in a separate fresh directory. To run the generated app directly, see [the task board](templates/task-board/react-dab/README.md).
 
 `npm run test:sql` requires .NET 10 and Docker. Set `BOARD_CONTAINER_ENGINE=podman` to select Podman. This launches isolated SQL Server 2022 containers and requires accepting the [container license terms](https://go.microsoft.com/fwlink/?LinkId=746388). It exercises cold schema setup, additive migration, grants, concurrent writes, the packaged DAB guard and a simulated Easy Auth proxy on loopback. A passing run provides local evidence only.

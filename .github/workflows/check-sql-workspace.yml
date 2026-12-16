@@ -1,0 +1,61 @@
+name: Check SQL app workspace
+
+# Invoke manually on reviewed code. No deployment, provider account,
+# reusable caches, persisted checkout credential or test artifact upload.
+on:
+  workflow_dispatch:
+    inputs:
+      accept_sql_container_terms:
+        description: 'Run SQL tests and accept SQL Server container terms at https://go.microsoft.com/fwlink/?LinkId=746388'
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      npm_config_audit: 'false'
+      npm_config_fund: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1.327.0
+        with:
+          ruby-version: '3.3'
+      - name: Build the loopback gallery
+        run: |
+          bundle install
+          npm ci
+          npm run build:site -- --workspace
+          npm run check:links
+      - name: Prepare locked workspace and starter
+        working-directory: hosted
+        run: |
+          npm ci
+          npm run setup:starter
+          git diff --exit-code HEAD -- packages/contracts/types.generated.ts
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Check release inputs, editor, gallery, HTTPS rehearsals and generated ZIP
+        working-directory: hosted
+        run: node scripts/validate.ts checks browser gallery export
+      - name: Test the approved SQL Server container and DAB
+        if: inputs.accept_sql_container_terms
+        working-directory: hosted
+        run: node scripts/validate.ts --accept-sql-container-terms
+      - name: Confirm tracked files are unchanged
+        run: git diff --exit-code HEAD -- .
