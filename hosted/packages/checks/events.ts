@@ -69,6 +69,8 @@ const actions = [
   "data",
   "api",
   "code",
+  "editorLoad",
+  "editorWorker",
   "quickOpen",
   "findText",
   "copyPath",

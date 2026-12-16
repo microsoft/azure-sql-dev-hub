@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { diffLines } from "diff";
 import { LockKeyhole } from "lucide-react";
 import { useWorkspace, Modal } from "./workspace.tsx";
@@ -12,8 +12,9 @@ import { FileTools } from "./find-controls.tsx";
 import { editable, modelPath, uiRoot } from "../../packages/compiler/model.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
+import { guardInsertions, type ReadSelection } from "./source-input.ts";
+import { FullEditor } from "./full-editor.tsx";
 
-const Monaco = lazy(() => import("./Monaco.tsx"));
 const short = (path: string) => (path.startsWith(uiRoot) ? path.slice(uiRoot.length) : path);
 
 export function FilesPane() {
@@ -87,6 +88,9 @@ export function Editor() {
     modified,
     bindings,
     jump,
+    editorUnavailable,
+    setEditorUnavailable,
+    toast,
     types,
   } = useWorkspace();
   const { project } = useRemote();
@@ -95,11 +99,17 @@ export function Editor() {
     types.state.status === "done" ? types.state.findings.problems.filter((p) => p.file === path) : [];
   const detached = bindings.issues.some((b) => components[b.slot].path === path && !bindings.kept(b.slot));
   const problems = preview.problem ? 1 : errors.length + Number(detached);
-  const [plain, setPlain] = useState(() => innerWidth < 760);
+  const [simple, setPlain] = useState(() => innerWidth < 760);
+  const plain = simple || editorUnavailable;
   const [reset, setReset] = useState(false);
   const locked = !editable(path);
+  const surface = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const cursor = useRef<() => number | undefined>();
+  const cursor = useRef<ReadSelection>();
+  useEffect(
+    () => (locked ? undefined : guardInsertions(surface.current!, toast, () => cursor.current?.())),
+    [locked, toast],
+  );
   useEffect(() => {
     const field = input.current;
     if (!plain || !field || jump?.path !== path) return;
@@ -114,7 +124,7 @@ export function Editor() {
     field.scrollLeft = Math.max(0, column * parseFloat(css.fontSize) * 0.6 - field.clientWidth / 2);
   }, [path, plain, jump]);
   return (
-    <section className="source">
+    <section className="source" ref={surface}>
       <div className="editor-bar line">
         <select aria-label="Project file" value={path} onChange={(e) => code(e.target.value)}>
           {Object.keys(files)
@@ -142,11 +152,17 @@ export function Editor() {
             Reset file
           </button>
         )}
-        <button className="ghost" onClick={() => setPlain(!plain)}>
+        <button
+          className="ghost"
+          onClick={() => {
+            setEditorUnavailable(false);
+            setPlain(!plain);
+          }}
+        >
           {plain ? "Full editor" : "Text editor"}
         </button>
         <SourceTools
-          cursor={() => (plain ? input.current?.selectionStart : cursor.current?.())}
+          cursor={() => (plain ? input.current?.selectionStart : cursor.current?.()?.start)}
           review={(value) => <FileDiff path={path} base={files} files={{ [path]: value }} />}
         />
       </div>
@@ -161,9 +177,7 @@ export function Editor() {
           onChange={(e) => edit(path, e.target.value)}
         />
       ) : (
-        <Suspense fallback={<p className="pad">Loading the editor…</p>}>
-          <Monaco cursor={cursor} />
-        </Suspense>
+        <FullEditor cursor={cursor} fallback={setEditorUnavailable} />
       )}
       <div className="problems">
         <div className="line">
@@ -183,6 +197,12 @@ export function Editor() {
             View changes
           </button>
         </div>
+        {editorUnavailable && (
+          <p role="status" className="warning">
+            The full editor is unavailable. Continue in the text editor or choose Full editor to retry. Save
+            or download your work before reloading.
+          </p>
+        )}
         {!preview.problem && <BindingNote path={path} />}
         {preview.problem ? (
           <p role="alert" className="error">

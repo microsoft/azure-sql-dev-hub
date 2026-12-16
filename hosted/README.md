@@ -46,6 +46,14 @@ Choose **Drafts** in the footer or **Browse local drafts** in Project or Workspa
 
 A draft link identifies local data in this browser profile. A different device needs the project ZIP or access to the saved repository. If the browser has no copy of a linked draft, it shows the starter and offers to open a ZIP. To remove a draft, open it first and choose **Project** → **Manage resources** → **Remove local copy**. This leaves real repositories, jobs and Azure resources in place.
 
+### Keep working if the full editor cannot start
+
+In **Code**, switch between **Text editor** and **Full editor**. On phones, use **Workspace tools** → **Code**. The phone starts with the text editor. Both use the same draft and read-only rules.
+
+If a full editor script fails, a download takes over 15 seconds or a language worker stops, continue in the text editor. Your latest accepted changes remain in the workspace. Check the save indicator or download the project before you reload. The text editor stays active when you return to Code in this tab after a failure. Choose **Full editor** to try again. A browser can remember a failed script request until refresh.
+
+The workspace rejects files over 512 KiB and text containing null characters or unpaired surrogates. Both editors restore the last accepted text. You can still keep incomplete source while repairing a syntax error.
+
 ### Find a file or a line
 
 In **Code**, choose **Find in project** or press Ctrl+P (Command+P on macOS). Type **TaskCard**, **views.sql:8** or **:15:4** to go to a file or a line and column in the current file. Recent files appear first until you reload. Use the arrow keys to move through results, Enter to open and Escape to return. The same keys navigate the desktop file list. Home and End jump to its ends.

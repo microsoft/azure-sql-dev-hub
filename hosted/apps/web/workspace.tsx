@@ -48,12 +48,14 @@ export interface Work {
   tab: Tab;
   path: string;
   jump?: Location;
+  editorUnavailable: boolean;
+  setEditorUnavailable: (value: boolean) => void;
   recent: string[];
   draft: Draft;
   recovery?: Files;
   navigate: (tab: Tab, api?: Endpoint) => void;
   code: (path: string, line?: number, column?: number, length?: number) => void;
-  edit: (path: string, text: string, separateUndo?: boolean) => void;
+  edit: (path: string, text: string, separateUndo?: boolean) => boolean;
   operation: (op: ModelOp, key?: string) => void;
   replace: (value: Files, key?: string) => void;
   applyExample: (files: Files) => void;

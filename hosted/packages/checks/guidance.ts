@@ -81,6 +81,8 @@ export const steps = {
   data: ["workspace", "Open Data"],
   api: ["workspace", "Open API"],
   code: ["workspace", "Open Code"],
+  editorLoad: ["preview", "Open full editor"],
+  editorWorker: ["preview", "Start editor worker"],
   quickOpen: ["preview", "Open a file by name"],
   findText: ["preview", "Open a text match"],
   copyPath: ["preview", "Copy a file path"],
@@ -169,6 +171,10 @@ export function guidance(m: Metric) {
   if (cause === "policy") return "Check the current service and project restrictions with the owner.";
   if (cause === "quota" || action === "draft" || action === "previewBackup")
     return "Preserve a local download. Check browser storage and close older tabs before reloading.";
+  if (action === "editorLoad" || action === "editorWorker")
+    return "Continue in the text editor. Check script and worker access, then try Full editor again.";
+  if (action === "edit" && cause === "capacity")
+    return "Keep the file at or below 512 KiB. The draft still contains the previous text.";
   if (action === "definition" && cause === "unsupported")
     return "Select a name declared in the app source. Use Find in project for text or external references.";
   if (action === "format" && cause === "validation")

@@ -26,6 +26,7 @@ import { usePreview } from "./usePreview.tsx";
 import { recentPaths, type Location } from "./find.ts";
 import { update } from "./history.ts";
 import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
+import { acceptsSource } from "./source-input.ts";
 import { download, monitorFailures, note } from "./diagnostics.ts";
 import { loadStarter, StarterError } from "./starter-loader.ts";
 import { LaunchHelp } from "./launch-help.tsx";
@@ -52,6 +53,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const writer = useMemo(() => draftWriter(initial, setDraft), [initial]);
   const [tab, setTab] = useState<Tab>("design");
   const [path, setPath] = useState(cardPath);
+  const [editorUnavailable, setEditorUnavailable] = useState(false);
   const [jump, setJump] = useState<Location>();
   const [recent, setRecent] = useState([cardPath]);
   const [full, setFull] = useState(false);
@@ -195,12 +197,9 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     }
   }
   function edit(path: string, text: string, separateUndo = false) {
-    if (!editable(path)) return;
+    if (!editable(path)) return false;
     const when = performance.now();
-    if (new TextEncoder().encode(text).length > 524288 || !text.isWellFormed() || text.includes("\0")) {
-      toast("Keep the file under 512 KiB and use valid text.");
-      return;
-    }
+    if (!acceptsSource(text, toast)) return false;
     let next: Files = { ...files, [path]: text };
     if (path === modelPath) {
       try {
@@ -211,6 +210,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     }
     if (files[path] !== text) edited(next, when);
     replace(next, separateUndo ? undefined : path);
+    return true;
   }
   function downloadZip() {
     try {
@@ -249,6 +249,8 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     tab,
     path: Object.hasOwn(files, path) ? path : cardPath,
     jump,
+    editorUnavailable,
+    setEditorUnavailable,
     recent,
     draft,
     recovery,
