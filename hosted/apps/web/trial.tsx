@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { fieldKinds, type Field } from "../../packages/compiler/model.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 import { usePreview } from "./usePreview.tsx";
@@ -7,18 +7,28 @@ export function Trial({
   files,
   ready,
   field,
+  focusOnOpen = false,
 }: {
   files: Files;
   ready: (ok: boolean) => void;
   field?: Field;
+  focusOnOpen?: boolean;
 }) {
+  const section = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
+  // The PR review can be much taller than the dialog. Move to the new
+  // preview once on request. Never pull focus back on a sample reset.
+  useLayoutEffect(() => {
+    if (!focusOnOpen) return;
+    section.current?.focus({ preventScroll: true });
+    section.current?.scrollIntoView({ block: "start" });
+  }, [focusOnOpen]);
   const preview = usePreview(files, "Proposed app");
   useEffect(() => {
     ready(preview.healthy);
   }, [preview.healthy, ready]);
   return (
-    <div className="stack small">
+    <div className="stack small" role="region" aria-label="Proposed app preview" ref={section} tabIndex={-1}>
       <div className="line">
         <strong>Proposed app · Sample data</strong>
         <span className="badge" role="status">

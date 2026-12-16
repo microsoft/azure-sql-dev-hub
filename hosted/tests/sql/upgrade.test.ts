@@ -19,7 +19,7 @@ import {
   caller,
   asCaller,
 } from "../../templates/task-board/react-dab/tests/sql/local.ts";
-import { buildLoans, verifyPublished } from "./verify.ts";
+import { buildExamples, verifyPublished } from "./verify.ts";
 import { testRuntime } from "../../templates/task-board/react-dab/tests/sql/runtime.ts";
 
 test(
@@ -177,7 +177,7 @@ test(
       assert.equal(preserved.reference, "Reviewed");
       assert.equal(preserved.inventoryTag, null);
       await db.request().query("UPDATE dbo.Tasks SET inventoryTag=N'Local' WHERE id=1");
-      const ui = buildLoans(t, all);
+      const ui = buildExamples(t, localExample(source, all, "problem"));
       await testRuntime(
         login,
         { ...changes, reference: "REF 5", inventoryTag: "TAG 2" },

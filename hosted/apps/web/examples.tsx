@@ -72,7 +72,7 @@ function ReviewExample({ kind, cancel }: { kind: Example; cancel: () => void }) 
       <section className="stack small">
         <h3>Review {changes.length} changed files</h3>
         <p>
-          {kind === "soon"
+          {entry.brief.scope === "ui"
             ? "No database changes."
             : "Check the nullable column, generated views, command and client types. SQL does not run in this preview."}
         </p>
@@ -115,7 +115,7 @@ export function Examples({ initial, back }: { initial?: Example; back?: () => vo
           <label>
             Example
             <select value={kind} onChange={(e) => setKind(e.target.value as Example)}>
-              {(["loans", "soon", "reference"] as const).map((id) => (
+              {(["loans", "soon", "problem", "reference"] as const).map((id) => (
                 <option key={id} value={id}>
                   {examples[id].title}
                 </option>

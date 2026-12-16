@@ -349,6 +349,7 @@ export function ProposalView({
                 {trial && (
                   <Trial
                     key={current.headSha}
+                    focusOnOpen
                     files={ready}
                     ready={setWorks}
                     field={addedField(candidate, ready)}

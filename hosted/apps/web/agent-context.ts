@@ -8,7 +8,7 @@ import type { Slot } from "./bridge.ts";
 
 type Entity = Exclude<Endpoint, "task-commands">;
 export type AgentTarget =
-  | { kind: "loans" }
+  | { kind: "loans" | "problem" }
   | { kind: "design"; slot: Slot }
   | { kind: "model"; table: Entity; field?: string }
   | { kind: "api"; endpoint: Endpoint }
@@ -55,7 +55,8 @@ export function suggestion(
   if (!target) return;
   switch (target.kind) {
     case "loans":
-      return { title: examples.loans.title, brief: examples.loans.brief };
+    case "problem":
+      return { title: examples[target.kind].title, brief: examples[target.kind].brief };
     case "design": {
       if (!Object.hasOwn(components, target.slot)) return;
       const c = components[target.slot];

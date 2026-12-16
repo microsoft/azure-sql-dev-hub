@@ -4,10 +4,14 @@ export const button = (page: Page, name: string) => page.getByRole("button", { n
 export const dialog = (page: Page) => page.locator("dialog[open]");
 export const trial = (page: Page) => page.frameLocator("iframe[title='Proposed app']");
 export const original = (page: Page) => page.frameLocator("iframe[title='Sample app']");
-export async function prepare(page: Page, provider = "github", field: boolean | "loans" = false) {
-  await page.goto("/?intent=agent");
+export async function prepare(page: Page, provider = "github", field: boolean | "loans" | "problem" = false) {
+  if (field === "problem") {
+    await page.goto("/");
+    await button(page, "Project").click();
+    await button(page, "Ask an agent").click();
+  } else await page.goto("/?intent=agent");
   await expect(dialog(page)).toContainText("Build with an agent");
-  if (field)
+  if (field && field !== "problem")
     await button(page, field === "loans" ? "Use equipment loans example" : "Use field example").click();
   await page.getByLabel("Where to work").selectOption(provider);
   await button(page, "Review GitHub save").click();
@@ -17,7 +21,13 @@ export async function prepare(page: Page, provider = "github", field: boolean | 
   await expect(commit).toBeDisabled();
   await expect(dialog(page).locator(".diff")).toContainText("rq_");
   await expect(dialog(page).locator(".diff")).toContainText(
-    field === "loans" ? "Track equipment loans" : field ? "Add a nullable Reference" : "Due soon",
+    field === "problem"
+      ? "Report a problem"
+      : field === "loans"
+        ? "Track equipment loans"
+        : field
+          ? "Add a nullable Reference"
+          : "Due soon",
   );
   await page.getByLabel(/I reviewed the request/).check();
   await commit.click();

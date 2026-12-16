@@ -111,6 +111,99 @@ test("custom requests stay separate from local examples and closing a preview ke
   await expect(button(page, "Apply to draft")).toHaveCount(0);
 });
 
+test("the form card prepares a private draft and reports one filtered task on a phone", async ({
+  page,
+  browserName,
+}) => {
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() !== "GET") writes.push(req.method());
+  });
+  await page.goto("/");
+  await button(page, "Project").click();
+  await button(page, "Ask an agent").press("Enter");
+  await expect(page.getByLabel("Task for the agent")).toHaveValue(/Report a problem/);
+  await expect(page.getByLabel("Acceptance examples")).toHaveValue(/120 characters/);
+  await button(page, "Try example in browser").click();
+  await expect(modal(page)).toContainText("Review 4 changed files");
+  await expect(modal(page)).toContainText("No database changes.");
+  await page.setViewportSize({ width: 320, height: 760 });
+  const app = proposed(page);
+  const report = button(app, "Report a problem");
+  const summary = app.getByLabel("What went wrong?");
+  const create = button(app, "Create task");
+  await page.locator(".trial").scrollIntoViewIfNeeded();
+  await report.press("Enter");
+  await expect(summary).toBeFocused();
+  await summary.fill("Only in the trial");
+  await summary.press("Escape");
+  await expect(summary).toHaveCount(0);
+  await expect(report).toBeFocused();
+  await app.getByLabel("Search tasks").fill("Hide the new task");
+  await report.click();
+  await expect(summary).toHaveValue("");
+  await summary.fill(" ");
+  await expect(create).toBeDisabled();
+  await summary.fill("X".repeat(112));
+  await expect(create).toBeDisabled();
+  await expect(app.getByText(/Title too long/)).toBeVisible();
+  await summary.fill("X".repeat(111));
+  await expect(create).toBeEnabled();
+  await app.getByRole("combobox", { name: "Area", exact: true }).selectOption("Navigation");
+  await expect(create).toBeDisabled();
+  await summary.fill("Link for the sample is missing");
+  await app.getByRole("combobox", { name: "Impact", exact: true }).selectOption("blocked");
+  for (const el of [modal(page), app.locator("html"), app.getByRole("dialog")]) {
+    expect(await el.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  }
+  if (browserName === "chromium") {
+    const result = await new AxeBuilder({ page })
+      .setLegacyMode()
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(
+      result.violations
+        .filter((v) => v.impact === "critical" || v.impact === "serious")
+        .map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    ).toEqual([]);
+  }
+  await create.click();
+  await expect(app.getByText(/Task created in Spring launch/)).toBeVisible();
+  await expect(app.getByLabel("Search tasks")).toHaveValue("Hide the new task");
+  await button(app, "Open task").click();
+  await expect(app.getByLabel("Title", { exact: true })).toHaveValue(
+    "[Navigation] Link for the sample is missing",
+  );
+  await expect(app.getByRole("combobox", { name: "Priority", exact: true })).toHaveValue("high");
+  await button(app, "Cancel").click();
+  await button(app, "Clear filters").click();
+  await expect(app.getByText("[Navigation] Link for the sample is missing", { exact: true })).toHaveCount(1);
+  await expect(button(original(page), "Report a problem")).toHaveCount(0);
+  await page.setViewportSize({ width: 1200, height: 850 });
+  await button(page, "Apply to draft").click();
+  await expect(button(original(page), "Report a problem")).toBeVisible();
+  await expect(original(page).getByText(/Link for the sample/)).toHaveCount(0);
+  await button(page, "Undo").click();
+  await expect(button(original(page), "Report a problem")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("the form suggestion leaves an unfinished request untouched", async ({ page }) => {
+  await page.goto("/?intent=agent");
+  const goal = page.getByLabel("Task for the agent");
+  await goal.fill("Group my tasks by project and due date");
+  await page.getByLabel("Where to work").selectOption("codex");
+  await goal.press("Escape");
+  await button(page, "Project").click();
+  await button(page, "Ask an agent").click();
+  await expect(goal).toHaveValue("Group my tasks by project and due date");
+  await button(page, "Use this suggestion").click();
+  await expect(goal).toHaveValue(/Report a problem/);
+  await button(page, "Undo example").click();
+  await expect(goal).toHaveValue("Group my tasks by project and due date");
+  await expect(page.getByLabel("Where to work")).toHaveValue("codex");
+});
+
 test("the example review and loan form fit a phone and support keyboard interaction", async ({
   page,
   browserName,

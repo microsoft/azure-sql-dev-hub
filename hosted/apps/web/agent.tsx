@@ -139,6 +139,9 @@ function DraftTask({
           <button className="link" onClick={() => chooseExample(examples.reference.brief)}>
             Use field example
           </button>
+          <button className="link" onClick={() => chooseExample(examples.problem.brief)}>
+            Use form example
+          </button>
           <button className="link" onClick={() => chooseExample(examples.loans.brief)}>
             Use equipment loans example
           </button>

@@ -3,6 +3,7 @@ import {
   Check,
   Download,
   PackageOpen,
+  ClipboardPenLine,
   Pencil,
   Sparkles,
   Database,
@@ -234,9 +235,16 @@ export function Project({ children }: { children?: ReactNode }) {
                   action={() => navigate("design")}
                 />
                 <Card
+                  icon={<ClipboardPenLine />}
+                  title="Add a form"
+                  text="Turn a problem report into a task. Try it here or copy the brief."
+                  label="Ask an agent"
+                  action={() => show("agent", { kind: "problem" })}
+                />
+                <Card
                   icon={<PackageOpen />}
                   title="Try a change"
-                  text="Preview Equipment loans, Due soon or a reference field in this browser."
+                  text="Try a form, equipment loans, a due date list or a reference field."
                   label="Try an example"
                   action={() => show("examples")}
                 />

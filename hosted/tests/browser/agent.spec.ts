@@ -124,6 +124,43 @@ test("take the accepted task and base commit to VS Code only with the saved proj
   expect(local[requests[0]]).toBeUndefined();
 });
 
+test("a reviewed form request proposes only UI and tests and keeps sample submissions out of the merge", async ({
+  page,
+}) => {
+  await prepare(page, "github", "problem");
+  await expect(dialog(page)).toContainText("fixed Problem report form example");
+  await btn(page, "Simulate pull request").click();
+  await expect(dialog(page)).toContainText("4 proposed · 0 pending regeneration");
+  await expect(btn(page, "Commit generated files to PR")).toHaveCount(0);
+  await expect(dialog(page)).toContainText("ProblemForm.tsx");
+  await btn(page, "Try proposed app").click();
+  const app = trial(page);
+  const region = page.getByRole("region", { name: "Proposed app preview" });
+  await expect(region).toBeFocused();
+  await expect(region.locator("iframe")).toBeInViewport({ ratio: 0.8 });
+  const name = "Missing link in isolated proposal";
+  const button = { name: "Report a problem", exact: true };
+  await app.getByRole("button", button).click();
+  await app.getByLabel("What went wrong?").fill(name);
+  await app.getByRole("button", { name: "Create task", exact: true }).click();
+  await expect(app.getByText("[Access] " + name, { exact: true })).toBeVisible();
+  await expect(original(page).getByRole("button", button)).toHaveCount(0);
+  await mark(page);
+  await btn(page, "Load GitHub version").click();
+  await expect(btn(page, "Simulate verification")).toBeVisible();
+  await btn(page, "Back to workspace").click();
+  await btn(page, "Design").click();
+  await expect(original(page).getByRole("button", button)).toBeVisible();
+  await expect(original(page).getByText("[Access] " + name)).toHaveCount(0);
+  await btn(page, "Project").click();
+  await btn(page, "Continue in VS Code").click();
+  const saved = await downloadBoard(page, "Download saved revision");
+  expect(saved["BRIEF.md"]).toContain("Report a problem");
+  expect(Object.values(saved).join("")).not.toContain(name);
+  expect(saved["tests/agent-problem.test.ts"]).toContain("duplicate");
+  expect(Object.keys(saved).filter((p) => p.startsWith("db/migrations/"))).toHaveLength(1);
+});
+
 test("an equipment loan request shares the local changes through an independently regenerated PR", async ({
   page,
 }) => {

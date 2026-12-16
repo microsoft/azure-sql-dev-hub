@@ -8,6 +8,15 @@ Edit the task and its acceptance examples before review. Closing the dialog keep
 
 A broken preview can still be committed to the default branch. Before sharing it, choose **Recover source** and **Download current draft**. Review the file differences and restore just the failed file to keep unrelated edits. If the model is invalid, repair it in **Code** or review the regenerated SQL when restoring the model. Check the working preview and review the changes before saving.
 
+## Add a problem report form
+
+1. Open **Project**, then **Ask an agent** on the **Add a form** card. You can also choose **Use form example** from an existing brief. Use **Undo example** to go back to your text.
+2. Review the goal and acceptance examples. Choose **Try example in browser**. The preview runs a built-in change using synthetic rows. There is no sign-in, repository write or agent job.
+3. Choose **Report a problem**. Type *Missing link in the sample*, choose Navigation and set Impact to **Work is blocked**. Check the task preview. The area and description together can have up to 120 characters.
+4. Choose **Create task**, then **Open task** in the confirmation. Check the project, To do stage, High priority and empty assignment. This shortcut also works if filters hide the task. A retry after an uncertain write uses the original request ID.
+5. Review the four files. The form uses the existing owner and task command. **Apply to draft** copies the source changes into your draft. It leaves your sample submission behind. Choose **Undo** to remove the change.
+6. To try an agent handoff instead, choose **Back to task** before applying. Review the exact brief and copy it or follow the private save flow. The unchanged form brief selects the same four-file example in simulation. You still review the proposal and decide whether to take it.
+
 ## Try equipment loans without an account
 
 1. Open the task board. Choose **Project**, **Try an example**, then **Equipment loans**. On a phone, open Project from Workspace tools.
@@ -48,7 +57,7 @@ Expand an issue for a short, read-only source excerpt. Share the file and line w
 
 The combined option keeps the GitHub column order, merges independent settings and appends new local fields. It regenerates SQL and client files in the browser. It cannot resolve different edits to the same setting, conflicting field names or types, or an excessive field count. A choice that would remove a saved column is disabled. Other overlapping source files require individual decisions. If in doubt, cancel and save a local copy. Loading the GitHub version replaces the current draft.
 
-Run `npm test`, `npm run build`, `npm run test:browser -- agent.spec.ts examples.spec.ts` and `npm run test:export`. The clean ZIP test includes a custom field, Reference, both new views and their tests. The local SQL suite covers consecutive migrations, a retained UI and read/write through Data API builder. For failures use the local diagnostics and check the individual browser projects. Run support cases with synthetic data. Leave tracing disabled around real sign-in and private project content.
+Run `npm test`, `npm run build`, `npm run test:browser -- agent.spec.ts examples.spec.ts` and `npm run test:export`. The clean ZIP test includes a custom field, Reference, the report form, both new views and their tests. The local SQL suite covers consecutive migrations, a retained UI and read/write through Data API builder. For failures use the local diagnostics and check the individual browser projects. Run support cases with synthetic data. Leave tracing disabled around real sign-in and private project content.
 
 ## Live provider contracts
 

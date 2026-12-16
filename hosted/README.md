@@ -212,7 +212,9 @@ Open a [blank brief](http://127.0.0.1:4173/?intent=brief&template=custom) or a [
 
 ## Try a change in the browser
 
-Under **Project** choose **Try an example**. Use **Equipment loans**, **Due soon** or **Reference field** to try a change in an isolated preview, inspect the file diff and apply it to the draft. This requires no account. The [loan walkthrough](docs/agent-review.md#try-equipment-loans-without-an-account) covers checkout, return, SQL changes and undo.
+Try **Project → Add a form → Ask an agent**. Review the problem report request, then choose **Try example in browser**. You can run the [form walkthrough](docs/agent-review.md#add-a-problem-report-form) without sending a request. Keep the changed source with **Apply to draft** or go back and edit the brief.
+
+Under **Project** choose **Try an example**. Use **Equipment loans**, **Due soon**, **Problem report form** or **Reference field** to try a change in an isolated preview, inspect the file diff and apply it to the draft. This requires no account. The [loan walkthrough](docs/agent-review.md#try-equipment-loans-without-an-account) covers checkout, return, SQL changes and undo.
 
 ## Work with an agent
 

@@ -1,6 +1,7 @@
 import type { Files } from "../contracts/index.ts";
 import type { Example } from "../agent-handoff/examples.ts";
 import { apply, compile, getModel, modelPath, uiRoot } from "./model.ts";
+import { problemLogic, problemForm, problemTest } from "./problem-source.ts";
 import { loanLogic, loanView, loanCss, loanTests } from "./loan-source.ts";
 
 const screen = uiRoot + "screens/Board.tsx";
@@ -89,6 +90,86 @@ function loanBoard(source: string) {
   );
 }
 
+function problemBoard(source: string) {
+  return (
+    'import { ProblemForm } from "../components/ProblemForm.tsx";\n' +
+    insert(source, [
+      [
+        "const [busy, setBusy]",
+        "const [created, setCreated] = useState<Task>();\n  const [reporting, setReporting] = useState(false);\n  const [busy, setBusy]",
+      ],
+      [
+        'async function refresh(message = "") {',
+        'async function refresh(message = "", createdId?: number | null) {\n    setCreated(undefined);',
+      ],
+      [
+        "setBoard(next);",
+        "setBoard(next);\n      if (createdId) setCreated(next.tasks.find((task) => task.id === createdId));",
+      ],
+      [
+        "setPending(undefined);\n    setError",
+        "setReporting(false);\n    setPending(undefined);\n    setError",
+      ],
+      [
+        "      close();",
+        `      close();
+      if (reporting) {
+        const { projectId } = JSON.parse(input.payload);
+        const project = board?.projects.find((p) => p.id === projectId);
+        await refresh("Task created in " + (project?.name || "the project") + ". Your filters are unchanged.", receipt.id);
+        return;
+      }`,
+      ],
+      [
+        '          </div>\n        )}\n        {view === "board" && (',
+        `            <button disabled={busy} onClick={() => setReporting(true)}>Report a problem</button>
+          </div>
+        )}
+        {view === "board" && (`,
+      ],
+      [
+        "            {status}\n          </p>",
+        `            {status}{" "}
+            {created && <button className="link" disabled={busy} onClick={() => setEditing(created)}>Open task</button>}
+          </p>`,
+      ],
+      [
+        "      </main>\n      {",
+        `      </main>
+      {reporting && (
+        <ProblemForm
+          board={board}
+          project={filters.projectId}
+          busy={busy}
+          error={error}
+          close={close}
+          save={(task) => submit(command(task))}
+          retry={pending ? () => submit(pending) : null}
+        />
+      )}
+      {`,
+      ],
+    ])
+  );
+}
+
+// Allow any order of our other built-in changes. Never match a custom
+// board by a handful of marker strings and silently patch over its edits.
+const screens = { soon: dueSoonBoard, loans: loanBoard, problem: problemBoard };
+type Panel = keyof typeof screens;
+function knownBoard(original: string, current: string, available: Panel[]): boolean {
+  return (
+    original === current ||
+    available.some((id) =>
+      knownBoard(
+        screens[id](original),
+        current,
+        available.filter((other) => other !== id),
+      ),
+    )
+  );
+}
+
 // Use the same edits for the anonymous review and the simulated PR. Only the
 // reviewed local path emits SQL. A PR must first pass the normal model gate.
 export function exampleEdits(files: Files, kind: Example): Files {
@@ -98,7 +179,7 @@ export function exampleEdits(files: Files, kind: Example): Files {
     if (names.has(path.toLowerCase())) throw new Error("An example file already exists.");
     next[path] = source;
   }
-  if (kind !== "soon") {
+  if (kind === "loans" || kind === "reference") {
     const field =
       kind === "loans" ? { id: "equipment", label: "Equipment" } : { id: "reference", label: "Reference" };
     const model = apply(getModel(files), {
@@ -120,18 +201,23 @@ export function exampleEdits(files: Files, kind: Example): Files {
     next[screen] = loanBoard(files[screen]);
     next[theme] = files[theme] + "\n" + loanCss;
   }
+  if (kind === "problem") {
+    add(uiRoot + "components/problem.ts", problemLogic);
+    add(uiRoot + "components/ProblemForm.tsx", problemForm);
+    add("tests/agent-problem.test.ts", problemTest);
+    next[screen] = problemBoard(files[screen]);
+  }
   return next;
 }
 
 export function localExample(base: Files, files: Files, kind: Example) {
-  if (kind !== "reference" && files[screen] !== base[screen]) {
-    const other = kind === "loans" ? dueSoonBoard : loanBoard;
-    if (files[screen] !== other(base[screen])) {
-      throw new Error("This example needs the original board or the other supported view.");
-    }
+  if (kind !== "reference") {
+    const others = (Object.keys(screens) as Panel[]).filter((id) => id !== kind);
+    if (!knownBoard(base[screen], files[screen], others))
+      throw new Error("This example needs the original board or other built-in views.");
   }
   const edits = exampleEdits(files, kind);
-  return kind === "soon" ? edits : compile(edits, getModel(edits));
+  return kind === "loans" || kind === "reference" ? compile(edits, getModel(edits)) : edits;
 }
 
 const filterSource = `import type { Task } from "../data/board.ts";

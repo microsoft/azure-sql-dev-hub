@@ -39,6 +39,37 @@ test("combine local examples in either order without changing user fields, UI ed
   }
 });
 
+test("a problem form composes with existing screens and keeps the model and protected files", async () => {
+  const board = uiRoot + "screens/Board.tsx";
+  const changed = [
+    board,
+    uiRoot + "components/ProblemForm.tsx",
+    uiRoot + "components/problem.ts",
+    "tests/agent-problem.test.ts",
+  ].sort();
+  for (const before of [[], ["soon"], ["loans"], ["loans", "soon"], ["soon", "loans"]] as const) {
+    const prior = before.reduce((f, id) => localExample(base, f, id), base);
+    const next = localExample(base, prior, "problem");
+    assert.deepEqual(changedPaths(prior, next).sort(), changed);
+    await validateSource(base, next, prior);
+    assert.deepEqual(exampleEdits(prior, "problem"), next);
+    assert.throws(() => localExample(base, next, "problem"));
+    assert.deepEqual(getModel(next), getModel(prior));
+    for (const p of changed)
+      assert.throws(() => localExample(base, { ...prior, [p]: "// An edit" }, "problem"));
+    for (const after of ["soon", "loans"] as const) {
+      if (!before.some((id) => id === after))
+        await validateSource(base, localExample(base, next, after), next);
+    }
+  }
+  const brief = examples.problem.brief;
+  const request = { scope: "ui", requestId: "rq_" + "7".repeat(32) } as AgentRequest;
+  const reviewed = document(brief, request.requestId);
+  assert.equal(selectedExample({ ...brief, provider: "codex" }), "problem");
+  assert.equal(simulatedExample({ "BRIEF.md": reviewed }, request), "problem");
+  assert.equal(simulatedExample({ "BRIEF.md": reviewed + "!" }, request), "soon");
+  assert.equal(simulatedExample({ "BRIEF.md": reviewed }, { ...request, scope: "add-field" }), "reference");
+});
 test("examples refuse to replace an edited screen, overlapping file or existing column", () => {
   const board = uiRoot + "screens/Board.tsx";
   for (const [path, text] of [

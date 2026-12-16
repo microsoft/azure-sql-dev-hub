@@ -8,6 +8,19 @@ export const examples = {
     impact: "Add a seven-day list to the task board. The data model stays the same.",
     tryIt: "Open Due soon. The first project has three unfinished tasks in the sample week.",
   },
+  problem: {
+    title: "Problem report form",
+    brief: {
+      ...dueSoon,
+      goal: "Add a Report a problem form to the task board. Create an unassigned To do task in the selected project. Use the existing task command and keep current filters.",
+      acceptance:
+        "Ask for a short description, project, area and impact. Prefix the title with [Access], [Content] or [Navigation]. Preview the task. Require nonblank text and limit the full title to 120 characters. Use High priority for blocked work and Normal otherwise. Keep other fields empty. Support keyboard and phone use. Cancel without saving. Retry an uncertain write with the same request ID. Test both title boundaries and duplicate prevention.",
+    },
+    impact:
+      "Turn a problem report into one unassigned task. Blocked work gets High priority. The form uses the existing task fields and permissions.",
+    tryIt:
+      "Choose Report a problem, describe a missing link and set Impact to Work is blocked. Create the task and find it under To do.",
+  },
   reference: {
     title: "Reference field",
     brief: {
@@ -49,6 +62,7 @@ export function selectedExample(brief: Brief): Example | undefined {
 // A rehearsal never runs a user instruction. Select one fixed patch from the
 // exact reviewed document and use the disclosed scope fallback for other tasks.
 export function simulatedExample(files: Files, request: AgentRequest): Example {
-  if (request.scope === "ui") return "soon";
+  if (request.scope === "ui")
+    return files["BRIEF.md"] === document(examples.problem.brief, request.requestId) ? "problem" : "soon";
   return files["BRIEF.md"] === document(examples.loans.brief, request.requestId) ? "loans" : "reference";
 }

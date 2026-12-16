@@ -10,7 +10,7 @@ import { template } from "../../scripts/starter.ts";
 
 // Build only the checked-in example and the model assembled by this test.
 // Keep the original production build intact to exercise older clients too.
-export function buildLoans(t: TestContext, files: Files) {
+export function buildExamples(t: TestContext, files: Files) {
   const cwd = join(template, "dab/ui");
   const cache = join(cwd, ".cache");
   mkdirSync(cache, { recursive: true });
@@ -28,7 +28,7 @@ export function buildLoans(t: TestContext, files: Files) {
 
 // Host the immutable production UI build at the disposable DAB origin. Only
 // requests to that exact loopback process get our synthetic sign-in claims.
-export async function verifyPublished(origin: string, principal: Record<string, string>, loans: string) {
+export async function verifyPublished(origin: string, principal: Record<string, string>, examples: string) {
   assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
   const cwd = join(template, "dab/ui");
   execFileSync(process.execPath, ["node_modules/vite/bin/vite.js", "build"], {
@@ -170,7 +170,7 @@ export async function verifyPublished(origin: string, principal: Record<string, 
 
       // Switch to the generated Loans build using the same DAB and database.
       // Lose the first acknowledgement after the SQL commit, then replay it.
-      app = loans;
+      app = examples;
       const button = (name: string) => page.getByRole("button", { name, exact: true });
       const item = "SQL tripod " + engine.name();
       await page.goto(origin + "/");
@@ -230,7 +230,56 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       await page.getByText("Task deleted.", { exact: true }).waitFor();
       assert.equal(await page.locator(".loan-row").count(), 0);
       assert.equal(writes.length, 9);
-      assert.deepEqual(origins, Array(9).fill(origin));
+      // Commit the report, lose only its acknowledgement and retry from the
+      // locked form. Reload to check a single row through the real DAB view.
+      await button("Board").click();
+      await button("Report a problem").click();
+      const summary = page.getByLabel("What went wrong?");
+      const description = "Missing link in " + engine.name();
+      await summary.fill(description);
+      await page.getByLabel("Impact").selectOption("blocked");
+      drop = true;
+      await button("Create task").click();
+      await page.getByRole("alert").filter({ hasText: "could not confirm" }).waitFor();
+      await page.clock.fastForward(60000);
+      assert.equal(writes.length, 10);
+      assert.equal(await summary.isDisabled(), true);
+      await button("Retry").click();
+      await page.getByText(/Task created in /).waitFor();
+      assert.equal(writes[9], writes[10]);
+      await button("Open task").click();
+      assert.equal(await page.getByLabel("Title", { exact: true }).inputValue(), "[Access] " + description);
+      await button("Cancel").click();
+      await button("Refresh board").click();
+      await page.getByText("Board refreshed.", { exact: true }).waitFor();
+      assert.equal(await button("Open task").count(), 0);
+      await page.reload();
+      const created = page.getByText("[Access] " + description, { exact: true });
+      await created.waitFor();
+      assert.equal(await created.count(), 1);
+      await created.click();
+      for (const [label, value] of [
+        ["Stage", "todo"],
+        ["Priority", "high"],
+        ["Assigned to", ""],
+        ["Equipment", ""],
+        ["Estimate", ""],
+        ["Reference", ""],
+      ]) {
+        const field = page
+          .getByRole("dialog")
+          .getByRole(["Stage", "Priority", "Assigned to"].includes(label) ? "combobox" : "textbox", {
+            name: label,
+            exact: true,
+          });
+        assert.equal(await field.inputValue(), value);
+      }
+      await button("Delete").click();
+      await button("Confirm delete").click();
+      await page.getByText("Task deleted.", { exact: true }).waitFor();
+      assert.equal(await created.count(), 0);
+      assert.equal(writes.length, 12);
+      assert.deepEqual(origins, Array(12).fill(origin));
       assert.deepEqual(violations, []);
       assert.deepEqual(errors, []);
     } finally {
