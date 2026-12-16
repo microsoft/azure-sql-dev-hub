@@ -27,6 +27,8 @@ const fake = (content: string) => async (stage: string) => {
     "web/controls.json",
     "web/esbuild.wasm",
     "web/starter.json",
+    "web/starter.html",
+    "web/starter.css",
     "web/formatter-license.txt",
     "web/formatter-notices.txt",
     "web/workers/format.js",
@@ -70,6 +72,8 @@ test("build failures and unexpected assets leave every previous output readable"
       /compile failed/,
     );
     for (const asset of [
+      "web/starter.html",
+      "web/starter.css",
       "web/formatter-license.txt",
       "web/formatter-notices.txt",
       "web/workers/format.js",

@@ -13,6 +13,7 @@ const types: Record<string, string> = {
   ".ttf": "font/ttf",
   ".svg": "image/svg+xml",
   ".txt": "text/plain",
+  ".zip": "application/zip",
 };
 for (const app of ["web", "preview"]) {
   const preview = app === "preview";
@@ -34,6 +35,11 @@ for (const app of ["web", "preview"]) {
       file.includes("//")
     ) {
       res.writeHead(400);
+      res.end();
+      return;
+    }
+    if (file.endsWith(".zip") && (preview || !/^\/task-board-[a-f0-9]{64}\.zip$/.test(file))) {
+      res.writeHead(404);
       res.end();
       return;
     }

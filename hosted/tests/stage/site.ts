@@ -10,6 +10,7 @@ const types: Record<string, string> = {
   ".ttf": "font/ttf",
   ".css": "text/css",
   ".txt": "text/plain",
+  ".zip": "application/zip",
 };
 
 // Exercise the shipped headers and exact files, with no HTTP or provider fallback.

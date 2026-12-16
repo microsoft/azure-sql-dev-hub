@@ -25,6 +25,10 @@ test("a failed starter fetch leaves the draft intact and a retry can open the wo
   await page.route("**/starter.json", (route) => route.abort(), { times: 1 });
   await page.reload();
   await expect(page.getByRole("heading", { name: "Couldn’t reach the starter" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get the original task board" })).toHaveAttribute(
+    "href",
+    "/starter.html",
+  );
   await report(page, "package", "fail", "network");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Try again" }).click();
@@ -54,6 +58,7 @@ test("keep an unavailable response private and reject a same-length edited start
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "Couldn’t verify the starter" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Private");
+  await expect(page.getByRole("link", { name: "Get the original task board" })).toHaveCount(0);
   await report(page, "package", "fail", "integrity");
   await page.unroute("**/starter.json");
   await page.getByRole("button", { name: "Reload workspace" }).click();

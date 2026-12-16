@@ -69,6 +69,13 @@ test(
         assert.equal(config.globalHeaders["Cache-Control"], "no-store");
         assert.equal(config.mimeTypes[".wasm"], "application/wasm");
       }
+      const zip: { path: string; digest: string }[] = manifest.files.filter((f: { path: string }) =>
+        f.path.endsWith(".zip"),
+      );
+      assert.equal(zip.length, 1);
+      assert.equal(zip[0].path, "web/task-board-" + zip[0].digest.slice(7) + ".zip");
+      assert.equal(json("web/staticwebapp.config.json").mimeTypes[".zip"], "application/zip");
+      assert.equal(json("preview/staticwebapp.config.json").mimeTypes[".zip"], undefined);
       assert.equal(json("web/controls.json").starterHash, manifest.deployment.starterHash);
       assert.equal(json("web/controls.json").paused.join(","), manifest.api.PAUSED_OPERATIONS);
       assert.equal(json("api/package.json").main, "dist/index.js");
@@ -93,6 +100,12 @@ test(
       const bad = cli("build", copy);
       assert.equal(bad.status, 1);
       assert.equal((bad.stdout + bad.stderr).includes(marker), false);
+      const zipPath = join(b.root, zip[0].path);
+      const original = readFileSync(zipPath);
+      writeFileSync(zipPath, "substituted");
+      assert.throws(() => verifyHost(b.root, b.checksum), /Invalid host package/);
+      writeFileSync(zipPath, original);
+      assert.equal(verifyHost(b.root, b.checksum).files, manifest.files.length);
       writeFileSync(join(b.root, "api", "dist", "index.js"), "throw Error('replaced')");
       assert.equal(cli("verify", b.root, b.checksum).status, 1);
       assert.equal(verifyHost(a.root, a.checksum).files, manifest.files.length);

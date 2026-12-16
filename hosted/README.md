@@ -30,6 +30,12 @@ For a deployable package, isolated API checks and cutover instructions, follow t
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. In **Diagnostics**, choose **Problems** and expand a step for help. You can [inspect recent activity](docs/operations.md#inspect-recent-activity) and download the full local report without enabling usage reporting.
 
+### Get the original starter without the editor
+
+On the Team task board page, choose **Browser** and follow **Starter ZIP and checksum**. With the local workspace running, [open the starter page](http://127.0.0.1:4173/starter.html) directly. The page works without JavaScript or sign-in. Choose **Download starter ZIP**. You can compare the downloaded file with the SHA-256 on that page.
+
+The ZIP is a clean copy of the browser starter. It includes the sample app, SQL files, tests and workflows. To work with it online when the editor is available, choose **Open ZIP** to create a separate draft. To keep your own edits, open your existing draft and choose **Download project**.
+
 ### Use a host without GitHub
 
 A build with provider simulation off and no GitHub configuration offers **Export**. Review the files, choose **Check types locally** and download the project. **Continue in VS Code** explains how to open it. On a new device, **Open ZIP** restores the current source. Sample row changes stay in the preview.

@@ -31,6 +31,10 @@ The verifier reads ordinary files, recomputes the byte inventory and checks the 
 | `preview/` | Second static root on its own HTTPS site | Runtime for synthetic data, strict frame policy and no API |
 | `manifest.json` | Operator record, keep outside all public roots | Public settings, expected Function configuration and per-file SHA-256 |
 
+The workspace host serves `/starter.html` with no scripts or provider calls. An active build includes one `web/task-board-<sha256>.zip` with the exact text files from the checked starter. Compare the file name and displayed checksum with the corresponding `manifest.json` entry. The public checksum can detect an incomplete download. Use the separately recorded host checksum to establish which build was approved.
+
+Rebuild with `launch` or `package` paused to publish an unavailable page and omit the ZIP. Replace the entire static root and retire older ZIPs at the host and its caches. Updating `controls.json` alone cannot withdraw a static file. The anonymous packages can still offer a starter with provider actions paused. Check both the ZIP response and the preview host's 404 before a cutover.
+
 The packager checks the reviewed runtime subset against `scripts/platform/runtime.ts`. When a dependency changes, compare against a separate clean installation with `npm ci --workspace services/auth --include-workspace-root=false --omit=dev --ignore-scripts` in its own checkout. Review the transitive packages, entry points and licenses. Update the allowlist and digest only after comparing the actual bytes. Recheck the release tooling pins. Never copy a general development `node_modules` tree into the API.
 
 ## Exercise the release locally

@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { testHosts } from "./scripts/test-hosts.ts";
 
 const baseURL = process.env.HUB_URL || "http://127.0.0.1:4175/";
 export default defineConfig({
@@ -11,6 +12,6 @@ export default defineConfig({
   use: { baseURL, viewport: { width: 1366, height: 900 }, screenshot: "only-on-failure" },
   webServer: [
     { command: "node scripts/serve-hub.ts", url: baseURL, reuseExistingServer: !process.env.CI },
-    { command: "node scripts/serve.ts", url: "http://127.0.0.1:4173", reuseExistingServer: !process.env.CI },
+    { command: "node scripts/serve.ts", url: testHosts().workspace, reuseExistingServer: !process.env.CI },
   ],
 });

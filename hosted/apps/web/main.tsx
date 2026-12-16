@@ -695,6 +695,11 @@ async function start() {
         <button className="primary" onClick={reload ? () => location.reload() : start}>
           {reload ? "Reload workspace" : "Try again"}
         </button>
+        {!reload && (
+          <a href="/starter.html" referrerPolicy="no-referrer">
+            Get the original task board
+          </a>
+        )}
         <LaunchHelp />
       </main>,
     );

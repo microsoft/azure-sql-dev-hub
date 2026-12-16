@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-const edit = "http://127.0.0.1:4173/?template=task-board&variant=react-dab";
+import { sites } from "../browser/origins.ts";
+const edit = sites.workspace + "/?template=task-board&variant=react-dab";
 
 test.beforeEach(async ({ page }) => {
   // Keep local gallery inspection offline including optional analytics.
@@ -56,12 +57,16 @@ test("selecting an idea match never puts the idea in the launch URL", async ({ p
 test("desktop variants keep prompt and VS Code independent", async ({ page }) => {
   await page.goto("templates/task-board/");
   await expect(page.locator("[data-sa-browser-start]")).toContainText("Data API builder");
+  const zip = page.locator("a[data-sa-starter]");
+  await expect(zip).toHaveAttribute("href", sites.workspace + "/starter.html");
+  await expect(zip).toBeVisible();
   await expect(page.locator("[data-sa-other-start]")).toBeHidden();
   await page.getByText("VS Code", { exact: true }).first().click();
   await expect(page.locator("[data-sa-actions] [data-sa-vscode]")).toHaveAttribute(
     "href",
     /^https:\/\/vscode\.dev\/redirect/,
   );
+  await expect(zip).toBeHidden();
   await expect(page.locator("[data-sa-stack-label]")).toContainText("Next.js");
   await expect(page.locator("[data-sa-copy-main]")).toBeHidden();
   await page.locator(".sa-mode").getByText("Prompt", { exact: true }).click();
@@ -100,6 +105,21 @@ test("mobile toolbar follows the chosen launch mode", async ({ page }) => {
 
 test.describe("no script", () => {
   test.use({ javaScriptEnabled: false });
+  test("the task board links to the original files without loading the editor", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("templates/task-board/");
+    const link = page.getByRole("link", { name: "Starter ZIP and checksum" });
+    await expect(link).toHaveAttribute("href", sites.workspace + "/starter.html");
+    await expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
+    await expect(link).toHaveAttribute("data-event-destination-id", "sqlapp-starter");
+    await link.click();
+    await expect(page).toHaveURL(sites.workspace + "/starter.html");
+    await expect(page.locator("script,iframe")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Download starter ZIP" })).toHaveAttribute(
+      "href",
+      /^\/task-board-[a-f0-9]{64}\.zip$/,
+    );
+  });
   test("rendered links on home, gallery and detail", async ({ page }) => {
     for (const path of ["./", "templates/", "templates/task-board/"]) {
       await page.goto(path);
@@ -113,7 +133,7 @@ test.describe("no script", () => {
 test("idea matches and custom projects link to briefs without sharing gallery text", async ({ page }) => {
   await page.goto("templates/");
   const blank = page.getByRole("link", { name: "Start a blank project brief" });
-  const path = "http://127.0.0.1:4173/?intent=brief&template=";
+  const path = sites.workspace + "/?intent=brief&template=";
   await expect(blank).toHaveAttribute("href", path + "custom");
   await page.locator("#sa-idea-text").fill("CRM for a small team AcmeConfidential");
   await page.locator("#sa-find").click();
@@ -135,6 +155,7 @@ test("a native detail offers a project brief independently from the source promp
   const action = page.getByRole("link", { name: "Build on GitHub" });
   await expect(action).toBeVisible();
   await expect(page.locator("[data-sa-browser-start]")).toHaveCount(0);
+  await expect(page.locator("[data-sa-starter]")).toHaveCount(0);
   await expect(page.locator("[data-sa-copy-main]")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
   await action.click();
@@ -148,7 +169,7 @@ test.describe("static brief link", () => {
     await page.goto("templates/python-api/");
     const action = page.locator("a[data-sa-project-brief]");
     await expect(action).toBeVisible();
-    await expect(action).toHaveAttribute("href", "http://127.0.0.1:4173/?intent=brief&template=python-api");
+    await expect(action).toHaveAttribute("href", sites.workspace + "/?intent=brief&template=python-api");
     await expect(action).toHaveAttribute("referrerpolicy", "no-referrer");
   });
 });

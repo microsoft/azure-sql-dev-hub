@@ -92,6 +92,9 @@
             {% include sqlapp-workspace-link.html item=t variant=sa_release label="Open workspace" %}
             {% include sqlapp-workspace-link.html item=t variant=sa_release agent=true %}
             <p class="sa-help">No installs or Azure subscription needed to start. Preview 1.0.0 uses sample data in this browser.</p>
+            <p class="sa-help"><a data-sa-starter="{{ t.id | escape }}" href="{{ site.sqlapp_workspace | escape }}/starter.html"
+               referrerpolicy="no-referrer" data-event="site/action" data-event-action="outboundClicked"
+               data-event-destination-id="sqlapp-starter" data-event-destination-type="other" data-event-scenario="{{ t.id | escape }}">Starter ZIP and checksum</a> · Original files, no sign-in required.</p>
           </div>
           {%- endif %}
           {%- if sa_briefs and runs == false %}

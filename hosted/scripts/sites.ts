@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { headers } from "./hosting.ts";
 import { controls } from "../packages/checks/controls.ts";
 import type { Deployment } from "../apps/config.ts";
+import { starterPage } from "./starter-page.ts";
 import { precompile } from "./precompile.ts";
 import type { packageStarter } from "./starter.ts";
 
@@ -47,7 +48,11 @@ export async function compileSites(
             statusCode: 404,
           })),
           globalHeaders: headers(config, app === "preview"),
-          mimeTypes: { ".wasm": "application/wasm", ".mjs": "text/javascript" },
+          mimeTypes: {
+            ".wasm": "application/wasm",
+            ".mjs": "text/javascript",
+            ...(app === "web" ? { ".zip": "application/zip" } : {}),
+          },
           ...(app === "web" ? { platform: { apiRuntime: "node:22" } } : {}),
         },
         null,
@@ -59,7 +64,9 @@ export async function compileSites(
   copyText("apps/web/azure.html", target + "/web/azure.html");
   // Directory enumeration order varies by operating system.
   writeFileSync(target + "/web/starter.json", starter);
-  writeFileSync(target + "/web/controls.json", JSON.stringify(controls(hash, config.build, paused)));
+  const switches = controls(hash, config.build, paused);
+  writeFileSync(target + "/web/controls.json", JSON.stringify(switches));
+  await starterPage(target + "/web", files, config, switches);
   copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", target + "/web/esbuild.wasm");
   copyText("node_modules/prettier/LICENSE", target + "/web/formatter-license.txt");
   copyText("node_modules/prettier/THIRD-PARTY-NOTICES.md", target + "/web/formatter-notices.txt");
