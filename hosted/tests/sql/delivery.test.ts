@@ -17,7 +17,7 @@ test(
   async (t) => {
     const temporary = await isolatedRelease();
     t.after(temporary.dispose);
-    const site = await workspace(t, buildSite(temporary.root));
+    const site = await workspace(t, buildSite(temporary.root), "run");
     const session = await temporary.run.prepare(t, site.launch);
     assert.deepEqual(session.base, starter());
     assert.equal(await qualified(session.revision.repo, session.plan, session.plan.workflow), undefined);
@@ -62,7 +62,7 @@ test(
   async (t) => {
     const temporary = await isolatedRelease();
     t.after(temporary.dispose);
-    const site = await workspace(t, buildSite(temporary.root));
+    const site = await workspace(t, buildSite(temporary.root), "simulated");
     const session = await temporary.run.prepare(t, site.launch);
     const runner = job(session, temporary.root);
     const service = providers(session, runner);

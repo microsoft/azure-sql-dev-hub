@@ -6,9 +6,10 @@ import type { Published } from "../../packages/azure/plan.ts";
 import { pilotName, simulatedOrg } from "../../packages/rehearsal/github.ts";
 import { interceptSite, web } from "../stage/intercept-site.ts";
 import { button, dialog, target as choose } from "../browser/workflow.ts";
+import { verification, type Checks } from "./verify.ts";
 import type { Launch } from "./run.ts";
 
-export async function workspace(t: TestContext, root: string) {
+export async function workspace(t: TestContext, root: string, checks: Checks) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const context = await browser.newContext({
@@ -23,7 +24,8 @@ export async function workspace(t: TestContext, root: string) {
   context.on("weberror", (error) => issues.push(error.error().name));
   let network: Awaited<ReturnType<typeof interceptSite>>;
   async function launch({ github, azure, target }: Launch) {
-    network = await interceptSite(context, root, github.send, false, { azure, target });
+    const check = verification(t, github, checks);
+    network = await interceptSite(context, root, check.transport, false, { azure, target });
     const { identity } = network;
     t.after(() => {
       assert.deepEqual([...issues, ...network.failures], []);
@@ -58,6 +60,9 @@ export async function workspace(t: TestContext, root: string) {
     await expect(modal).toContainText("Saved on GitHub");
     await page.getByLabel(/I agree to the SQL Server/).check();
     await click("Run verification");
+    await expect(button(page, "Refresh checks")).toBeEnabled();
+    await expect(button(page, "Continue to Azure")).toHaveCount(0);
+    await check.complete();
     await click("Refresh checks");
     await expect(modal).toContainText("Actions · Checks passed");
     await click("Continue to Azure");

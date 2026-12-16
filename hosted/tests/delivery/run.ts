@@ -28,7 +28,8 @@ export interface Launch {
 }
 export async function prepare(t: TestContext, launch: (context: Launch) => Promise<string>) {
   const base = starter();
-  const github = simulation({ delay: 0 });
+  // Hold verification open until the isolated checkout completes.
+  const github = simulation({ delay: 1200000 });
   const azure = azureSimulation();
   const controls: Controls = JSON.parse(
     readFileSync(new URL("../../.cache/host/web/controls.json", import.meta.url), "utf8"),

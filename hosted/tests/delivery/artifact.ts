@@ -3,30 +3,18 @@ import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 import type sql from "mssql";
 import { expect, type Locator, type Route } from "@playwright/test";
-import { apply, compile, getModel } from "../../packages/compiler/model.ts";
-import { sha256, type Files } from "../../packages/contracts/index.ts";
+import { compareFiles, knownProject } from "./verify.ts";
+import { sha256 } from "../../packages/contracts/index.ts";
 import type { Published } from "../../packages/azure/plan.ts";
 import { withDab } from "../../templates/task-board/react-dab/scripts/local-dab.ts";
 import { build } from "../journey/runtime.ts";
 import { temp } from "../temp.ts";
 import type { Session } from "./jobs.ts";
 
-function compareFiles(actual: Files, expected: Files) {
-  assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort());
-  for (const name of Object.keys(expected))
-    assert.ok(actual[name] === expected[name], "Unexpected bytes in " + name);
-}
-
 async function checkedUpload(session: Session, zip: Uint8Array, published: Published) {
   assert.equal(await sha256(zip), session.plan.archiveDigest);
   assert.equal(published.evidence.archiveDigest, session.plan.archiveDigest);
-  const { base } = session;
-  const model = apply(getModel(base), {
-    op: "addField",
-    field: { id: "reference", label: "Reference", kind: "shortText", card: true },
-  });
-  const expected = compile(base, model);
-  compareFiles(session.revision.files, expected);
+  const { expected, model } = knownProject(session.revision.files);
   const files = Object.fromEntries(
     Object.entries(unzipSync(zip)).map(([file, bytes]) => [file, strFromU8(bytes)]),
   );
