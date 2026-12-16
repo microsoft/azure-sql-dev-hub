@@ -17,6 +17,31 @@ async function name(p: Page, value: string) {
   await expect(frame(p).getByRole("heading", { name: value })).toBeVisible();
 }
 
+test("task forms return keyboard focus to the opener and confirm deletion from the safe choice", async ({
+  page,
+}) => {
+  await launch(page);
+  const board = frame(page);
+  const title = board.getByLabel("Title", { exact: true });
+  const create = board.getByRole("button", { name: "+ New task" });
+  const task = board.getByRole("button").filter({ hasText: "Sketch the launch page" });
+  await create.press("Enter");
+  await expect(title).toBeFocused();
+  await title.press("Escape");
+  await expect(create).toBeFocused();
+  await task.press("Enter");
+  await expect(title).toBeFocused();
+  const dialog = board.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Delete", exact: true }).press("Enter");
+  const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.press("Enter");
+  await expect(title).toBeFocused();
+  await title.press("Escape");
+  await expect(task).toBeFocused();
+  await expect(task).toBeVisible();
+});
+
 test("anonymous: edit data, exercise a real form, compare, download and reopen", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -28,6 +53,7 @@ test("anonymous: edit data, exercise a real form, compare, download and reopen",
   });
   await launch(page);
   const app = frame(page);
+  await expect(app.getByText("App diagnostics", { exact: true })).toHaveCount(0);
   await name(page, "Northwind Launch");
   await button(page, "Select").click();
   await app.getByText("Northwind Launch").click();

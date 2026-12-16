@@ -44,4 +44,9 @@ export const previousStarters: Readonly<
     source: "sha256:e58be61baa58592753a142e458d16789e26cff604e0f1b8eafb29fefdeef5d7e",
     workflow: "4646749b21a527108fa07e3c382d2cc45e7a9411",
   },
+  "2e8854d5ef4526516c75217f3b9502a16421c015": {
+    source: "sha256:48c667eca5058252a2c5505fe12f32d3d977091a3ee842ed105960cab8a5ace7",
+    workflow: "ba67ade53a3536f49da9a174586f9a34be293acf",
+    supportsDecimal: true,
+  },
 };

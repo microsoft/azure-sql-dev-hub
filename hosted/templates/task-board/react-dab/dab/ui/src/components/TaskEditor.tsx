@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   decimalHint,
   fields,
@@ -23,11 +23,19 @@ interface Props {
 
 export function TaskEditor({ initial, board, close, save, busy, error, retry }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLInputElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const [task, setTask] = useState(initial);
   const [removing, setRemoving] = useState(false);
-  useEffect(() => {
-    ref.current?.showModal();
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
   }, []);
+  useLayoutEffect(() => {
+    if (removing) cancel.current?.focus();
+    else title.current?.focus();
+  }, [removing]);
   const set = (key: string, value: Value) => setTask((t) => ({ ...t, [key]: value }));
   return (
     <dialog
@@ -62,7 +70,7 @@ export function TaskEditor({ initial, board, close, save, busy, error, retry }: 
                 onChange={(e) => set("title", e.target.value)}
                 required
                 maxLength={120}
-                autoFocus
+                ref={title}
               />
             </label>
             <label>
@@ -183,7 +191,12 @@ export function TaskEditor({ initial, board, close, save, busy, error, retry }: 
               Delete
             </button>
           )}
-          <button type="button" disabled={busy} onClick={() => (removing ? setRemoving(false) : close())}>
+          <button
+            ref={cancel}
+            type="button"
+            disabled={busy}
+            onClick={() => (removing ? setRemoving(false) : close())}
+          >
             Cancel
           </button>
           {retry ? (

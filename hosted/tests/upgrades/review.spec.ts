@@ -274,3 +274,53 @@ test("opening a ZIP from an earlier starter keeps editable files and replaces pr
   expect(files["dab/ui/src/theme.css"]).toBe(saved.files["dab/ui/src/theme.css"]);
   expect(files["db/migrations/0002_campaign.sql"]).toBe(saved.files["db/migrations/0002_campaign.sql"]);
 });
+
+test("an earlier ZIP keeps a custom screen until its owner reviews the current template file", async ({
+  page,
+}) => {
+  const { saved } = await historyFixture("2e8854d5ef4526516c75217f3b9502a16421c015");
+  const screen = "dab/ui/src/screens/Board.tsx";
+  const editor = "dab/ui/src/components/TaskEditor.tsx";
+  const original = "// Custom board heading\n" + saved.files[screen];
+  await page.goto("/");
+  await button(page, "Open ZIP").click();
+  const panel = page.getByRole("dialog");
+  await panel.getByLabel("Project ZIP", { exact: true }).setInputFiles({
+    name: "custom.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(archive({ ...saved.files, [screen]: original })),
+  });
+  await button(page, "Create separate draft").click();
+  const url = await panel.getByRole("link", { name: "Open restored draft" }).getAttribute("href");
+  await page.goto(url!);
+  await expect(page.getByLabel("Business name")).toHaveValue("Earlier board");
+  await button(page, "Code").click();
+  await page.getByLabel("Project file").selectOption(screen);
+  await button(page, "Text editor").click();
+  const source = page.getByLabel("Source for " + screen);
+  await expect(source).toHaveValue(original);
+  await button(page, "Reset file").click();
+  await expect(panel.locator(".removed").filter({ hasText: "Custom board heading" })).toBeVisible();
+  await expect(panel.locator(".added").filter({ hasText: "Retry refresh" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 680 });
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await expect(source).toHaveValue(original);
+  await button(page, "Reset file").click();
+  await panel.getByRole("button", { name: "Reset file", exact: true }).click();
+  const base = starter();
+  await expect(source).toHaveValue(base[screen]);
+  await button(page, "Undo").click();
+  await expect(source).toHaveValue(original);
+  await button(page, "Redo").click();
+  await expect(source).toHaveValue(base[screen]);
+  await expect(page.locator("footer")).toContainText("Running on sample data");
+  await button(page, "Project").click();
+  await button(page, "Continue in VS Code").click();
+  const output = await downloadBoard(page, "Download project");
+  expect(output[screen]).toBe(base[screen]);
+  expect(output[editor]).toBe(saved.files[editor]);
+  expect(output["dab/ui/src/theme.css"]).toBe(saved.files["dab/ui/src/theme.css"]);
+  expect(output["model/app.json"]).toBe(saved.files["model/app.json"]);
+});

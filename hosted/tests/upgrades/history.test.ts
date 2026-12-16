@@ -32,6 +32,31 @@ test("reject a newer field type paired with an older runtime while allowing it a
   assert.equal(updated["db/migrations/0002_campaign.sql"], saved.files["db/migrations/0002_campaign.sql"]);
 });
 
+test("preserve decimal fields, migration and customized screens from a decimal-capable starter", async () => {
+  const { saved } = await historyFixture("2e8854d5ef4526516c75217f3b9502a16421c015");
+  const current = getModel(saved.files);
+  const screen = "dab/ui/src/screens/Board.tsx";
+  const before = compile(
+    { ...saved.files, [screen]: "// Custom screen\n" + saved.files[screen] },
+    {
+      ...current,
+      fields: [...current.fields, { id: "estimate", label: "Estimate", kind: "decimal", card: true }],
+    },
+  );
+  assert.ok(starterChanges(base, before).length);
+  await validateSaved(base, before);
+  const next = currentDraft(base, before);
+  const migration = "db/migrations/0003_estimate.sql";
+  assert.match(before[migration], /decimal\(18,2\)/i);
+  assert.equal(next[migration], before[migration]);
+  assert.equal(next[screen], before[screen]);
+  assert.deepEqual(getModel(next), getModel(before));
+  await validateSaved(base, next, before);
+  const restored = await inspectProject(base, archive(before));
+  assert.ok("review" in restored);
+  assert.deepEqual(restored.review.files, next);
+});
+
 test("inspect and repair an older board with a newly flagged value without weakening the release checks", async () => {
   const { connection, world, saved } = await historyFixture(prior[0]);
   const repo = world.repos[0];

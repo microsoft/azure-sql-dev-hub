@@ -214,7 +214,13 @@ test("the example review and loan form fit a phone and support keyboard interact
   await page.setViewportSize({ width: 320, height: 760 });
   const app = proposed(page);
   await button(app, "Loans").press("Enter");
-  await button(app, "Check out").press("Enter");
+  const checkout = button(app, "Check out");
+  await checkout.press("Enter");
+  const item = app.getByLabel("Equipment", { exact: true });
+  await expect(item).toBeFocused();
+  await item.press("Escape");
+  await expect(checkout).toBeFocused();
+  await checkout.press("Enter");
   await app.getByLabel("Equipment", { exact: true }).fill("A".repeat(80));
   await app.getByLabel("Borrower").selectOption("2");
   await app.getByLabel("Due date").fill("2027-03-16");

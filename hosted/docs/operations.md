@@ -40,6 +40,15 @@ Open **Diagnostics** in the board or **Inspect recent events** in a project brie
 
 This list is a snapshot, newest first. An old problem can remain after a successful retry. Reloading the page clears the history. Download diagnostics before reloading if you need to keep it. The report includes the most recent 100 events across all areas even if you filtered the view. Viewing, filtering and downloading require no usage opt-in. Review the file before sharing it privately with support.
 
+## Diagnose a standalone SQL app
+
+For the current starter, expand **App diagnostics** below the board or the app check before leaving that page. This works with the SQL development session and in the deployed app. It is independent of workspace diagnostics and usage consent. No support service receives these events. An older app or a custom build may have different controls.
+
+- The newest completion appears first. **Download diagnostics** creates `task-board-diagnostics.json` with the last 32 completions in chronological order. The file contains a schema number, environment (`app` or `local-sql`), screen (`board` or `verify`) and events. Each event contains an operation, outcome, duration band and wait flag. There is no timestamp or correlation key. **Clear diagnostics** also ignores future completions from operations started before clearing. It cannot cancel database work or delete existing downloads.
+- `loaded` means a complete board read. `waited` indicates a slow read or retry. It does not prove the database was paused. `waking` means the shared read deadline or retry budget ran out. Check service health, `rate` for throttling or `allowance` for a reported free limit. Check sign-in for `access`, the network for `offline` and the API for `invalid_response` or `limit`.
+- `applied` records a confirmed write, even when a later read fails. Use **Retry refresh** in that case. If the write result is `unknown`, avoid submitting a new command until you have retried the same request or verified the current row. For `version_conflict` reload before editing. Check permissions and request validation for `access_denied`, `invalid_request` or `request_id_conflict`. Never use a downloaded report as evidence of authorization or of the current state of the database.
+- The app check should complete a read, create, read, delete and final read. Confirm all four displayed steps as well. The report does not contain the temporary task name or any data returned by a read. Ask the owner to look for any temporary row if cleanup is uncertain. Keep private support evidence separate from public issues.
+
 ## What is recorded
 
 | Channel | Contents and limits |

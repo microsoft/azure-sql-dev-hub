@@ -2,7 +2,7 @@ import { chromium, firefox, webkit } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { Files } from "../../packages/contracts/index.ts";
 import { temp } from "../temp.ts";
 import assert from "node:assert/strict";
@@ -101,6 +101,37 @@ export async function verifyPublished(origin: string, principal: Record<string, 
         }
         return route.fulfill({ status: 404 });
       });
+      const report = async (screen: "board" | "verify") => {
+        const summary = page.getByText("App diagnostics", { exact: true });
+        const before = [reads, writes.length];
+        await summary.press("Enter", { timeout: 5000 });
+        const save = page.getByRole("link", { name: "Download diagnostics" });
+        await save.waitFor({ timeout: 5000 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        const download = page.waitForEvent("download", { timeout: 10000 });
+        await save.click();
+        const file = await download;
+        assert.equal(file.suggestedFilename(), "task-board-diagnostics.json");
+        const text = readFileSync(await file.path(), "utf8");
+        assert.doesNotMatch(
+          text,
+          /Verification |local-verified|private reason|127\.0\.0\.1|https?:|Confirmed create|SQL tripod|requestId|payload|title|token/i,
+        );
+        const parsed = JSON.parse(text);
+        assert.deepEqual(Object.keys(parsed).sort(), ["environment", "events", "schema", "screen"]);
+        assert.equal(parsed.schema, 1);
+        assert.equal(parsed.environment, "app");
+        assert.equal(parsed.screen, screen);
+        for (const event of parsed.events)
+          assert.deepEqual(Object.keys(event).sort(), ["duration", "operation", "result", "waited"]);
+        await page.getByRole("button", { name: "Clear diagnostics" }).click();
+        await page.getByText("No activity recorded.").waitFor();
+        assert.equal(await summary.evaluate((el) => el === document.activeElement), true);
+        assert.equal(await save.count(), 0);
+        await summary.press("Enter");
+        assert.deepEqual([reads, writes.length], before);
+        return parsed.events as { operation: string; result: string; waited: boolean }[];
+      };
       await page.setViewportSize({ width: 320, height: 700 });
       await page.goto(origin + "/verify/");
       await page.getByText(/local-verified/).waitFor();
@@ -146,6 +177,12 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       assert.equal(nextPages, 3, "read each of the three board snapshots to its final page");
       assert.equal(await page.getByText("Passed", { exact: true }).count(), 4);
       assert.deepEqual(origins, [origin, origin]);
+      const checked = await report("verify");
+      assert.deepEqual(
+        checked.map((event) => event.result),
+        ["allowance", "loaded", "applied", "loaded", "applied", "loaded"],
+      );
+      assert.equal(checked[1].waited, true);
       await page.setViewportSize({ width: 1280, height: 840 });
       await page.getByRole("link", { name: "Open the board" }).click();
       await page.getByText(prior, { exact: true }).waitFor();
@@ -172,6 +209,26 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       // Lose the first acknowledgement after the SQL commit, then replay it.
       app = examples;
       const button = (name: string) => page.getByRole("button", { name, exact: true });
+      // SQL acknowledges these writes. The next read fails, including one
+      // retry. Each recovery must read only and keep the receipt visible.
+      const recover = async (message: string, count: number, ready = prior) => {
+        const notice = page.getByRole("alert");
+        await notice.filter({ hasText: message }).waitFor({ timeout: 5000 });
+        assert.ok((await notice.innerText()).includes("free database allowance"));
+        assert.equal(await button("+ New task").count(), 0);
+        assert.equal(await page.getByText(prior, { exact: true }).count(), 0);
+        assert.equal(writes.length, count);
+        assert.equal(await button("Retry refresh").evaluate((el) => el === document.activeElement), true);
+        await button("Retry refresh").click();
+        await notice.filter({ hasText: message }).waitFor();
+        await button("Retry refresh").waitFor();
+        assert.equal(writes.length, count);
+        mode = "live";
+        await button("Retry refresh").click();
+        await page.getByText(ready, { exact: true }).waitFor();
+        assert.equal(await notice.count(), 0);
+        assert.equal(writes.length, count);
+      };
       const item = "SQL tripod " + engine.name();
       await page.goto(origin + "/");
       await page.getByText(prior, { exact: true }).waitFor();
@@ -195,7 +252,9 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       assert.equal(await page.locator(".loan-row").count(), 1);
       await button("Return " + item).click();
       assert.equal(writes.length, 6);
+      mode = "paused";
       await button("Mark returned").click();
+      await recover("Equipment returned.", 7, "Returned · 1");
       await page.getByText("Equipment returned.", { exact: true }).waitFor();
       await page.reload();
       await button("Loans").click();
@@ -244,7 +303,9 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       await page.clock.fastForward(60000);
       assert.equal(writes.length, 10);
       assert.equal(await summary.isDisabled(), true);
+      mode = "paused";
       await button("Retry").click();
+      await recover("Task created in ", 11);
       await page.getByText(/Task created in /).waitFor();
       assert.equal(writes[9], writes[10]);
       await button("Open task").click();
@@ -279,7 +340,39 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       await page.getByText("Task deleted.", { exact: true }).waitFor();
       assert.equal(await created.count(), 0);
       assert.equal(writes.length, 12);
-      assert.deepEqual(origins, Array(12).fill(origin));
+      const title = "Confirmed create " + engine.name();
+      await button("+ New task").click();
+      await page.getByLabel("Title", { exact: true }).fill(title);
+      mode = "paused";
+      await button("Save task").click();
+      await recover("Task saved.", 13);
+      const row = page.getByText(title, { exact: true });
+      await row.waitFor();
+      assert.equal(await row.count(), 1);
+      await row.click();
+      await page.getByLabel("Title", { exact: true }).fill(title + " updated");
+      mode = "paused";
+      await button("Save task").click();
+      await recover("Task saved.", 14);
+      const changed = page.getByText(title + " updated", { exact: true });
+      await changed.click();
+      await button("Delete").click();
+      mode = "paused";
+      await button("Confirm delete").click();
+      await recover("Task deleted.", 15);
+      assert.equal(await changed.count(), 0);
+      const recovered = await report("board");
+      assert.deepEqual(
+        recovered.slice(-4).map((event) => [event.operation, event.result]),
+        [
+          ["write", "applied"],
+          ["read", "allowance"],
+          ["read", "allowance"],
+          ["read", "loaded"],
+        ],
+      );
+      assert.equal(recovered.filter((event) => event.result === "applied").length, 4);
+      assert.deepEqual(origins, Array(15).fill(origin));
       assert.deepEqual(violations, []);
       assert.deepEqual(errors, []);
     } finally {

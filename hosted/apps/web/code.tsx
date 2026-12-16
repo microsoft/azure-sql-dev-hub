@@ -234,11 +234,16 @@ export function Editor() {
         )}
       </div>
       {reset && original !== undefined && (
-        <Modal title="Reset this file?" close={() => setReset(false)}>
-          <p>
-            Replace your changes with the {base[path] === undefined ? "last saved GitHub" : "template"}{" "}
-            version of {short(path)}. You can undo this change.
-          </p>
+        <Modal title="Reset this file?" close={() => setReset(false)} wide>
+          <div className="repair stack">
+            <p>
+              Replace this draft file with the{" "}
+              {base[path] === undefined ? "last saved GitHub" : "current template"} version. You can undo this
+              change.
+            </p>
+            <p className="caption">Lines marked − will be removed. Lines marked + will be added.</p>
+            <FileDiff path={path} base={files} files={{ [path]: original }} />
+          </div>
           <div className="actions">
             <button onClick={() => setReset(false)}>Cancel</button>
             <button

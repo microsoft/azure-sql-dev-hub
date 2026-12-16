@@ -16,6 +16,19 @@ Open the local URL from Vite. In development the sample client keeps task change
 
 For `decimal` fields the SQL column is `decimal(18,2)`. Pass a string such as `"9007199254740993.01"` or null. The form accepts plain signed values with up to 16 whole digits and 2 fractional digits. The typed command pads shorter fractions. The SQL command rejects numbers, excess precision and noncanonical strings. Read the view as text and use the underlying column for numeric calculations in SQL. An older app can omit the new field on update to preserve its value. Keep the template release and runtime dependencies pinned for managed deployment.
 
+## Editing tasks and recovering after a connection problem
+
+**New task** puts the cursor in **Title**. **Escape** closes the form. **Delete** opens a confirmation with focus on **Cancel**.
+
+- If the app cannot confirm a change, keep the form open and use **Retry** to send the same request. The SQL command recognizes a request it has already applied. If you close the form, refresh and check the data before starting over.
+- If the app confirms the change but cannot read the new board, choose **Retry refresh**. This only reloads data. A failed read can leave the screen out of date even when a save or deletion succeeded.
+
+## Inspect the connection
+
+Open **App diagnostics** below the board or the app check in a SQL session. The list shows the most recent 32 completions on this page. A write followed by a read is normal. A confirmed change followed by a read error means the change succeeded. Retry the refresh before doing more work.
+
+**Download diagnostics** saves a JSON file in completion order, oldest first. It contains local or deployed mode, the screen, read or write, a result code, a duration range and a wait flag. It excludes task data, URLs, account details, release IDs, request IDs and raw errors. The app never sends the report to Developer Hub. Inspect the downloaded file before sharing it privately. **Clear diagnostics** and a reload clear the page history. Files already downloaded stay on your device. The sample preview uses the workspace's own tools.
+
 ## Run the board with a disposable SQL database
 
 Use this option for an interactive database session in VS Code, GitHub Codespaces or a terminal. It runs the built app with synthetic sign-in, a local Data API builder host and a restricted SQL login. It uses no Azure subscription, GitHub token or cloud database. Use synthetic data only. Changes survive reloads and disappear when you end the session.

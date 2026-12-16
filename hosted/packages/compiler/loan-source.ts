@@ -30,7 +30,7 @@ export function returned(task: Task): Task {
 }
 `;
 
-export const loanView = String.raw`import { useEffect, useRef, useState } from "react";
+export const loanView = String.raw`import { useLayoutEffect, useRef, useState } from "react";
 import { emptyTask, type Board, type Task } from "../data/board.ts";
 import { useSample } from "../env.ts";
 import { checkout, loansByStatus, returned } from "./loans.ts";
@@ -128,7 +128,7 @@ export function LoanEditor({ board, initial, busy, close, save, retry, error }: 
   const [date, setDate] = useState("");
   const returning = initial.id !== 0;
   const next = returning ? returned(initial) : checkout(project, item, member, date);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const modal = dialog.current!;
     modal.showModal();
     return () => modal.close();

@@ -4,6 +4,8 @@ import { Verify } from "./screens/Verify.tsx";
 import { model } from "./generated/model.ts";
 import { fixture, sample } from "./data/fixture.ts";
 import { deployed } from "./data/runtime.ts";
+import { diagnostics } from "./data/diagnostics.ts";
+import { AppDiagnostics } from "./AppDiagnostics.tsx";
 import { useSample, localSql } from "./env.ts";
 import "./theme.css";
 
@@ -15,11 +17,12 @@ declare global {
 }
 document.documentElement.dataset.theme = model.theme;
 document.title = model.businessName + " | Team task board";
-const client = useSample
-  ? fixture((window.boardSample ??= sample()), (id) =>
-      window.dispatchEvent(new CustomEvent("board:changed", { detail: id })),
-    )
-  : deployed();
+const session = useSample ? undefined : diagnostics(deployed());
+const client =
+  session?.client ??
+  fixture((window.boardSample ??= sample()), (id) =>
+    window.dispatchEvent(new CustomEvent("board:changed", { detail: id })),
+  );
 const root = createRoot(document.getElementById("root")!);
 const verify = location.pathname.replace(/\/$/, "") === "/verify";
 root.render(
@@ -30,6 +33,7 @@ root.render(
       </aside>
     )}
     {verify ? <Verify client={client} /> : <TeamBoard client={client} />}
+    {session && <AppDiagnostics session={session} verify={verify} />}
   </>,
 );
 window.unmountBoard = () => root.unmount();

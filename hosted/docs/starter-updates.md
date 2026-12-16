@@ -15,6 +15,14 @@ A restored draft contains the editable model, components, styles and supported t
 
 Keep the original if you see a failure. Try a compatible browser, free storage, or download the project again. Edited workflows, invalid models, repacked archives, a repository ZIP from GitHub and partial emergency exports of editable files require manual review in a text editor. Do not run unfamiliar code. A credential warning calls for review and replacement of exposed credentials.
 
+## Adopt an updated screen
+
+Drafts keep editable files, even if you have never changed them. For example, an older task board may still use its original save messages and dialog behavior after the protected files update.
+
+1. Download the draft. In **Code**, select `dab/ui/src/screens/Board.tsx`, choose **Reset file** and review the differences. The current template distinguishes a confirmed change followed by a failed read from a missing acknowledgment. **Retry refresh** can only read.
+2. Choose **Cancel** to keep a customized board, including any examples you added. Copy individual changes in the editor if needed. **Reset file** replaces that entire file, including edits to the views. **Undo** restores the previous draft version.
+3. Review `dab/ui/src/components/TaskEditor.tsx` separately for keyboard focus changes. Try the preview, run **Check types**, then review **Changes** before saving or downloading. For a file added after the template, the dialog shows the last saved GitHub version if one exists.
+
 ## Upgrade as the project owner
 
 1. Download the current draft for safekeeping. Open **Publish** and connect the GitHub account that owns the save. On another device, use the exact private repository name and **Inspect existing project**. Verify its owner, branch, previous commit and contents. If available, **Compare with GitHub** checks the current head again.

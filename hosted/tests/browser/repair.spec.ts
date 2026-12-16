@@ -275,6 +275,8 @@ test("a new file has no template reset, then resets only to its saved revision",
   await text(page).fill(savedFile + "\n// test change");
   await button(page, "Reset file").click();
   await expect(dlg(page)).toContainText("last saved GitHub");
+  await expect(dlg(page).locator(".removed")).toContainText("// test change");
+  await expect(dlg(page).locator(".added")).toHaveCount(0);
   await dlg(page).getByRole("button", { name: "Reset file", exact: true }).click();
   await expect(text(page)).toHaveValue(savedFile);
   await running(page);

@@ -51,11 +51,9 @@ function loanBoard(source: string) {
       ["setEditing(undefined);", "setLoan(undefined);\n    setEditing(undefined);"],
       ['if (input.action !== "delete") {', 'if (!loan && input.action !== "delete") {'],
       [
-        'await refresh(input.action === "delete" ? "Task deleted." : "Task saved.");',
-        `await refresh(
-        loan ? (loan.id ? "Equipment returned." : "Loan recorded.") :
-          input.action === "delete" ? "Task deleted." : "Task saved.",
-      );`,
+        'message: input.action === "delete" ? "Task deleted." : "Task saved."',
+        `message: loan ? (loan.id ? "Equipment returned." : "Loan recorded.") :
+          input.action === "delete" ? "Task deleted." : "Task saved."`,
       ],
       [
         '{view === "members" && (',
@@ -99,12 +97,16 @@ function problemBoard(source: string) {
         "const [created, setCreated] = useState<Task>();\n  const [reporting, setReporting] = useState(false);\n  const [busy, setBusy]",
       ],
       [
-        'async function refresh(message = "") {',
-        'async function refresh(message = "", createdId?: number | null) {\n    setCreated(undefined);',
+        "type Confirmation = { message: string };",
+        "type Confirmation = { message: string; createdId?: number | null };",
+      ],
+      [
+        "async function refresh(applied?: Confirmation) {",
+        "async function refresh(applied?: Confirmation) {\n    setCreated(undefined);",
       ],
       [
         "setBoard(next);",
-        "setBoard(next);\n      if (createdId) setCreated(next.tasks.find((task) => task.id === createdId));",
+        "setBoard(next);\n      if (applied?.createdId) setCreated(next.tasks.find((task) => task.id === applied.createdId));",
       ],
       [
         "setPending(undefined);\n    setError",
@@ -116,7 +118,10 @@ function problemBoard(source: string) {
       if (reporting) {
         const { projectId } = JSON.parse(input.payload);
         const project = board?.projects.find((p) => p.id === projectId);
-        await refresh("Task created in " + (project?.name || "the project") + ". Your filters are unchanged.", receipt.id);
+        await refresh({
+          message: "Task created in " + (project?.name || "the project") + ". Your filters are unchanged.",
+          createdId: receipt.id,
+        });
         return;
       }`,
       ],

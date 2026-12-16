@@ -21,6 +21,7 @@ import { useSample } from "../env.ts";
 
 const views = { board: "Board", list: "List", members: "People", details: "Under the hood" };
 type View = keyof typeof views;
+type Confirmation = { message: string };
 
 export function TeamBoard({ client }: { client: Client }) {
   const [view, setView] = useState<View>("board");
@@ -30,18 +31,24 @@ export function TeamBoard({ client }: { client: Client }) {
   const [editing, setEditing] = useState<Task>();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  // A receipt is final even if the read that follows it fails. Retain only
+  // the confirmation and never hold a replacement write for this state.
+  const [confirmed, setConfirmed] = useState<Confirmation>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState<Command>();
   const today = useSample ? "2027-03-15" : dateOnly();
 
-  async function refresh(message = "") {
+  async function refresh(applied?: Confirmation) {
     setBusy(true);
     setStatus("");
     try {
       const next = await client.read(() => setStatus("Waking the database…"));
       setBoard(next);
-      setStatus(message);
+      setConfirmed(undefined);
+      setStatus(applied?.message ?? (board ? "Board refreshed." : ""));
     } catch (e) {
+      setBoard(undefined);
+      setConfirmed(applied);
       setStatus(describe(e));
     } finally {
       setBusy(false);
@@ -90,7 +97,7 @@ export function TeamBoard({ client }: { client: Client }) {
         if (filters.projectId && filters.projectId !== next.projectId)
           setFilters({ projectId: next.projectId });
       }
-      await refresh(input.action === "delete" ? "Task deleted." : "Task saved.");
+      await refresh({ message: input.action === "delete" ? "Task deleted." : "Task saved." });
     } catch (e) {
       setPending(input);
       setError(describe(e) + " Retry with the same request, or close and refresh the board.");
@@ -98,6 +105,28 @@ export function TeamBoard({ client }: { client: Client }) {
       setBusy(false);
     }
   }
+
+  if (confirmed && !board)
+    return (
+      <main className="loading">
+        {busy ? (
+          <p role="status">
+            {confirmed.message} {status || "Refreshing the board…"}
+          </p>
+        ) : (
+          <>
+            <div className="warning" role="alert">
+              <h2>{confirmed.message}</h2>
+              <p>The board could not refresh. {status}</p>
+              <p>Retrying reloads the data without sending your change again.</p>
+            </div>
+            <button className="primary" autoFocus onClick={() => refresh(confirmed)}>
+              Retry refresh
+            </button>
+          </>
+        )}
+      </main>
+    );
 
   if (!board)
     return (
@@ -162,7 +191,7 @@ export function TeamBoard({ client }: { client: Client }) {
               className="plain"
               aria-label="Refresh board"
               title="Refresh board"
-              onClick={() => refresh("Board refreshed.")}
+              onClick={() => refresh()}
               disabled={busy}
             >
               ↻
@@ -252,7 +281,7 @@ export function TeamBoard({ client }: { client: Client }) {
                       task={task}
                       member={member(task)}
                       today={today}
-                      open={() => setEditing(task)}
+                      open={() => !busy && setEditing(task)}
                     />
                   ))}
                   {!g.tasks.length && (
@@ -264,6 +293,7 @@ export function TeamBoard({ client }: { client: Client }) {
                   )}
                   <button
                     className="link"
+                    disabled={busy}
                     onClick={() => setEditing({ ...emptyTask(filters.projectId || 1), status: g.id })}
                   >
                     + Add task
@@ -276,7 +306,7 @@ export function TeamBoard({ client }: { client: Client }) {
         {view === "list" && (
           <section className="list">
             {tasks.map((t) => (
-              <button key={t.id} onClick={() => setEditing(t)}>
+              <button key={t.id} disabled={busy} onClick={() => setEditing(t)}>
                 <b>{t.title}</b>
                 <span>{member(t) || "Unassigned"}</span>
                 <span>{stages[t.status]}</span>
