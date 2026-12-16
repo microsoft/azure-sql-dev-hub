@@ -36,6 +36,17 @@ node scripts/validate.ts checks browser gallery export
 
 The `host` group can be added to the same command. When combined with `checks` it includes the package test once. For a performance sample run `npm start` and `npm run test:performance` in separate terminals after other tests finish.
 
+### Check installed Edge and Chrome
+
+To repeat the workspace suite with installed [Microsoft Edge and Google Chrome channels](https://playwright.dev/docs/browsers#google-chrome--microsoft-edge), start in `hosted/` after the quick check. Run the commands for the browsers present on this test machine. Omit the project flag to check both. The default validation groups still use the Playwright browser builds.
+
+```sh
+npm run test:browser -- --config playwright.channels.config.ts --project=msedge
+npm run test:browser -- --config playwright.channels.config.ts --project=chrome
+```
+
+Each browser runs headless in an isolated profile. No package script installs or updates a desktop browser. Record browser and OS versions with the results. Device policies, including local sign-in or networking rules, can affect the test. Use an approved test environment and preserve those policies. Results go to `test-results/channels` so these runs can coexist with the desktop handoff fixtures from the default suite.
+
 ### Use separate ports in a second checkout
 
 For a focused editor run, set both origins before building in a new terminal. Use two free loopback ports distinct from the gallery. For example, in PowerShell run
@@ -70,7 +81,8 @@ node scripts/validate.ts --accept-sql-container-terms
 1. Run `node --test tests/desktop-starter.test.ts` here. It compares the actual ZIP entries from the release generator with the list in `scripts/desktop-starter.mjs`. Review any changed set of original source paths before updating that list. The prepared extension contains file hashes only.
 2. From the Hub root, use `npm run sqlapp:export -- ../vscode-mssql/extensions/mssql`. Format the exported TypeScript, briefs and thumbnails with the extension repository’s Prettier. Review the generated changes. This keeps the desktop reference independent of any file inside a downloaded project.
 3. Use the [original download](../README.md#get-the-original-starter-without-the-editor) from the same revision. Extract into a new empty folder. Leave the files unchanged. Set `SQLAPP_STARTER_FIXTURE` to its absolute path before running the extension tests. The browser project suite checks this extra fixture in Restricted Mode.
-4. Use a separate copy for a manual edit. Compare before installing dependencies. Inspect the number of changes and check that a receipt, unsupported folder or link never produces an original starter match.
+4. Run the extension’s focused Restricted Mode smoke test in `extensions/mssql` with `npx playwright test --project=e2e test/e2e/sqlAppBoard.spec.ts`. It checks the original starter hashes before copying each expected file into a disposable workspace. It opens the project page, checks that package and database tasks are disabled, compares against the bundled starter, changes one file and exercises a synthetic receipt. See `docs/sql-app-browser-project.md` in the matching extension checkout.
+5. Use a separate copy for a manual edit. Compare before installing dependencies. Inspect the number of changes and check that a receipt, unsupported folder or link never produces an original starter match.
 
 ## Rehearse the protected release jobs locally
 
@@ -123,7 +135,7 @@ node tests/sql/idle.ts --30-minutes
 node tests/sql/idle.ts --30-minutes --delay-read
 ```
 
-The test leaves both the board and its app check open in Chromium, Firefox and WebKit. It expects zero idle API calls and no increase in SQL logins, batches or RPCs counted for the runtime principal by the [Extended Events counter](https://learn.microsoft.com/en-us/sql/relational-databases/extended-events/targets-for-extended-events-in-sql-server?view=sql-server-ver16#event_counter-target). After 30 minutes it also expects zero open runtime sessions. A short run can still have a pooled connection. Check the printed counts, refresh time, optional wake message delay and app check time per browser. The app check writes a row, reads it back and removes it. Both modes verify activity before and after idle and check the final row count.
+The test leaves both the board and its app check open in Chromium, Firefox and WebKit, with **App diagnostics** expanded on each page. Opening the report must not start a read or write. A delayed refresh must add one completed read to the board's local history and mark it as slow or retried. It expects zero idle API calls and no increase in SQL logins, batches or RPCs counted for the runtime principal by the [Extended Events counter](https://learn.microsoft.com/en-us/sql/relational-databases/extended-events/targets-for-extended-events-in-sql-server?view=sql-server-ver16#event_counter-target). After 30 minutes it also expects zero open runtime sessions. A short run can still have a pooled connection. Check the printed counts, refresh time, optional wake message delay and app check time per browser. The app check writes a row, reads it back and removes it. Both modes verify activity before and after idle and check the final row count.
 
 This measures the local client, DAB and SQL Server. Delaying a read with a lock exercises the waiting state. Real Azure SQL pause and resume, site cold start, sign-in renewal, infrastructure probes and billing need an approved hosted test.
 

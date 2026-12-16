@@ -34,6 +34,12 @@ async function open(browser: Browser, origin: string, principal: Record<string, 
   await board.goto(origin + "/");
   await board.getByText("Idle check", { exact: true }).waitFor();
   assert.ok(probe.reads > 0);
+  const initial = probe.reads;
+  await verify.getByText("App diagnostics", { exact: true }).click();
+  await verify.getByText("No activity recorded.").waitFor();
+  await board.getByText("App diagnostics", { exact: true }).click();
+  await board.getByText(/^Board loaded/).waitFor();
+  assert.equal(probe.reads, initial);
   assert.equal(probe.writes, 0);
   return probe;
 }
@@ -159,6 +165,11 @@ async function main() {
             const reloadMs = elapsed(start);
             assert.ok(reloadMs <= 90000);
             assert.equal(probe.reads - reads, 3, "One refresh reads each endpoint once");
+            const completions = probe.board
+              .getByRole("list", { name: "Recent SQL activity" })
+              .getByRole("listitem");
+            assert.equal(await completions.count(), 2);
+            if (delayedRead) assert.match(await completions.first().innerText(), /Slow read or retry/);
             assert.equal(probe.writes, 0);
             console.log(
               JSON.stringify({

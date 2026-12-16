@@ -32,6 +32,7 @@
     "scripts",
     "infra",
     "playwright.config.ts",
+    "playwright.channels.config.ts",
     "playwright.hub.config.ts",
     "playwright.stage.config.ts",
     "playwright.upgrade.config.ts"
