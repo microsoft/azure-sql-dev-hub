@@ -1,3 +1,12 @@
+.save-source-status:empty {
+  display: none;
+}
+.save-source-status p {
+  margin: 0;
+}
+.save-source-status p + p {
+  margin-top: 6px;
+}
 .workflow-steps {
   padding-inline-start: 20px;
   margin: 0;

@@ -8,6 +8,7 @@ import { repoUrl, sameOwner, operatorOf, selectedOwner } from "../../packages/gi
 import { guidedTarget, prepareSave, type Target, type Revision } from "../../packages/github/repository.ts";
 import { withTaskDocuments } from "../../packages/github/source.ts";
 import { starterChanges } from "../../packages/github/upgrade.ts";
+import { SaveChecks } from "./save-checks.tsx";
 import { FileDiff } from "./code.tsx";
 import { remoteRevision } from "../../packages/github/compare.ts";
 import { active } from "../../packages/github/actions.ts";
@@ -58,7 +59,7 @@ function Instructions() {
   );
 }
 export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => void }) {
-  const { base, files, model, download, modelError, draft, preview, show, types } = useWorkspace();
+  const { base, files, model, download, modelError, draft, show } = useWorkspace();
   const { busy, connection, session, project, error, run, clear } = useRemote();
   const { pending, saved } = project;
   const [name, setName] = useState(
@@ -94,7 +95,10 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
     (!actor || sameOwner(connection.owner, actor)) &&
     (!repo || selectedOwner(connection.installation, repo));
   const inspectFirst = first && ok && !connection.installation.create;
-  const blocked = !!busy || !ok || draft.status === "memory" || modelError || draft.files !== files;
+  // Recovery resubmits the journal’s validated intent. A later invalid model
+  // must block new saves without preventing reconciliation of that intent.
+  const blocked =
+    !!busy || !ok || draft.status === "memory" || (!pending && modelError) || draft.files !== files;
   const valid = allowed(name);
   const reviewVisible = ok && changed && !project.task && !showImport && !compare;
   useEffect(() => {
@@ -179,16 +183,6 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
             Saving requires browser storage for recovery. Download your files to keep them.
           </p>
         )}
-        {(modelError || !preview.healthy) && (
-          <p className="warning">
-            {modelError ? "Fix the model before saving." : "Check the preview before sharing this revision."}
-          </p>
-        )}
-        {types.state.status === "done" && types.state.findings.total > 0 && (
-          <p className="warning">
-            The browser found type errors in this draft. Review them in Code before sharing or deploying.
-          </p>
-        )}
         {compare ? (
           <CompareRevision
             remote={compare}
@@ -241,6 +235,11 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                   </p>
                 )}
                 <p>The files below are the revision you approved. Newer draft edits remain separate.</p>
+                {modelError && (
+                  <p className="warning">
+                    Your newer draft needs a model repair. Resuming uses only the earlier files below.
+                  </p>
+                )}
                 <SourceList files={pending.files} prior={saved?.files} />
                 {oldPending ? (
                   <p className="warning">
@@ -335,6 +334,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                   </section>
                 )}
                 {changed && <SourceList files={source} prior={saved?.files} />}
+                <SaveChecks busy={!!busy} changed={changed} />
                 {ok && changed && (!inspectFirst || !!target) && (
                   <>
                     {!agent && connection.installation.actions && (

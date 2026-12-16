@@ -33,6 +33,8 @@ const actions = [
   "bindingCheck",
   "bindingRestore",
   "typeCheck",
+  "saveTypeCheck",
+  "typeSuggestion",
   "proposalTypeCheck",
   "baseTypeCheck",
   "bindingCustom",

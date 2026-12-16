@@ -56,11 +56,12 @@ function DraftTask({
   tryExample: (which: Example) => void;
   review: () => void;
 }) {
-  const { show, navigate, download, preview, modelError } = useWorkspace();
+  const { show, navigate, download, preview, modelError, types } = useWorkspace();
   function chooseExample(example: Brief) {
     setPrevious(brief);
     set({ ...example, provider: brief.provider });
   }
+  const typeErrors = types.state.status === "done" && types.state.findings.total > 0;
   const preset = selectedExample(brief);
   const matches =
     selection &&
@@ -97,11 +98,14 @@ function DraftTask({
             )}
           </div>
         )}
-        {(preview.problem || modelError) && (
+        {(preview.problem || modelError || typeErrors) && (
           <p className="warning">
             {modelError
               ? "Fix the model in Code before saving. You can still download your draft."
-              : "The current draft has a preview problem. Saving will commit the current files, including errors, to the default branch. Download a copy to repair it locally."}
+              : (typeErrors
+                  ? "The browser found type errors in this draft."
+                  : "The current draft has a preview problem.") +
+                " A GitHub save commits the current files, including errors, to the default branch. Download a copy to repair it locally."}
           </p>
         )}
         <label>

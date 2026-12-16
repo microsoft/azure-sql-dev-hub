@@ -25,3 +25,34 @@ test("agent suggestions bind to existing managed components and reject forged se
   const failure = select({ kind: "repair", path: "private path", line: Number.NaN })!;
   assert.doesNotMatch(JSON.stringify(failure), /private path|NaN|line /);
 });
+
+test("a type repair suggestion carries only a current editable file, a real location and an error number", () => {
+  const files = { ...starter() };
+  const model = getModel(files);
+  files[cardPath] = "// SecretOne\r\n// SecretTwo\u2028// SecretThree\u2029// SecretFour";
+  const target = {
+    kind: "type-error" as const,
+    path: cardPath,
+    line: 4,
+    code: 2339,
+    message: "Secret source text",
+  };
+  const select = (item: AgentTarget) => suggestion(item, model, files);
+  const { brief } = select(target)!;
+  assert.ok(brief.goal.includes("TS2339 in " + cardPath + " near line 4"));
+  assert.doesNotMatch(document(brief, "rq_" + "e".repeat(32)), /Secret/);
+  for (const path of [
+    "model/app.json",
+    "dab/ui/src/theme.css",
+    "dab/ui/src/screens/Verify.tsx",
+    "dab/ui/src/screens/Unknown.tsx",
+    "tests/agent-loans.test.ts",
+    "__proto__",
+    "dab/ui/src/../" + cardPath,
+  ])
+    assert.equal(select({ ...target, path, line: 1 }), undefined);
+  for (const code of [0, -1, 2.9, NaN, Infinity, 100000])
+    assert.equal(select({ ...target, code }), undefined);
+  for (const line of [0, -1, 2.9, NaN, Infinity, 5, 999999])
+    assert.equal(select({ ...target, line }), undefined);
+});

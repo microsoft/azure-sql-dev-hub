@@ -13,6 +13,7 @@ export type AgentTarget =
   | { kind: "model"; table: Entity; field?: string }
   | { kind: "api"; endpoint: Endpoint }
   | { kind: "file"; path: string }
+  | { kind: "type-error"; path: string; line: number; code: number }
   | { kind: "repair"; path: string; line: number };
 
 export const components: Record<Slot, { title: string; path: string; change: string; example: string }> = {
@@ -93,10 +94,35 @@ export function suggestion(
         "Add a concise explanation where this information is used. Test keyboard navigation and a narrow screen. Preserve the original data, filters and empty states. Do not change SQL, stored values or the API.",
       );
     }
+    case "type-error":
     case "file":
     case "repair": {
       const { path } = target;
       const safe = Object.hasOwn(files, path) && path.startsWith(uiRoot) && editable(path);
+      if (target.kind === "type-error") {
+        if (
+          !safe ||
+          !/\.(?:tsx|ts)$/.test(path) ||
+          !Number.isSafeInteger(target.code) ||
+          target.code < 1 ||
+          target.code > 99999 ||
+          !Number.isSafeInteger(target.line) ||
+          target.line < 1 ||
+          target.line > files[path].split(/\r\n?|[\n\u2028\u2029]/).length
+        )
+          return;
+        return preset(
+          "Type error TS" + target.code,
+          "Fix TypeScript error TS" +
+            target.code +
+            " in " +
+            path +
+            " near line " +
+            target.line +
+            ". Check the source against the current app model.",
+          "Run the UI type check and build. Preserve the behavior of the board and existing fields. Add a focused test. Keep the SQL and API contracts unchanged.",
+        );
+      }
       if (target.kind === "repair") {
         const line =
           Number.isSafeInteger(target.line) && target.line > 0 && target.line < 524289

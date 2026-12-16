@@ -637,6 +637,10 @@ textarea.text-editor {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.type-errors li > button.link {
+  margin-top: 4px;
+  min-height: 32px;
+}
 .type-jump span {
   max-width: 100%;
 }

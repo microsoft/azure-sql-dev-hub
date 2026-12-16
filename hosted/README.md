@@ -175,6 +175,16 @@ See the [provider setup, local walkthrough and review guide](docs/agent-review.m
 
 ## Save a private project
 
+### Check the draft before saving
+
+Open **Publish** or review a GitHub save from an agent request. Select **Check types locally** before connecting an account or while reviewing the files. The workspace checks the current draft in a browser worker. You can cancel, edit and retry. The status changes after an edit. Selecting **Review type errors** opens local results. Choose the file and line to jump to the source. Leaving save review means you need to review the save again.
+
+- A preview can run even when a type check fails. When the preview itself fails, open the error, try **Recover source** or use **Download a ZIP instead**. An invalid app model prevents a new save.
+- A GitHub save commits the current files to the repository’s default branch, including any source errors. It does not create a separate repair branch. **Ask an agent about TS…** on an editable app file prepares a suggestion with an error number and location. You can review and edit it. Saving the project still shares its source. Review the [handoff](docs/agent-review.md) and the actual files first.
+- A pending save uses only its previously approved files. Check the repository and candidate commit. **Resume save** can reconcile that revision even if a later draft needs a model repair. New edits stay in this browser. A pending save from an earlier starter still requires [separate recovery](docs/starter-updates.md).
+
+### Save or reopen a repository
+
 From **Publish**, connect the demo account and choose **Save to GitHub only**. The loopback simulation persists a synthetic GitHub repository independently from the draft. You can reload, reconnect, compare files, verify a revision and recover an interrupted operation. The demo account never leaves the browser. Simulation is unavailable on HTTPS deployments. Set `SIMULATE_PROVIDERS=off` on loopback to check the disabled state. No credentials are needed to develop or test here.
 
 To prepare an actual host, read [the Function guide](services/auth/README.md). For selected repositories use Metadata read, Contents write and Workflows write. Request Actions write to enable verification. [Creating a personal repository](https://docs.github.com/en/rest/repos/repos?apiVersion=2026-03-10#create-a-repository-for-the-authenticated-user) through the workspace also requires Administration write. Prefer the manual README path when this broad permission is inappropriate. Additional PR and agent permissions require separate review. The connection is an expiring GitHub App user session in the trusted workspace. The workspace uses [GitHub REST version 2026-03-10](https://docs.github.com/en/rest/using-the-rest-api/api-versions) and validates private ownership, repository ID, installation access and the actual default branch. An authorized user can inspect a private repo initialized with a README or reopen a compatible saved project by name.

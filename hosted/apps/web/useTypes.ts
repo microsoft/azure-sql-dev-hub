@@ -24,7 +24,7 @@ export function useTypes(
       if (job.current?.source === files) job.current.stop();
     };
   }, [files]);
-  function run() {
+  function begin(check: typeof action | "saveTypeCheck") {
     if (modelError || job.current) return;
     const start = performance.now();
     let worker: Worker | undefined;
@@ -37,11 +37,11 @@ export function useTypes(
       worker?.terminate();
       job.current = undefined;
       const elapsed = performance.now() - start;
-      if (outcome.status === "stopped" || current.current !== files) note(action, "cancel", "none", elapsed);
-      else if (outcome.status === "failed") note(action, "fail", outcome.reason, elapsed);
+      if (outcome.status === "stopped" || current.current !== files) note(check, "cancel", "none", elapsed);
+      else if (outcome.status === "failed") note(check, "fail", outcome.reason, elapsed);
       else if (outcome.status === "done") {
         const errors = outcome.findings.total > 0;
-        note(action, errors ? "fail" : "pass", errors ? "validation" : "none", elapsed);
+        note(check, errors ? "fail" : "pass", errors ? "validation" : "none", elapsed);
       }
       if (current.current === files) setResult({ files, outcome });
     }
@@ -70,5 +70,10 @@ export function useTypes(
     : result?.files === files
       ? result.outcome
       : { status: "ready" };
-  return { state, run, stop: () => job.current?.stop() };
+  return {
+    state,
+    run: () => begin(action),
+    beforeSave: () => begin("saveTypeCheck"),
+    stop: () => job.current?.stop(),
+  };
 }

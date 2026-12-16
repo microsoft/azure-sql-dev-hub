@@ -3,7 +3,8 @@ import type { Files } from "../../packages/contracts/index.ts";
 import type { TypeState } from "./useTypes.ts";
 import type { Findings, TypeProblem } from "../../packages/compiler/typecheck.ts";
 import { CircleAlert, Check } from "lucide-react";
-import { uiRoot, modelPath } from "../../packages/compiler/model.ts";
+import { note } from "./diagnostics.ts";
+import { editable, uiRoot, modelPath } from "../../packages/compiler/model.ts";
 import { Modal, useWorkspace } from "./workspace.tsx";
 
 export function TypeCheckButton() {
@@ -47,7 +48,9 @@ const failure = {
 };
 
 type Issue = TypeProblem | Findings["fields"][number];
-type Target = { files: Files } | { jump: (issue: Issue) => void; data: () => void };
+type Target =
+  | { files: Files }
+  | { jump: (issue: Issue) => void; data: () => void; suggest: (issue: TypeProblem) => void };
 
 function Location({ issue, target }: { issue: Issue; target: Target }) {
   const [open, toggle] = useState(false);
@@ -140,6 +143,22 @@ export function TypeResults({ state, target }: { state: TypeState; target: Targe
           {done.problems.map((issue, i) => (
             <li key={i}>
               <Location issue={issue} target={target} />
+              {"suggest" in target && editable(issue.file) && issue.file.startsWith(uiRoot) && (
+                <button
+                  className="link"
+                  onClick={() => target.suggest(issue)}
+                  aria-label={
+                    "Ask an agent about TS" +
+                    issue.code +
+                    " on line " +
+                    issue.line +
+                    " of " +
+                    issue.file.slice(uiRoot.length)
+                  }
+                >
+                  Ask an agent about TS{issue.code}
+                </button>
+              )}
             </li>
           ))}
         </ol>
@@ -187,6 +206,10 @@ export function TypeReview() {
         <TypeResults
           state={state}
           target={{
+            suggest(issue) {
+              note("typeSuggestion", "pass");
+              show("agent", { kind: "type-error", path: issue.file, line: issue.line, code: issue.code });
+            },
             jump(issue) {
               close();
               code(issue.file, issue.line, issue.column);

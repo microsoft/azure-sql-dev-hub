@@ -45,6 +45,8 @@ export const steps = {
   bindingCheck: ["preview", "Check selection"],
   bindingRestore: ["preview", "Restore selection"],
   typeCheck: ["preview", "Check app types"],
+  saveTypeCheck: ["preview", "Check types before saving"],
+  typeSuggestion: ["agent", "Open type repair suggestion"],
   proposalTypeCheck: ["agent", "Check proposal types"],
   baseTypeCheck: ["agent", "Check saved base types"],
   bindingCustom: ["preview", "Keep custom component"],
@@ -191,9 +193,14 @@ export function guidance(m: Metric) {
     return "Check worker access and retry Source tools. Your source is unchanged.";
   if (action === "zipReview")
     return "Use the original downloaded ZIP. Keep a backup and check the starter version.";
-  if (action === "typeCheck" || action === "proposalTypeCheck" || action === "baseTypeCheck") {
+  if (
+    action === "typeCheck" ||
+    action === "saveTypeCheck" ||
+    action === "proposalTypeCheck" ||
+    action === "baseTypeCheck"
+  ) {
     if (cause === "validation")
-      return action === "typeCheck"
+      return action === "typeCheck" || action === "saveTypeCheck"
         ? "Open Code and check types to see the file and line."
         : "Inspect the proposal and compare the type results with the saved base.";
     return "Check the connection and rerun the browser type check. You can also check an exported copy.";
