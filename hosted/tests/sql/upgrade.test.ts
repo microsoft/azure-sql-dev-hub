@@ -2,7 +2,8 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { generate, apply, getModel, type Field } from "../../packages/compiler/model.ts";
+import { localExample } from "../../packages/compiler/examples.ts";
+import { compile, generate, apply, getModel, type Field } from "../../packages/compiler/model.ts";
 import { starter, template } from "../../scripts/starter.ts";
 import {
   migrate,
@@ -15,13 +16,13 @@ import {
   caller,
   asCaller,
 } from "../../templates/task-board/react-dab/tests/sql/local.ts";
-import { verifyPublished } from "./verify.ts";
+import { buildLoans, verifyPublished } from "./verify.ts";
 import { testRuntime } from "../../templates/task-board/react-dab/tests/sql/runtime.ts";
 
 test(
   "typed additive migrations preserve real edits, protected grants and read/write parity",
   { timeout: 300000 },
-  async () => {
+  async (t) => {
     await withLocalSql(async (db, login) => {
       const base = migrationFiles(template);
       await migrate(db, owner, base);
@@ -71,6 +72,15 @@ test(
       assert.equal(legacyWrite.recordset[0].code, "applied");
       const kept = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1")).recordset[0];
       for (const field of fields) assert.equal(kept[field.id], changes[field.id as keyof typeof changes]);
+      const source = starter();
+      const loans = localExample(source, compile(source, model), "loans");
+      const ui = buildLoans(t, loans);
+      assert.equal(await migrate(db, owner, loans), 1);
+      assert.equal(await migrate(db, owner, loans), 0);
+      assert.equal(
+        (await db.request().query("SELECT COUNT(*) n FROM dbo.Tasks WHERE equipment IS NULL")).recordset[0].n,
+        30,
+      );
       await testRuntime(login, changes, join(template, ".artifacts/dab"), async (origin, principal) => {
         // Exceed the DAB page size. Real nextLink handling must work while a
         // previous UI release reads views with newer nullable columns.
@@ -81,7 +91,7 @@ test(
         `);
         const before = (await db.request().query("SELECT version FROM dbo.Tasks WHERE id=1")).recordset[0]
           .version;
-        await verifyPublished(origin, principal);
+        await verifyPublished(origin, principal, ui);
         const after = (await db.request().query("SELECT version FROM dbo.Tasks WHERE id=1")).recordset[0]
           .version;
         assert.equal(after, before + 3, "each engine updates exactly once, including a lost response");

@@ -47,6 +47,7 @@ The browser checks before launch and sensitive actions. A read failure, redirect
 - `saveReview`, `saved`, `taskCommitted`, `taskHandoff`, `taskSubmitted`, `prReviewed` and `prMerged` separate the visible choices and confirmed outcomes. A handoff records preparation only. A merged proposal is counted when imported.
 - `taskJob`, `verificationJob` and `deploymentJob` measure submission to an observed terminal result. They include time away from the page and polling delay. Missing timing on a recovered record appears as zero. `checksPassed` is separate from a successful status refresh.
 - `azureReview`, `deployApproved` and `activeRelease` distinguish plan display, owner approval and confirmed activation after removal of temporary access. `sql` with result `manual` records a human report. It cannot prove the row contents or grant access. `resourceRemoved` and `environmentClosed` follow inventory confirmation.
+- `exampleReview` records whether the workspace could prepare and validate a built-in change. `exampleApplied` records a local edit after the preview loads. These events omit the selected example, file paths, sample values and task text. Neither proves that SQL ran.
 - `reviewEvent` counts a calendar download request. It carries no date or project reference. Only the owner can import the file or choose an alert.
 - Treat `fail`, `cancel`, `blocked` and `conflict` independently. Keep `simulated` separate. A successful refresh, disconnection or stop-tracking request says nothing about the underlying cloud job.
 

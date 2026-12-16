@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { unzipSync } from "fflate";
-import { example } from "../../packages/rehearsal/requests.ts";
+import { localExample } from "../../packages/compiler/examples.ts";
 import { starter } from "../../scripts/starter.ts";
 import { archive } from "../../packages/contracts/integrity.ts";
 import { getModel, apply, compile } from "../../packages/compiler/model.ts";
@@ -13,12 +13,13 @@ import { getModel, apply, compile } from "../../packages/compiler/model.ts";
 // A separate clean directory prevents the editor's node_modules from
 // accidentally making a broken user project pass.
 test("a customized ZIP installs, tests and builds away from the workspace", { timeout: 600000 }, () => {
-  const files = example(starter(), "ui");
+  const base = starter();
+  const files = localExample(base, base, "soon");
   const model = apply(getModel(files), {
     op: "addField",
     field: { id: "customerReference", label: "Customer reference", card: true, kind: "shortText" },
   });
-  const zip = unzipSync(archive(compile(files, model)));
+  const zip = unzipSync(archive(localExample(base, compile(files, model), "loans")));
   const cwd = mkdtempSync(join(tmpdir(), "board-export-"));
   // A nested Node test runner otherwise silently skips every generated test.
   const env = { ...process.env };
@@ -45,6 +46,9 @@ test("a customized ZIP installs, tests and builds away from the workspace", { ti
       ".devcontainer/devcontainer.json",
       "db/migrations/0002_customerReference.sql",
       "tests/agent-due-soon.test.ts",
+      "db/migrations/0003_equipment.sql",
+      "tests/agent-loans.test.ts",
+      "dab/ui/src/components/LoanDesk.tsx",
     ]) {
       assert.ok(existsSync(join(cwd, name)), name);
     }

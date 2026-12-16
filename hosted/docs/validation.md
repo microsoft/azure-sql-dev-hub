@@ -38,7 +38,7 @@ The `host` group can be added to the same command. When combined with `checks` i
 
 ## Optional SQL checks
 
-Use Docker or set `BOARD_CONTAINER_ENGINE=podman`. These tests use SQL Server 2022, DAB, the three browsers and synthetic data. They run a local disposable SQL Server container, exercise schema and grant changes, simulate identity headers, pair a browser and verify a persisted write. Keep Docker or Podman running and check container cleanup after an interrupted run. Never point the tests at an existing database.
+Use Docker or set `BOARD_CONTAINER_ENGINE=podman`. These tests use SQL Server 2022, DAB, the three browsers and synthetic data. They run a local disposable SQL Server container, exercise schema and grant changes, simulate identity headers, pair a browser and verify a persisted write. The upgrade test adds Equipment to a board with four existing extension fields, runs the old and new production clients and checks loan creation, an ambiguous save, retry, return and deletion through DAB. Keep Docker or Podman running and check container cleanup after an interrupted run. Never point the tests at an existing database.
 
 Review the [SQL Server container terms](https://go.microsoft.com/fwlink/?LinkId=746388). Only if authorized to accept them, add the following flag or run this command for the SQL checks alone.
 

@@ -1,5 +1,6 @@
 import { type Files, type AgentRequest, type Proposal } from "../contracts/index.ts";
-import { apply, getModel, modelPath, uiRoot } from "../compiler/model.ts";
+import { exampleEdits } from "../compiler/examples.ts";
+import { simulatedExample } from "../agent-handoff/examples.ts";
 import { type GitHub, requireThat } from "../github/api.ts";
 import { type Revision } from "../github/repository.ts";
 import { commitFiles, contents, providers, simulatedOwner, type Repository, type World } from "./github.ts";
@@ -121,74 +122,8 @@ export function agentEndpoint(
   }
 }
 
-const filterSource = `import type { Task } from "../data/board.ts";
-
-export function dueSoon(tasks: Task[], today: string) {
-  const end = new Date(today + "T00:00:00Z");
-  end.setUTCDate(end.getUTCDate() + 6);
-  const until = end.toISOString().slice(0, 10);
-  return tasks
-    .filter((task) => task.status !== "done" && task.dueDate &&
-      task.dueDate >= today && task.dueDate <= until)
-    .sort((a, b) => a.dueDate!.localeCompare(b.dueDate!) || a.id - b.id);
-}
-`;
-const filterTest = `import { test } from "node:test";
-import assert from "node:assert/strict";
-import { dueSoon } from "../dab/ui/src/components/dueSoon.ts";
-import { sample } from "../dab/ui/src/data/fixture.ts";
-import { filterTasks } from "../dab/ui/src/data/board.ts";
-
-test("due soon includes both boundaries, preserves filters and leaves the data intact", () => {
-  const { tasks } = sample().board;
-  const before = structuredClone(tasks);
-  const day = "2027-03-15";
-  const project = filterTasks(tasks, { projectId: 1 }, day);
-  assert.deepEqual(dueSoon(project, day).map(t => t.id), [1, 2, 4]);
-  const member = filterTasks(tasks, { projectId: 1, memberId: tasks[0].memberId! }, day);
-  assert.ok(dueSoon(member, day).every(task => task.memberId === tasks[0].memberId));
-  assert.deepEqual(tasks, before);
-});
-`;
-
-// Fixed example patches, intentionally independent of the user-entered text.
-export function example(files: Files, scope: AgentRequest["scope"]): Files {
-  if (scope === "add-field") {
-    const model = apply(getModel(files), {
-      op: "addField",
-      field: { id: "reference", label: "Reference", kind: "shortText", card: true },
-    });
-    return { ...files, [modelPath]: JSON.stringify(model, null, 2) + "\n" };
-  }
-  const path = uiRoot + "screens/Board.tsx";
-  const source = files[path];
-  requireThat(
-    source.includes('const views = { board: "Board", list: "List"') &&
-      source.includes("const tasks = filterTasks(board.tasks, filters, today);") &&
-      !source.includes("dueSoon("),
-    "policy",
-  );
-  return {
-    ...files,
-    [uiRoot + "components/dueSoon.ts"]: filterSource,
-    "tests/agent-due-soon.test.ts": filterTest,
-    [path]:
-      'import { dueSoon } from "../components/dueSoon.ts";\n' +
-      source
-        .replace('list: "List",', 'list: "List", soon: "Due soon",')
-        .replace(
-          "const tasks = filterTasks(board.tasks, filters, today);",
-          'const filtered = filterTasks(board.tasks, filters, today);\n  const tasks = view === "soon" ? dueSoon(filtered, today) : filtered;',
-        )
-        .replace(
-          'const inBoard = view === "board" || view === "list";',
-          'const inBoard = view === "board" || view === "list" || view === "soon";',
-        )
-        .replace(
-          '{view === "list" && (',
-          '{view === "soon" && <p className="notice">Unfinished tasks from {today} through the next six days. <button className="link" onClick={() => changeView("board")}>Back to board</button></p>}\n        {(view === "list" || view === "soon") && (',
-        ),
-  };
+export function example(files: Files, scope: AgentRequest["scope"]) {
+  return exampleEdits(files, scope === "add-field" ? "reference" : "soon");
 }
 
 function context(api: GitHub, saved: Revision) {
@@ -202,7 +137,7 @@ export async function examplePull(api: GitHub, saved: Revision, request: AgentRe
   const existing = repo.pulls.find((p) => p.title.includes(request.requestId));
   if (existing) return existing.number;
   const number = repo.pulls.length + 1;
-  const files = patch || example(contents(repo), request.scope);
+  const files = patch || exampleEdits(contents(repo), simulatedExample(saved.files, request));
   const sha = await commitFiles(repo, files, [saved.head], "Propose " + request.requestId);
   repo.pulls.push({
     number,

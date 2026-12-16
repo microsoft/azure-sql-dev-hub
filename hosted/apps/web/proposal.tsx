@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { available } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
@@ -7,8 +7,9 @@ import { useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
 import { CompareRevision } from "./github.tsx";
 import { FileDiff } from "./code.tsx";
-import { usePreview } from "./usePreview.tsx";
-import { type Files, type AgentOperation, type AgentRequest } from "../../packages/contracts/index.ts";
+import { Trial } from "./trial.tsx";
+import { examples, simulatedExample } from "../../packages/agent-handoff/examples.ts";
+import { type AgentOperation, type AgentRequest } from "../../packages/contracts/index.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { requireThat } from "../../packages/github/api.ts";
 import { type Revision } from "../../packages/github/repository.ts";
@@ -22,36 +23,6 @@ import {
   commitGenerated,
   type Candidate,
 } from "../../packages/agent-handoff/proposal.ts";
-
-function Trial({ files, ready }: { files: Files; ready: (ok: boolean) => void }) {
-  const preview = usePreview(files, "Proposed app");
-  useEffect(() => {
-    ready(preview.healthy);
-  }, [preview.healthy, ready]);
-  return (
-    <div className="stack small">
-      <div className="line">
-        <strong>Proposed app · Sample data</strong>
-        <span className="badge" role="status">
-          {preview.healthy ? "Running on samples" : preview.problem ? "Preview failed" : "Building…"}
-        </span>
-        <button className="push" onClick={preview.reset}>
-          Reset proposal data
-        </button>
-      </div>
-      {preview.problem && (
-        <p className="warning">
-          {preview.problem.file} {preview.problem.message}
-        </p>
-      )}
-      <div className="trial">{preview.frame}</div>
-      <p>
-        Try the behavior and the edge cases. This separate preview uses sample rows and a sample date of March
-        15, 2027. It cannot prove a production build or a database change.
-      </p>
-    </div>
-  );
-}
 
 export function ProposalView({
   saved,
@@ -191,8 +162,8 @@ export function ProposalView({
         {config.simulation && !current && (
           <>
             <p className="caption">
-              Try a fixed {request.scope === "ui" ? "Due soon" : "Reference field"} example regardless of the
-              task text. No AI provider is running.
+              This simulation uses the fixed {examples[simulatedExample(saved.files, request)].title} example.
+              Custom instructions cannot change it. No AI provider is running.
             </p>
             <button className="primary" disabled={!!busy || !canRead} onClick={() => void inspect(true)}>
               Simulate pull request
@@ -260,8 +231,8 @@ export function ProposalView({
             {candidate.changed.includes("model/app.json")
               ? "One nullable field. Check the model, migration and updated commands."
               : "No database changes."}{" "}
-            {candidate.changed.filter((p) => p.startsWith("tests/")).length} new tests. This preview has no CI
-            result. Run the checks again after merge.
+            {candidate.changed.filter((p) => p.startsWith("tests/")).length} new test files. This preview has
+            no CI result. Run the checks again after merge.
           </p>
           <div className="stack small">
             {changedPaths(saved.files, ready).map((path) => (

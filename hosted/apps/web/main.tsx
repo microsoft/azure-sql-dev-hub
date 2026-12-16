@@ -220,6 +220,11 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     code,
     operation,
     replace,
+    applyExample(next: Files) {
+      edited();
+      replace(next);
+      note("exampleApplied", "pass");
+    },
     edit,
     download: downloadZip,
     agentTarget,

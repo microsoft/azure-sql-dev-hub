@@ -3,6 +3,7 @@ import { Modal, tabs, useWorkspace, type DialogName } from "./workspace.tsx";
 import { config } from "../config.ts";
 import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
 import { setDraftId } from "./storage.ts";
+import { Examples } from "./examples.tsx";
 import { Agent } from "./agent.tsx";
 import { ContinueProject } from "./desktop.tsx";
 import { Manage } from "./manage.tsx";
@@ -12,6 +13,7 @@ export function Dialogs({ name }: { name: DialogName }) {
   const { show, navigate, base, replace, download, flush, preview } = useWorkspace();
   const [consent, setConsent] = useState(sharingMetrics);
   const close = () => show(null);
+  if (name === "examples") return <Examples />;
   if (name === "tools")
     return (
       <Modal title="Workspace tools" close={close}>

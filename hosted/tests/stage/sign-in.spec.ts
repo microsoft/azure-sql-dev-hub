@@ -222,6 +222,21 @@ for (const project of ["board", "brief"])
           await page.getByLabel("Business name").press("Enter");
           await expect(page.locator(".save-status")).toContainText("Saved in this browser");
           await expect(page.locator("footer")).toContainText("Running on sample data");
+          await button("Project").click();
+          await button("Try an example").click();
+          const trial = page.frameLocator("iframe[title='Proposed app']");
+          await trial.getByRole("button", { name: "Loans", exact: true }).click();
+          await expect(trial.getByText(/No equipment is out/)).toBeVisible();
+          await button("Apply to draft").click();
+          await expect(
+            page
+              .frameLocator("iframe[title='Sample app']")
+              .getByRole("button", { name: "Loans", exact: true }),
+          ).toBeVisible();
+          await expect(page.locator(".save-status")).toContainText("Saved in this browser");
+          expect(exchanges).toBe(0);
+          expect(app.world.repos).toHaveLength(0);
+          expect(metrics).toBe(0);
           await button("Publish").click();
           await expect(page.getByRole("dialog")).not.toContainText("Simulation");
           await button(flow === "popup" ? "Connect GitHub" : "Sign in in this tab").click();
@@ -233,6 +248,9 @@ for (const project of ["board", "brief"])
           await expect(page.getByRole("dialog")).toContainText("Saved on GitHub");
           expect(app.world.repos).toHaveLength(1);
           expect(app.world.repos[0].runs).toHaveLength(0);
+          const source = contents(app.world.repos[0]);
+          expect(source["db/migrations/0002_equipment.sql"]).toContain("nvarchar(80) NULL");
+          expect(source["dab/ui/src/components/LoanDesk.tsx"]).toContain("LoanEditor");
           await page.getByLabel(/I agree to the SQL Server/).check();
           await button("Run verification").click();
           await expect(page.getByRole("dialog")).toContainText("Run 1001");
@@ -275,6 +293,8 @@ for (const project of ["board", "brief"])
             "auth",
             "edit",
             "verificationJob",
+            "exampleReview",
+            "exampleApplied",
             "saved",
             "preflight",
             "subscriptions",

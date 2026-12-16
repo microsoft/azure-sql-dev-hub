@@ -3,8 +3,8 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
 import { tmpdir } from "node:os";
 
-export function temp() {
-  const base = realpathSync(tmpdir());
+export function temp(parent = tmpdir()) {
+  const base = realpathSync(parent);
   const root = mkdtempSync(join(base, "sql-app-test-"));
   return {
     root,

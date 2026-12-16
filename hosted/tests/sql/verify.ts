@@ -1,12 +1,34 @@
 import { chromium, firefox, webkit } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import type { TestContext } from "node:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import type { Files } from "../../packages/contracts/index.ts";
+import { temp } from "../temp.ts";
 import assert from "node:assert/strict";
 import { template } from "../../scripts/starter.ts";
 
+// Build only the checked-in example and the model assembled by this test.
+// Keep the original production build intact to exercise older clients too.
+export function buildLoans(t: TestContext, files: Files) {
+  const cwd = join(template, "dab/ui");
+  const cache = join(cwd, ".cache");
+  mkdirSync(cache, { recursive: true });
+  const { root, dispose } = temp(cache);
+  t.after(dispose);
+  for (const [path, content] of Object.entries(files)) {
+    if (!path.startsWith("dab/ui/")) continue;
+    const name = join(root, path.slice("dab/ui/".length));
+    mkdirSync(dirname(name), { recursive: true });
+    writeFileSync(name, content);
+  }
+  execFileSync(process.execPath, [join(cwd, "node_modules/vite/bin/vite.js"), "build"], { cwd: root });
+  return root;
+}
+
 // Host the immutable production UI build at the disposable DAB origin. Only
 // requests to that exact loopback process get our synthetic sign-in claims.
-export async function verifyPublished(origin: string, principal: Record<string, string>) {
+export async function verifyPublished(origin: string, principal: Record<string, string>, loans: string) {
   assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
   const cwd = join(template, "dab/ui");
   execFileSync(process.execPath, ["node_modules/vite/bin/vite.js", "build"], {
@@ -19,6 +41,7 @@ export async function verifyPublished(origin: string, principal: Record<string, 
     const browser = await engine.launch();
     try {
       const page = await browser.newPage();
+      let app = cwd;
       page.setDefaultTimeout(12000);
       await page.clock.install();
       let reads = 0,
@@ -71,10 +94,10 @@ export async function verifyPublished(origin: string, principal: Record<string, 
           return route.continue({ headers: { ...headers, ...principal } });
         }
         if (target.pathname === "/" || target.pathname === "/verify/") {
-          return route.fulfill({ path: join(cwd, "dist", target.pathname, "index.html") });
+          return route.fulfill({ path: join(app, "dist", target.pathname, "index.html") });
         }
         if (/^\/assets\/[a-zA-Z0-9_.-]+\.(js|css)$/.test(target.pathname)) {
-          return route.fulfill({ path: join(cwd, "dist", target.pathname) });
+          return route.fulfill({ path: join(app, "dist", target.pathname) });
         }
         return route.fulfill({ status: 404 });
       });
@@ -144,6 +167,48 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       assert.deepEqual(origins, [origin, origin, origin, origin]);
       assert.equal(writes[2], writes[3]);
       assert.equal(nextPages, 6);
+
+      // Switch to the generated Loans build using the same DAB and database.
+      // Lose the first acknowledgement after the SQL commit, then replay it.
+      app = loans;
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const item = "SQL tripod " + engine.name();
+      await page.goto(origin + "/");
+      await page.getByText(prior, { exact: true }).waitFor();
+      await button("Loans").click();
+      await button("Check out").click();
+      assert.equal(await button("Fill sample loan").count(), 0);
+      await page.getByLabel("Equipment", { exact: true }).fill(item);
+      await page.getByLabel("Borrower").selectOption("1");
+      await page.getByLabel("Due date").fill("2020-03-14");
+      drop = true;
+      await button("Save loan").click();
+      await page.getByRole("alert").filter({ hasText: "could not confirm" }).waitFor();
+      await page.clock.fastForward(45000);
+      assert.equal(writes.length, 5);
+      await button("Retry").click();
+      await page.getByText("Overdue · 1", { exact: true }).waitFor();
+      assert.equal(writes[4], writes[5]);
+      await page.reload();
+      await button("Loans").click();
+      await page.getByText(item, { exact: true }).waitFor();
+      assert.equal(await page.locator(".loan-row").count(), 1);
+      await button("Return " + item).click();
+      assert.equal(writes.length, 6);
+      await button("Mark returned").click();
+      await page.getByText("Equipment returned.", { exact: true }).waitFor();
+      await page.reload();
+      await button("Loans").click();
+      await page.getByText("Returned · 1", { exact: true }).waitFor();
+      assert.equal(await button("Return " + item).count(), 0);
+      await button("Edit task for " + item).click();
+      assert.equal(await page.getByLabel("Equipment", { exact: true }).inputValue(), item);
+      await button("Delete").click();
+      await button("Confirm delete").click();
+      await page.getByText("Task deleted.", { exact: true }).waitFor();
+      assert.equal(await page.locator(".loan-row").count(), 0);
+      assert.equal(writes.length, 8);
+      assert.deepEqual(origins, Array(8).fill(origin));
       assert.deepEqual(violations, []);
       assert.deepEqual(errors, []);
     } finally {

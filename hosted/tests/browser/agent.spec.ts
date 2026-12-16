@@ -6,10 +6,10 @@ const btn = (page: Page, name: string) => page.getByRole("button", { name, exact
 const dialog = (page: Page) => page.locator("dialog[open]");
 const trial = (page: Page) => page.frameLocator("iframe[title='Proposed app']");
 const original = (page: Page) => page.frameLocator("iframe[title='Sample app']");
-async function prepare(page: Page, provider = "github", field = false) {
+async function prepare(page: Page, provider = "github", field: boolean | "loans" = false) {
   await page.goto("/?intent=agent");
   await expect(dialog(page)).toContainText("Build with an agent");
-  if (field) await btn(page, "Use field example").click();
+  if (field) await btn(page, field === "loans" ? "Use equipment loans example" : "Use field example").click();
   await page.getByLabel("Where to work").selectOption(provider);
   await btn(page, "Review GitHub save").click();
   await btn(page, "Connect demo account").click();
@@ -17,7 +17,9 @@ async function prepare(page: Page, provider = "github", field = false) {
   const commit = btn(page, "Commit reviewed brief");
   await expect(commit).toBeDisabled();
   await expect(dialog(page).locator(".diff")).toContainText("rq_");
-  await expect(dialog(page).locator(".diff")).toContainText(field ? "Add a nullable Reference" : "Due soon");
+  await expect(dialog(page).locator(".diff")).toContainText(
+    field === "loans" ? "Track equipment loans" : field ? "Add a nullable Reference" : "Due soon",
+  );
   await page.getByLabel(/I reviewed the request/).check();
   await commit.click();
   await expect(dialog(page)).toContainText("Ready for approval");
@@ -141,4 +143,27 @@ test("take the accepted task and base commit to VS Code only with the saved proj
   const local = await downloadBoard(page, "Download project");
   expect(local["BRIEF.md"]).not.toContain(request.requestId);
   expect(local[requests[0]]).toBeUndefined();
+});
+
+test("an equipment loan request shares the local changes through an independently regenerated PR", async ({
+  page,
+}) => {
+  await prepare(page, "github", "loans");
+  await expect(dialog(page)).toContainText("fixed Equipment loans example");
+  await btn(page, "Simulate pull request").click();
+  await expect(dialog(page)).toContainText("6 proposed · 4 pending regeneration");
+  await expect(dialog(page)).toContainText("0002_equipment.sql");
+  await expect(btn(page, "Try proposed app")).toHaveCount(0);
+  await btn(page, "Commit generated files to PR").click();
+  await expect(dialog(page)).toContainText("10 proposed · 0 pending regeneration");
+  await btn(page, "Try proposed app").click();
+  const app = trial(page);
+  await app.getByRole("button", { name: "Loans", exact: true }).click();
+  await expect(app.getByText(/No equipment is out/)).toBeVisible();
+  await expect(original(page).getByRole("button", { name: "Loans", exact: true })).toHaveCount(0);
+  await mark(page);
+  await btn(page, "Load GitHub version").click();
+  await expect(btn(page, "Simulate verification")).toBeVisible();
+  await btn(page, "Back to workspace").click();
+  await expect(original(page).getByRole("button", { name: "Loans", exact: true })).toBeVisible();
 });

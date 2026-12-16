@@ -80,6 +80,10 @@ Install Chromium with `npx playwright install chromium` before the parity check.
 
 Open a [blank brief](http://127.0.0.1:4173/?intent=brief&template=custom) or a [CRM project](http://127.0.0.1:4173/?intent=brief&template=crm-lite). Review two Markdown files, download them or save them privately. Follow the [project brief walkthrough](docs/project-briefs.md) for GitHub permissions, recovery and provider handoff.
 
+## Try a change in the browser
+
+Under **Project** choose **Try an example**. Use **Equipment loans**, **Due soon** or **Reference field** to try a change in an isolated preview, inspect the file diff and apply it to the draft. This requires no account. The [loan walkthrough](docs/agent-review.md#try-equipment-loans-without-an-account) covers checkout, return, SQL changes and undo.
+
 ## Work with an agent
 
 See the [provider setup, local walkthrough and review guide](docs/agent-review.md) to rehearse a task, compare a proposal with the saved source and check a human merge. Direct provider dispatch defaults off outside the simulator.

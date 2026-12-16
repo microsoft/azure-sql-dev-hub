@@ -7,6 +7,8 @@ const actions = [
   "render",
   "previewReady",
   "firstEdit",
+  "exampleReview",
+  "exampleApplied",
   "firstEditReady",
   "workspaceError",
   "ideaOpen",

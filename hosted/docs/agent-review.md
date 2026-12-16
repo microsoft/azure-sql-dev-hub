@@ -8,6 +8,17 @@ Edit the task and its acceptance examples before review. Closing the dialog keep
 
 A broken preview can still be committed to the default branch. To avoid that, download a copy and repair it first. Fix invalid model data in **Code** before saving.
 
+## Try equipment loans without an account
+
+1. Open the task board. Choose **Project**, **Try an example**, then **Equipment loans**. On a phone, open Project from Workspace tools.
+2. In the proposed app, choose **Loans**, **Check out**, **Fill sample loan** and **Save loan**. Check that Maya Chen’s tripod kit appears under Overdue. The sample day is March 15, 2027. Choose **Return**, cancel once and then confirm with **Mark returned**. The row moves to Returned.
+3. Review the changed files. In a fresh draft, look for `db/migrations/0002_equipment.sql`. Existing tasks keep an empty value. The workspace generates the SQL and client types. The preview uses synthetic data.
+4. Choose **Go back** to discard the proposal or **Apply to draft** to keep the source. The test loan disappears. Check the task editor, use Undo and Redo, reload the draft or download it. Undo history lasts until reload. Save and deployment remain separate actions.
+
+A task with a nonempty Equipment value is a loan. The member is the borrower and setting the stage to Done marks it returned. The Loans view includes all projects. Editing or clearing Equipment in the ordinary task form also changes which loans appear. There is no reservation rule or unique asset constraint. Use a transactional inventory design before relying on exclusive checkout.
+
+The built-in examples work on supported versions of the board. If an overlapping file, existing field or board edit prevents a safe change, keep your draft and try a separate one. The same previews are available from an unchanged example in **Build with an agent**. Editing the request switches to the custom task flow.
+
 ## Local rehearsal
 
 Use `npm start` in `hosted/`. Open [Build with an agent](http://127.0.0.1:4173/?intent=agent) in a fresh browser context. All providers here are simulated. There are no AI calls, GitHub events or charges.
@@ -18,7 +29,9 @@ Use `npm start` in `hosted/`. Open [Build with an agent](http://127.0.0.1:4173/?
 4. Record your review and simulate an owner merge. Choose **Combine in draft** to keep your edits. A squash produces a distinct commit. Save additional edits and verify the new commit separately. No earlier run supplies release evidence.
 5. In a fresh draft, use the field example and the simulated Copilot route. Try a reload and reconnect. Generate the nullable field on the PR branch, inspect the new head and look for Reference in the sample task editor. No generated SQL runs in the browser.
 
-Run `npm test`, `npm run build`, `npm run test:browser -- agent.spec.ts` and `npm run test:export`. The clean ZIP test includes a field and the Due soon proposal. For failures use the local diagnostics and check the individual browser projects. Run support cases with synthetic data. Leave tracing disabled around real sign-in and private project content.
+6. Use **Use equipment loans example** on a fresh board and simulate the pull request. Inspect six proposed files, then four regenerated outputs. Try the app again before recording a review. The reviewed loan example uses the same changes as the local preview. For other requests the simulation discloses the fixed example for the selected scope.
+
+Run `npm test`, `npm run build`, `npm run test:browser -- agent.spec.ts examples.spec.ts` and `npm run test:export`. The clean ZIP test includes a custom field and both new views. For failures use the local diagnostics and check the individual browser projects. Run support cases with synthetic data. Leave tracing disabled around real sign-in and private project content.
 
 ## Live provider contracts
 

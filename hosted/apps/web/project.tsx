@@ -1,5 +1,14 @@
 import { useState, type ReactNode } from "react";
-import { Check, Download, Pencil, Sparkles, Database, Palette, ExternalLink } from "lucide-react";
+import {
+  Check,
+  Download,
+  PackageOpen,
+  Pencil,
+  Sparkles,
+  Database,
+  Palette,
+  ExternalLink,
+} from "lucide-react";
 import {
   command,
   emptyTask,
@@ -187,6 +196,13 @@ export function Project({ children }: { children?: ReactNode }) {
                   text="Choose an app color or edit the theme stylesheet."
                   label="Open design"
                   action={() => navigate("design")}
+                />
+                <Card
+                  icon={<PackageOpen />}
+                  title="Try a change"
+                  text="Preview Equipment loans, Due soon or a reference field in this browser."
+                  label="Try an example"
+                  action={() => show("examples")}
                 />
                 <Card
                   icon={<Sparkles />}

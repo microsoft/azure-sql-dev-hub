@@ -26,6 +26,8 @@ import {
 import { state } from "../../packages/agent-handoff/tasks.ts";
 import { active } from "../../packages/github/actions.ts";
 import { suggestion } from "./agent-context.ts";
+import { Examples } from "./examples.tsx";
+import { examples, selectedExample, type Example } from "../../packages/agent-handoff/examples.ts";
 import "./agent.css";
 
 const hints: Record<Provider, string> = {
@@ -41,19 +43,25 @@ function DraftTask({
   brief,
   set,
   selection,
+  previous,
+  setPrevious,
+  tryExample,
   review,
 }: {
   brief: Brief;
   set: (value: Brief) => void;
   selection: ReturnType<typeof suggestion>;
+  previous?: Brief;
+  setPrevious: (prev: Brief | undefined) => void;
+  tryExample: (which: Example) => void;
   review: () => void;
 }) {
   const { show, navigate, download, preview, modelError } = useWorkspace();
-  const [previous, setPrevious] = useState<Brief>();
   function chooseExample(example: Brief) {
     setPrevious(brief);
     set({ ...example, provider: brief.provider });
   }
+  const preset = selectedExample(brief);
   const matches =
     selection &&
     selection.brief.goal === brief.goal &&
@@ -116,25 +124,17 @@ function DraftTask({
         </label>
         <div className="line">
           <button onClick={() => chooseExample(dueSoon)}>Use Due soon example</button>
-          <button
-            className="link"
-            onClick={() =>
-              chooseExample({
-                ...brief,
-                scope: "add-field",
-                goal: "Add a nullable Reference field to tasks. Show it on the task card.",
-                acceptance:
-                  "Keep existing tasks and allow an empty reference. Add one short text field in model/app.json with ID reference. Check the editor and card.",
-              })
-            }
-          >
+          <button className="link" onClick={() => chooseExample(examples.reference.brief)}>
             Use field example
+          </button>
+          <button className="link" onClick={() => chooseExample(examples.loans.brief)}>
+            Use equipment loans example
           </button>
           {previous && (
             <button
               className="link"
               onClick={() => {
-                set(previous);
+                set({ ...previous, provider: brief.provider });
                 setPrevious(undefined);
               }}
             >
@@ -142,6 +142,15 @@ function DraftTask({
             </button>
           )}
         </div>
+        {preset && (
+          <div className="panel stack small">
+            <p>{examples[preset].impact}</p>
+            <div>
+              <button onClick={() => tryExample(preset)}>Try example in browser</button>
+            </div>
+            <p className="caption">Preview a built-in change without GitHub or an agent.</p>
+          </div>
+        )}
         <label>
           Allowed changes
           <select
@@ -310,6 +319,8 @@ export function Agent() {
   const { files, model, agentTarget, draft, show } = useWorkspace();
   const { project, ready, run, busy, clear, editing } = useRemote();
   const { task, saved, pending } = project;
+  const [previous, setPrevious] = useState<Brief>();
+  const [trying, tryExample] = useState<Example>();
   const [selection] = useState(() => suggestion(agentTarget, model, files));
   const [brief, set] = useState<Brief>(
     () =>
@@ -375,6 +386,7 @@ export function Agent() {
     );
     void run("recover", (book) => book.commit({ task: recovered, brief: undefined }));
   }
+  if (trying) return <Examples initial={trying} back={() => tryExample(undefined)} />;
   return (
     <Modal wide title={task ? "Agent work" : "Build with an agent"} close={() => show(null)}>
       <div className="stack publish-flow agent-flow">
@@ -420,7 +432,15 @@ export function Agent() {
             ) : reviewing ? (
               <ReviewBrief saved={saved!} brief={brief} back={back} />
             ) : (
-              <DraftTask brief={brief} set={edit} selection={selection} review={() => void prepareTask()} />
+              <DraftTask
+                brief={brief}
+                set={edit}
+                selection={selection}
+                previous={previous}
+                setPrevious={setPrevious}
+                tryExample={tryExample}
+                review={() => void prepareTask()}
+              />
             )}
           </>
         )}

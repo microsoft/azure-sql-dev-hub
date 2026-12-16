@@ -17,6 +17,7 @@ export type Tab = keyof typeof tabs;
 export type DialogName =
   | "publish"
   | "agent"
+  | "examples"
   | "discard"
   | "reset"
   | "desktop"
@@ -41,6 +42,7 @@ export interface Work {
   edit: (path: string, text: string) => void;
   operation: (op: ModelOp, key?: string) => void;
   replace: (value: Files, key?: string) => void;
+  applyExample: (files: Files) => void;
   agentTarget?: AgentTarget;
   show: (name: DialogName | null, target?: AgentTarget) => void;
   download: () => void;
