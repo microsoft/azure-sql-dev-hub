@@ -59,6 +59,8 @@ In Chromium the test simulates an Equipment loans request, an independent name c
 
 The test installs the actual runtime archive in a fresh directory, builds the UI with the reviewed commit ID and packages the .NET host. It applies regenerated migrations twice, confirms the app check, creates a loan through DAB, checks the row directly in SQL, reloads, returns the loan, verifies the version and deletes the row. Only synthetic headers reach the loopback server. The UI uses the production client. No remote authorization, uploaded ZIP, managed identity, network policy, Builder environment or billable resource is verified by this test.
 
+After SQL verification the test prints `SQLAPP_AGENT_FIXTURE` with the path to the extracted synthetic project. The brief and request record are part of its source digest. The separate receipt stays outside that digest. Set this variable in the MSSQL extension checkout and run its **SQL app browser project** tests to compare the same files in Restricted Mode. Keep the test output intact until the extension finishes. Use the extension guide in `docs/sql-app-browser-project.md` for commands.
+
 ## Measure idle time and the first request
 
 For a separate wall-clock check, use the same tools, isolated checkout and SQL Server terms as above. Only proceed if authorized to accept those terms. The script starts its own loopback test container with the terms accepted, a packaged DAB process and synthetic owner headers. Run from `hosted/` after `npm run setup:starter`. Rebuild both outputs for the revision under test. Do not run other starter builds against this checkout at the same time.

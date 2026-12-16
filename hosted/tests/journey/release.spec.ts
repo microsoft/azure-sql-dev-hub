@@ -20,7 +20,8 @@ import {
   target,
   trial,
 } from "../browser/workflow.ts";
-import { downloadBoard } from "../browser/desktop.ts";
+import { downloadBoard, verifyDesktopProject } from "../browser/desktop.ts";
+import { currentRequest } from "../../packages/agent-handoff/request.ts";
 
 const business = "Hilltop equipment";
 async function release(page: Page) {
@@ -113,6 +114,9 @@ test("follow one reviewed equipment loan change from a browser save to a real SQ
   assert.equal(saved.digest, plan.digest);
   assert.equal(saved.digest, receipt.digest);
   assert.equal(Object.keys(files).filter((k) => requestPath.test(k)).length, 1);
+  const request = await currentRequest(saved);
+  assert.equal(request?.provider, "github");
+  assert.equal(request?.scope, "add-field");
   const base = starter();
   const loans = localExample(base, base, "loans");
   const expected = compile(loans, { ...getModel(loans), businessName: business });
@@ -134,4 +138,9 @@ test("follow one reviewed equipment loan change from a browser save to a real SQ
   assert.deepEqual(bundle.columns, [{ id: "equipment", kind: "shortText" }]);
   assert.equal(bundle.trusted["db/migrations/0002_equipment.sql"], files["db/migrations/0002_equipment.sql"]);
   await exercise(browser, runtime, bundle.trusted, saved.head, business);
+  // The extension opens these same bytes without running the project.
+  const folder = test.info().outputPath("project");
+  const desktop = await verifyDesktopProject({ ...files, ".azuresql/receipt.json": raw }, folder);
+  assert.deepEqual(desktop, receipt);
+  console.log("SQLAPP_AGENT_FIXTURE=" + folder);
 });
