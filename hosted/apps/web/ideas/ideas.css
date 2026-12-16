@@ -43,13 +43,6 @@
 .brief-page svg {
   vertical-align: middle;
 }
-.brief-badge {
-  background: var(--alert);
-  color: var(--amber);
-  font-size: 12px;
-  border-radius: 5px;
-  padding: 3px 9px;
-}
 .brief-page main {
   padding: 34px 0 52px;
 }

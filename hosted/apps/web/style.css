@@ -421,6 +421,16 @@ input.business:not([type="checkbox"]):is(:hover, :focus) {
 .save-status:not(.saved)::before {
   background: #cf8100;
 }
+.provider-mode {
+  background: var(--alert);
+  color: var(--amber);
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 3px 9px;
+}
+.toolbar .provider-mode {
+  margin-right: 10px;
+}
 .toolbar {
   gap: 1px;
 }

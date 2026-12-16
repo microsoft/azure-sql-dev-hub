@@ -120,6 +120,7 @@ for (const project of ["board", "brief"])
             expect(network.exchanges).toBe(0);
             expect(app.world.repos).toHaveLength(0);
           }
+          await expect(page.getByRole("banner")).not.toContainText("Simulation");
           await button("Publish").click();
           await expect(page.getByRole("dialog")).not.toContainText("Simulation");
           await button(flow === "popup" ? "Connect GitHub" : "Sign in in this tab").click();

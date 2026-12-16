@@ -15,6 +15,7 @@ import {
 import { config, githubEnabled } from "../../config.ts";
 import { possibleCredential } from "../../../packages/checks/private-text.ts";
 import { choice } from "../../../packages/ideas/brief.ts";
+import { SimulationLabel } from "../provider-mode.tsx";
 import { BriefEvents } from "../recent-events.tsx";
 import { shareMetrics, sharingMetrics, supportFile } from "../diagnostics.ts";
 import type { BriefBook } from "./record.ts";
@@ -295,7 +296,7 @@ export function BriefWorkspace({ start, callback }: { start: BriefBook; callback
           <a href={config.hub + "templates/"}>
             <Database /> Azure SQL Developer Hub
           </a>
-          {config.simulation && <strong className="brief-badge">Simulation</strong>}
+          <SimulationLabel />
           <a href={config.hub + "templates/"}>Templates</a>
         </div>
       </header>

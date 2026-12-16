@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Undo2,
 } from "lucide-react";
+import { SimulationLabel } from "./provider-mode.tsx";
 import { projectName } from "./project-name.ts";
 import { config, githubEnabled } from "../config.ts";
 import { apply, cardPath, compile, editable, getModel, modelPath } from "../../packages/compiler/model.ts";
@@ -334,7 +335,10 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
                 {storage}
               </span>
             </div>
-            <div className="toolbar">{top}</div>
+            <div className="toolbar">
+              <SimulationLabel />
+              {top}
+            </div>
             <button
               className="ghost phone-tools"
               aria-label="Workspace tools"

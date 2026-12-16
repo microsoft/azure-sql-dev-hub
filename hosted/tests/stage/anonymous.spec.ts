@@ -83,6 +83,7 @@ test("the packaged anonymous board can be edited, checked and handed off with no
   const clean = await start(page);
   const auditHere = page.context().browser()?.browserType().name() === "chromium";
   await expect(page.locator("footer")).toContainText("Running on sample data");
+  await expect(page.getByRole("banner")).not.toContainText("Simulation");
   const name = page.getByLabel("Business name");
   await name.fill("Bearer fictional-test-value");
   await name.press("Enter");

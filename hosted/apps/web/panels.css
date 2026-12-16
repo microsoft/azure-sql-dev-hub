@@ -401,6 +401,17 @@ textarea.text-editor {
   .topbar .publish {
     display: none;
   }
+  .toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .toolbar .provider-mode {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: center;
+    padding: 0 5px;
+    font-size: 11px;
+  }
   .toolbar button {
     padding: 6px;
   }

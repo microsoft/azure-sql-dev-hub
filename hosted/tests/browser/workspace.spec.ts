@@ -209,6 +209,33 @@ test("storage denial is visible and diagnostics exclude project data", async ({ 
   expect(actions.filter((a: string) => a === "workspaceError")).toHaveLength(5);
 });
 
+test("the simulation label stays visible beside save status and toolbar controls", async ({ page }) => {
+  await launch(page);
+  const header = page.getByRole("banner");
+  const label = header.getByText("Simulation", { exact: true });
+  await expect(label).toBeVisible();
+  await expect(label).toHaveAttribute("title", /GitHub.*Azure.*browser/);
+  for (const width of [1440, 1221, 861, 741, 740, 390, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect(label).toBeInViewport({ ratio: 1 });
+    const boxes = await header
+      .locator(".save-status, .provider-mode, button:visible")
+      .evaluateAll((elements) => elements.map((e) => e.getBoundingClientRect().toJSON()));
+    for (const [i, box] of boxes.entries()) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      for (const other of boxes.slice(i + 1)) {
+        expect(
+          box.right <= other.left ||
+            other.right <= box.left ||
+            box.bottom <= other.top ||
+            other.bottom <= box.top,
+        ).toBe(true);
+      }
+    }
+  }
+});
+
 test("phone canvas, properties, data and project navigation fit", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await launch(page);
