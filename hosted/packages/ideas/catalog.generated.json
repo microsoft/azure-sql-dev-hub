@@ -1,0 +1,365 @@
+[
+  {
+    "id": "landing-waitlist",
+    "title": "Landing page with a waitlist",
+    "stack": "TypeScript · Next.js",
+    "goal": "Signup form, referral codes, admin export",
+    "examples": [
+      "A landing page with a signup form and a live count of people on the list",
+      "A referral link for every signup, with a count of the friends they brought in",
+      "An admin list with search, filters and a CSV export",
+      "A referral leaderboard and a chart of signups per day"
+    ],
+    "feature": [
+      "Core SQL · A unique index on the email makes a second signup with the same address find the first one instead of adding a row."
+    ]
+  },
+  {
+    "id": "business-site",
+    "title": "Business website with quote requests",
+    "stack": "TypeScript · Next.js · Prisma",
+    "goal": "Product catalog, quote form, inquiry inbox",
+    "examples": [
+      "A product catalog with filters built from each category's specs",
+      "A quote drawer on every page, and a reference number for every request",
+      "An inbox where staff move requests from New to Won or Lost, with notes",
+      "Product editing, with specs saved as JSON the database checks"
+    ],
+    "feature": [
+      "JSON · Each product keeps its own specs in a JSON column, so a table and a sun shade can have different fields, and filters read them with JSON_VALUE."
+    ]
+  },
+  {
+    "id": "booking-site",
+    "title": "Booking site for appointments",
+    "stack": "Python · Django",
+    "goal": "Open slots, confirmations, no double booking",
+    "examples": [
+      "A week view of open lesson slots by instructor and lesson type",
+      "Booking with a confirm step and a confirmation code",
+      "No double booking, even when two people pick the same slot at once",
+      "A My bookings page to see or cancel a booking"
+    ],
+    "feature": [
+      "Transactions · Books a slot only if it still has room, in one transaction, so two people can never get the same one."
+    ]
+  },
+  {
+    "id": "online-store",
+    "title": "Online store that never oversells",
+    "stack": "TypeScript · React",
+    "goal": "Cart holds, safe checkout, limited stock",
+    "examples": [
+      "A live drop page with stock left by size and a countdown",
+      "Cart holds that expire and go back on sale",
+      "A booking calendar where a slot can't be taken twice",
+      "A rush simulator that fires hundreds of buyers at once"
+    ],
+    "feature": [
+      "Transactions · One conditional UPDATE takes stock or refuses, so two buyers can't get the last one, and each order commits with its outbox row."
+    ]
+  },
+  {
+    "id": "store-locator",
+    "title": "Store locator with distance search",
+    "stack": "TypeScript · Next.js",
+    "goal": "Map, nearest locations, opening hours",
+    "examples": [
+      "A map with pins and a list sorted by distance from a place or your location",
+      "Filters for open now and amenities such as a drive-through or Wi-Fi",
+      "A page for each store with opening hours and directions",
+      "An admin page to add and edit stores, with the location set on a map"
+    ],
+    "feature": [
+      "Spatial · Store locations are geography points with a spatial index, so the nearest stores come back in distance order from one query."
+    ]
+  },
+  {
+    "id": "task-board",
+    "title": "Team task board",
+    "stack": "TypeScript · Next.js",
+    "goal": "Boards, assignees, due dates",
+    "examples": [
+      "Todo, In progress and Done, with priority and due dates",
+      "Filters by project, assignee, status, priority and overdue, combined",
+      "Title search that treats punctuation as text",
+      "Seed data that imports once and survives restarts"
+    ],
+    "feature": [
+      "Core SQL · Every filter combines in one parameterized query, and CHARINDEX matches the search as plain text, so % and _ match only themselves."
+    ]
+  },
+  {
+    "id": "crm-lite",
+    "title": "CRM for a small team",
+    "stack": "C# · ASP.NET Core · EF Core",
+    "goal": "Deal pipeline, contact history, duplicate check",
+    "examples": [
+      "A pipeline board with four stages and drag and drop",
+      "Companies and contacts with notes and activity history",
+      "A duplicate check when you add or import contacts",
+      "A history view that shows every earlier version of a contact"
+    ],
+    "feature": [
+      "Fuzzy matching · Flags contacts whose names nearly match, so Jon Smith and John Smyth are caught before they become two records.",
+      "Temporal tables · Keeps every version of a contact automatically. The history view is one query."
+    ]
+  },
+  {
+    "id": "inventory-orders",
+    "title": "Inventory and orders tracker",
+    "stack": "Python · Django",
+    "goal": "Stock levels, purchase orders, low-stock alerts",
+    "examples": [
+      "A stock table with on hand, allocated, available and reorder points",
+      "Purchase orders from draft to received, with partial deliveries",
+      "Customer orders that set stock aside when confirmed and take it when shipped",
+      "Low-stock alerts with a Reorder button that drafts the purchase order"
+    ],
+    "feature": [
+      "Core SQL · Low stock is one query over the same numbers the stock table shows, so the alert list and the table never disagree."
+    ]
+  },
+  {
+    "id": "spreadsheet-app",
+    "title": "Turn a spreadsheet into an app",
+    "stack": "TypeScript · React · Data API builder",
+    "goal": "Upload a CSV, get tables, forms, and an API",
+    "examples": [
+      "Tables designed from your CSV header, with types, keys and lookups you approve first",
+      "Every row imported in one transaction, after a preview of new, changed and invalid rows",
+      "A searchable list and an edit form for each table",
+      "A REST and GraphQL API from Data API builder, read only for anonymous callers"
+    ],
+    "feature": [
+      "JSON · The browser sends the rows as one JSON array, and OPENJSON turns them into typed rows in one transaction. Rare columns go into a JSON column."
+    ]
+  },
+  {
+    "id": "support-desk",
+    "title": "Help desk with tenant isolation",
+    "stack": "TypeScript · React",
+    "goal": "Tickets, SLA timers, per-company data",
+    "examples": [
+      "An inbox with queues, SLA timers and priority, sorted by what's due first",
+      "Tickets with the conversation, internal notes and the customer's history",
+      "A suggested reply and similar solved tickets from the same company",
+      "A customer form for each company"
+    ],
+    "feature": [
+      "Row-level security · A security policy filters every query to the company in the session context, so the inbox query has no company filter and still shows one company."
+    ]
+  },
+  {
+    "id": "team-wiki",
+    "title": "Team wiki with time travel",
+    "stack": "TypeScript · React",
+    "goal": "Markdown pages, version history, restore",
+    "examples": [
+      "A time slider that shows the whole wiki as it was at any moment",
+      "Side-by-side comparison of any two versions, and restore",
+      "Merge or overwrite when two people edit the same page",
+      "A task board linked to pages, and a feed of this week's changes"
+    ],
+    "feature": [
+      "Temporal tables · The database keeps every version, so the time slider is one query with FOR SYSTEM_TIME AS OF."
+    ]
+  },
+  {
+    "id": "invoices",
+    "title": "Invoices and expenses",
+    "stack": "C# · ASP.NET Core · EF Core",
+    "goal": "Invoices, payments, tamper-evident history",
+    "examples": [
+      "Invoices with lines, due dates and status: Draft, Due, Paid and Overdue",
+      "Payments matched to invoices, including part payments",
+      "Expenses by category, with monthly totals",
+      "A ledger view that shows every change to an invoice and proves nothing was altered"
+    ],
+    "feature": [
+      "Ledger · Invoices and payments are ledger tables, so every change is kept and can be verified, and the ledger view shows the full trail for one invoice."
+    ]
+  },
+  {
+    "id": "budget-tracker",
+    "title": "Personal budget tracker",
+    "stack": "C# · ASP.NET Core · EF Core",
+    "goal": "Accounts, categories, monthly trends",
+    "examples": [
+      "Accounts with balances that match their transactions",
+      "Categories with a monthly budget and what is left",
+      "A transactions list with filters by account, category and month",
+      "Monthly trends by category, and a spending donut for the current month"
+    ],
+    "feature": [
+      "Core SQL · Monthly trends are one grouped query over the same transactions the list shows, so the chart and the list add up."
+    ]
+  },
+  {
+    "id": "sales-dashboard",
+    "title": "Sales dashboard with AI Q&A",
+    "stack": "TypeScript · React",
+    "goal": "KPIs, drill-downs, questions in plain English",
+    "examples": [
+      "KPI tiles with change against last year and sparklines",
+      "Click any region, channel or product to filter every chart",
+      "Drill into the invoices behind any number",
+      "Plain-English questions answered with a chart and the read-only SQL"
+    ],
+    "feature": [
+      "Columnstore · Invoice lines live in a clustered columnstore index ordered by date, so a chart reads only the row groups in its date range."
+    ]
+  },
+  {
+    "id": "device-monitoring",
+    "title": "Real-time IoT dashboard",
+    "stack": "TypeScript · React",
+    "goal": "Live charts, device alerts, rollups",
+    "examples": [
+      "A live overview of every site and asset, with readings per second",
+      "Alerts that open, update and close, with acknowledge",
+      "A device page with readings against its limits",
+      "A rules editor that previews what a rule would catch"
+    ],
+    "feature": [
+      "Time series · DATE_BUCKET rolls millions of readings into five-minute windows over an ordered columnstore, and late readings land in the right window."
+    ]
+  },
+  {
+    "id": "web-analytics",
+    "title": "Website analytics you own",
+    "stack": "Python · FastAPI",
+    "goal": "Page views, funnels, no third-party tracker",
+    "examples": [
+      "A small tracking script and endpoint, with no cookies and no third-party tracker",
+      "Visitors and page views over time, with top pages and referrers",
+      "Funnels that show where visitors drop off between steps",
+      "Fast charts over months of page views from a columnstore index"
+    ],
+    "feature": [
+      "Columnstore · Page views are stored in a clustered columnstore index, so counting millions of rows for a chart takes a fraction of a second."
+    ]
+  },
+  {
+    "id": "product-docs-search",
+    "title": "Store search with AI answers",
+    "stack": "TypeScript · React",
+    "goal": "Keyword and meaning search, cited answers",
+    "examples": [
+      "Search by words, meaning or both, with filters and counts",
+      "Answers from the help center with citations you can click",
+      "Similar products found by vector distance",
+      "Insights on top searches, empty searches and slow queries"
+    ],
+    "feature": [
+      "Full-text search · Ranks products and help passages by the words in the search.",
+      "Vector search · Finds products that match what the shopper means, even when the words differ."
+    ]
+  },
+  {
+    "id": "docs-chat",
+    "title": "Chat with your documents",
+    "stack": "Python · FastAPI",
+    "goal": "Upload files, ask questions, see sources",
+    "examples": [
+      "Text or Markdown documents, split into numbered passages",
+      "Answers that cite each passage by document and number",
+      "A plain \"not covered\" when the documents don't say",
+      "Saved conversations you can reopen and continue"
+    ],
+    "feature": [
+      "Vector search · Passage embeddings live in a VECTOR column, and the three passages nearest a question are found in SQL."
+    ]
+  },
+  {
+    "id": "recipe-box",
+    "title": "Recipe box with smart search",
+    "stack": "Python · FastAPI",
+    "goal": "Save recipes, search by what you have",
+    "examples": [
+      "Save recipes with ingredients, steps, time and tags",
+      "Search by meaning, like \"something warm for a rainy night\"",
+      "Search by what you have on hand, ranked by how many ingredients match",
+      "Ingredients stored as JSON, so each recipe keeps its own amounts and notes"
+    ],
+    "feature": [
+      "Vector search · Each recipe has an embedding in a VECTOR column, so a search finds recipes by what they are like, not only by their words.",
+      "JSON · Ingredients are a JSON array on each recipe. OPENJSON matches them against what you have and ranks recipes by matches."
+    ]
+  },
+  {
+    "id": "data-agent",
+    "title": "Data agent with safe access",
+    "stack": "Data API builder",
+    "goal": "Let an AI agent read and update data by role",
+    "examples": [
+      "Your tables exposed to an AI agent through SQL MCP Server, with Data API builder",
+      "Roles that limit what the agent can do: Reader reads, Editor also updates",
+      "Deletes refused for every role, by the configuration and by the database",
+      "An audit log of every change the agent makes"
+    ],
+    "feature": [
+      "Core SQL · A trigger writes every change the agent makes to an audit table, with the role it used, so you can see exactly what it did."
+    ]
+  },
+  {
+    "id": "instant-api",
+    "title": "Instant REST and GraphQL API",
+    "stack": "Data API builder",
+    "goal": "Endpoints for your tables, no code",
+    "examples": [
+      "REST endpoints for each table, with filtering, sorting and paging",
+      "A GraphQL endpoint with relationships, so one query returns an order with its lines",
+      "Permissions per role in one file: anonymous callers read only",
+      "A stored procedure served as an endpoint, and an OpenAPI document"
+    ],
+    "feature": [
+      "Core SQL · Tables, views and stored procedures become endpoints. This procedure is served as REST and GraphQL, with its parameters."
+    ]
+  },
+  {
+    "id": "python-api",
+    "title": "Python API with passwordless sign-in",
+    "stack": "Python · FastAPI",
+    "goal": "Create, complete, and list tasks",
+    "examples": [
+      "List, create and complete endpoints for tasks, with FastAPI's docs page",
+      "A connection with a Microsoft Entra token from DefaultAzureCredential, no password",
+      "Parameterized queries and titles checked for 1 to 200 characters",
+      "Connections that close after every request, and writes that roll back on failure"
+    ],
+    "feature": [
+      "Core SQL · Every query is parameterized, and the new id comes back from the same INSERT with OUTPUT."
+    ]
+  },
+  {
+    "id": "serverless-api",
+    "title": "Serverless task API",
+    "stack": "C# · Azure Functions",
+    "goal": "Azure Functions with SQL bindings",
+    "examples": [
+      "GET /api/tasks, read through the Azure Functions SQL input binding",
+      "POST /api/tasks, written through the SQL output binding",
+      "Validation that returns 400 without writing a row",
+      "An identity-based connection with no password, and function keys on every endpoint"
+    ],
+    "feature": [
+      "Core SQL · The output binding writes each object with an upsert like this one, which is why the table needs a primary key."
+    ]
+  },
+  {
+    "id": "saas-starter",
+    "title": "SaaS starter with sign-in and tenants",
+    "stack": "TypeScript · Next.js · Prisma",
+    "goal": "Accounts, roles, per-tenant data",
+    "examples": [
+      "A development sign-in you can swap for a real identity provider",
+      "Owner, admin and member roles, and the last owner can't leave",
+      "Plan limits, with messages that name the limit and the plan",
+      "A signed billing webhook, applied once per event"
+    ],
+    "feature": [
+      "Row-level security · Each request sets the organization in the session context, and a security policy keeps every query and write inside it."
+    ]
+  }
+]

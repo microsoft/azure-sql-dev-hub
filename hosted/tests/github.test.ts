@@ -128,7 +128,17 @@ test("no network mutation when persistence fails, the actor changes, or a sensit
     isIssue("policy"),
   );
   assert.equal(f.world.repos.length, 0);
-  for (const bad of ["..", "a..b", "redacted/target", "target.git", "foo?other", "@user", "a b"])
+  for (const bad of [
+    "..",
+    "a..b",
+    "redacted/target",
+    "target.git",
+    "foo?other",
+    "@user",
+    "a b",
+    "ghp_" + "x".repeat(24),
+    "github_pat_" + "q".repeat(28),
+  ])
     assert.throws(() => repoName(bad));
 });
 test("a collision cannot be adopted on retry. Only explicit review of a clean initial README is eligible", async () => {

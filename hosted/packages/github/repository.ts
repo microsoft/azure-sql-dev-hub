@@ -1,4 +1,4 @@
-import { type Files } from "../contracts/index.ts";
+import { digest as hash, type Files } from "../contracts/index.ts";
 import { checkFiles, changedPaths } from "../contracts/integrity.ts";
 import {
   GitHub,
@@ -21,7 +21,7 @@ import {
   sha,
 } from "./api.ts";
 import { validateSaved } from "./upgrade.ts";
-import { blobId, fullTree, sameTree, validateSource, type BlobEntry } from "./source.ts";
+import { blobId, fullTree, sameTree, validateSource, reviewText, type BlobEntry } from "./source.ts";
 
 export interface Connection {
   api: GitHub;
@@ -59,6 +59,9 @@ export const confirmId = (id: string) => {
   return id;
 };
 export const description = (key: string) => "Azure SQL task board · project " + confirmId(key);
+type Purpose = "app" | "documents";
+const documentMarker = (key: string) => "Azure SQL project brief · project " + confirmId(key);
+export const documentDigest = (files: Files) => hash({ kind: "project-brief", version: 1, files });
 const refPath = (repo: Repo) =>
   "heads/" + branchName(repo.branch).split("/").map(encodeURIComponent).join("/");
 
@@ -160,8 +163,19 @@ export async function selectedRepository(connection: Connection, name: string, e
   return repo;
 }
 export async function guidedTarget(connection: Connection, name: string): Promise<Target> {
-  const { api, owner } = connection;
-  const repo = await selectedRepository(connection, name);
+  return initialTarget(connection, await selectedRepository(connection, name));
+}
+export async function documentTarget(connection: Connection, name: string): Promise<Target> {
+  const { api, owner, installation } = connection;
+  requireThat(
+    !installation.organization && installation.contents === true && sameOwner(await api.user(), owner),
+    "access",
+  );
+  const raw = await api.get("/repos/" + login(owner.login) + "/" + repoName(name));
+  const repo = readRepo(raw, owner, name);
+  return initialTarget(connection, await api.confirmDocuments(repo, installation));
+}
+async function initialTarget({ api, owner }: Connection, repo: Repo) {
   const parent = await head(api, repo);
   const { entries, parents } = await inspect(api, repo, parent);
   initial(entries, parents);
@@ -194,9 +208,9 @@ export async function prepareSave(
   };
 }
 
-async function create(api: GitHub, intent: SaveIntent, remember: Write<SaveIntent>) {
+async function create(api: GitHub, intent: SaveIntent, remember: Write<SaveIntent>, purpose: Purpose) {
   const { owner, name, created } = intent;
-  const marker = description(intent.key);
+  const marker = purpose === "app" ? description(intent.key) : documentMarker(intent.key);
   if (!intent.submitted) {
     const pending = { ...intent, submitted: true };
     // This write is a compare-and-set. It must finish before any external effect.
@@ -261,11 +275,8 @@ export async function save(
   start: SaveIntent,
   remember: Write<SaveIntent>,
 ): Promise<Revision> {
-  const { api, owner, installation } = connection;
+  const { owner, installation } = connection;
   requireThat(installation.write, "access");
-  if (!start.repo)
-    requireThat(!installation.organization && (installation.create || start.submitted), "access");
-  requireThat(sameOwner(start.owner, owner) && sameOwner(await api.user(), owner), "account");
   const { files, digest } = start;
   requireThat((await validateSource(base, files, prior?.files)) === digest);
   if (prior) {
@@ -279,14 +290,52 @@ export async function save(
     );
     requireThat((await validateSaved(base, prior.files)) === prior.digest);
   }
-  let state = start.repo ? start : await create(api, start, remember);
+  return { ...(await commitFiles(connection, prior, start, remember, "app")), files, digest };
+}
+
+// Start a new project with two Markdown files only. This returns a locator,
+// never a managed Revision that could accidentally qualify for a workflow.
+export async function saveDocuments(connection: Connection, start: SaveIntent, remember: Write<SaveIntent>) {
+  requireThat(
+    !connection.installation.organization &&
+      !start.repo?.operator &&
+      connection.installation.contents === true,
+    "access",
+  );
+  checkFiles(start.files);
+  requireThat(Object.keys(start.files).sort().join(",") === "AGENTS.md,BRIEF.md", "policy");
+  for (const text of Object.values(start.files)) {
+    requireThat(text.length > 0 && text.length <= 24000 && !/\r/.test(text), "policy");
+    reviewText(text);
+  }
+  requireThat((await documentDigest(start.files)) === start.digest);
+  return commitFiles(connection, undefined, start, remember, "documents");
+}
+
+async function commitFiles(
+  connection: Connection,
+  prior: Revision | undefined,
+  start: SaveIntent,
+  remember: Write<SaveIntent>,
+  purpose: Purpose,
+): Promise<Pick<Revision, "repo" | "head">> {
+  const { api, owner, installation } = connection;
+  const { files, digest } = start;
+  const documents = purpose === "documents";
+  confirmId(start.key);
+  if (!start.repo)
+    requireThat(!installation.organization && (installation.create || start.submitted), "access");
+  requireThat(sameOwner(start.owner, owner) && sameOwner(await api.user(), owner), "account");
+  let state = start.repo ? start : await create(api, start, remember, purpose);
   requireThat(
     state.repo &&
       sameOwner(operatorOf(state.repo), owner) &&
       state.repo.name.toLowerCase() === repoName(state.name).toLowerCase(),
     "account",
   );
-  const repo = await api.confirm(state.repo, installation);
+  const repo = documents
+    ? await api.confirmDocuments(state.repo, installation)
+    : await api.confirm(state.repo, installation);
   const route = repoRoute(repo);
   const observed = await head(api, repo);
   const parent = sha(state.parent || observed);
@@ -299,7 +348,7 @@ export async function save(
     if (prior.digest === digest) return prior;
   } else {
     initial(expected.entries, expected.parents);
-    if (repo.operator) {
+    if (documents || repo.operator) {
       const meta = await api.get(route + "/commits/" + parent);
       requireThat(meta.sha === parent && identifier(obj(meta.author).id) === owner.id, "account");
     }
@@ -309,6 +358,7 @@ export async function save(
     await remember(state);
   }
   const reviewed = await fullTree(files);
+  if (documents) reviewed.push(...expected.entries); // Preserve the initial README exactly.
   let candidate = state.candidate;
   if (!candidate) {
     const before = prior?.files || {};
@@ -322,7 +372,10 @@ export async function save(
     const id = sha(staged.sha);
     requireThat(sameTree(await readTree(api, repo, id), reviewed));
     const result = await api.post(route + "/git/commits", {
-      message: "Save reviewed SQL task board (" + confirmId(state.key) + ")",
+      message:
+        (documents ? "Save reviewed SQL project brief (" : "Save reviewed SQL task board (") +
+        confirmId(state.key) +
+        ")",
       parents: [parent],
       tree: id,
     });
@@ -340,5 +393,5 @@ export async function save(
     await api.request("PATCH", route + "/git/refs/" + refPath(repo), { sha: candidate, force: false });
   }
   requireThat((await head(api, repo)) === candidate, "stale");
-  return { repo, files, head: candidate, digest };
+  return { repo, head: candidate };
 }

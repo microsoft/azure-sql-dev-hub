@@ -62,6 +62,7 @@ export function repoName(value: unknown) {
   requireThat(
     typeof value === "string" &&
       /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/.test(value) &&
+      !/^(?:gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,})/i.test(value) &&
       !value.includes("..") &&
       !value.endsWith(".") &&
       !/\.git$/i.test(value),
@@ -96,6 +97,7 @@ export interface Installation {
   organization?: Owner;
   create: boolean;
   write: boolean;
+  contents?: boolean;
   actions: boolean;
   tasks: boolean;
   pullRequests: boolean;
@@ -311,6 +313,7 @@ export class GitHub {
           id: identifier(app.id),
           ...(team ? { organization: readAccount(app.account, true) } : {}),
           create: !team && p.administration === "write",
+          contents: p.contents === "write",
           write: p.contents === "write" && p.workflows === "write",
           actions: p.actions === "write",
           pullRequests: visible("pull_requests"),
@@ -323,7 +326,16 @@ export class GitHub {
     return undefined;
   }
   async confirm(repo: Repo, installation: Installation, signal?: AbortSignal) {
-    requireThat(installation.write && selectedOwner(installation, repo), "access");
+    requireThat(installation.write, "access");
+    return this.#confirmSelection(repo, installation, signal);
+  }
+  // Document-only commits cannot request verification or release authority.
+  async confirmDocuments(repo: Repo, installation: Installation) {
+    requireThat(installation.contents === true, "access");
+    return this.#confirmSelection(repo, installation);
+  }
+  async #confirmSelection(repo: Repo, installation: Installation, signal?: AbortSignal) {
+    requireThat(selectedOwner(installation, repo), "access");
     const raw = await this.get(repoRoute(repo), signal);
     const current = readRepo(raw, repo.owner, repo.name, repo.id, repo.operator);
     requireThat(repo.branch === current.branch && obj(raw.permissions).push === true, "policy");
