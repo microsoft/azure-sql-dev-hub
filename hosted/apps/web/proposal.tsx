@@ -9,6 +9,7 @@ import { useRemote } from "./remote.tsx";
 import { CompareRevision } from "./github.tsx";
 import { addedField, ProposalDiff } from "./proposal-diff.tsx";
 import { FindPulls, PullActivity } from "./pull-activity.tsx";
+import { ProposalTypes } from "./proposal-types.tsx";
 import { Trial } from "./trial.tsx";
 import { examples, simulatedExample } from "../../packages/agent-handoff/examples.ts";
 import { type AgentOperation, type AgentRequest } from "../../packages/contracts/index.ts";
@@ -331,6 +332,13 @@ export function ProposalView({
               </div>
             ) : (
               <>
+                <ProposalTypes
+                  key={current.number + "-" + current.headSha}
+                  proposal={ready}
+                  base={saved.files}
+                  headSha={current.headSha}
+                  baseSha={current.baseSha}
+                />
                 <button
                   className="primary"
                   disabled={trial || !!busy || !canRead}

@@ -4,13 +4,17 @@ import type { Files } from "../../packages/contracts/index.ts";
 import type { TypeResult } from "./typescript.worker.ts";
 import { note } from "./diagnostics.ts";
 
-type State =
+export type TypeState =
   | { status: "ready" | "model" | "running" | "stopped" }
   | { status: "failed"; reason: "network" | "integrity" | "unavailable" | "timeout" }
   | { status: "done"; findings: Findings };
 
-export function useTypes(files: Files, modelError: boolean) {
-  const [result, setResult] = useState<{ files: Files; outcome: State }>();
+export function useTypes(
+  files: Files,
+  modelError: boolean,
+  action: "typeCheck" | "proposalTypeCheck" | "baseTypeCheck" = "typeCheck",
+) {
+  const [result, setResult] = useState<{ files: Files; outcome: TypeState }>();
   const current = useRef(files);
   current.current = files;
   const job = useRef<{ source: Files; stop: () => void }>();
@@ -26,19 +30,18 @@ export function useTypes(files: Files, modelError: boolean) {
     let worker: Worker | undefined;
     let timer = 0;
     let active = true;
-    function finish(outcome: State) {
+    function finish(outcome: TypeState) {
       if (!active) return;
       active = false;
       window.clearTimeout(timer);
       worker?.terminate();
       job.current = undefined;
       const elapsed = performance.now() - start;
-      if (outcome.status === "stopped" || current.current !== files)
-        note("typeCheck", "cancel", "none", elapsed);
-      else if (outcome.status === "failed") note("typeCheck", "fail", outcome.reason, elapsed);
+      if (outcome.status === "stopped" || current.current !== files) note(action, "cancel", "none", elapsed);
+      else if (outcome.status === "failed") note(action, "fail", outcome.reason, elapsed);
       else if (outcome.status === "done") {
         const errors = outcome.findings.total > 0;
-        note("typeCheck", errors ? "fail" : "pass", errors ? "validation" : "none", elapsed);
+        note(action, errors ? "fail" : "pass", errors ? "validation" : "none", elapsed);
       }
       if (current.current === files) setResult({ files, outcome });
     }
@@ -62,7 +65,7 @@ export function useTypes(files: Files, modelError: boolean) {
       unavailable();
     }
   }
-  const state: State = modelError
+  const state: TypeState = modelError
     ? { status: "model" }
     : result?.files === files
       ? result.outcome

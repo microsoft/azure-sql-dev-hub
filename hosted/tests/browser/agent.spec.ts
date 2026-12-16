@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { downloadBoard } from "./desktop.ts";
 import { parse, sha256 } from "../../packages/contracts/index.ts";
+import { commitFiles, contents, type World } from "../../packages/rehearsal/github.ts";
 
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const dialog = (page: Page) => page.locator("dialog[open]");
@@ -112,6 +113,7 @@ test("direct task resumes after reload and creates a separately reviewed field o
   await btn(page, "Refresh task").click();
   await btn(page, "Simulate pull request").click();
   await expect(dialog(page)).toContainText("4 pending regeneration");
+  await expect(btn(page, "Check proposal types")).toHaveCount(0);
   await expect(btn(page, "Try proposed app")).toHaveCount(0);
   await btn(page, "Commit generated files to PR").click();
   await expect(dialog(page)).toContainText("6 proposed");
@@ -453,4 +455,146 @@ test("a scheduled task refresh cannot steal the review click on an open proposal
   await btn(page, "Refresh task").click();
   await expect(btn(page, "Simulate owner merge")).toBeEnabled();
   await expect(dialog(page)).toContainText("Reviewed in this workspace");
+});
+
+async function revision(page: Page, record?: { data: World; counter: number }) {
+  return page.evaluate(async (save) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("azure-sql-work-v1");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise<{ data: World; counter: number }>((resolve, reject) => {
+        const tx = db.transaction("projects", save ? "readwrite" : "readonly");
+        const projects = tx.objectStore("projects");
+        const key = "rehearsal:task-board";
+        if (save) projects.put(save, key);
+        const req = projects.get(key);
+        tx.oncomplete = () => resolve(req.result);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, record);
+}
+async function updateProposal(page: Page) {
+  // Advance only the synthetic provider branch. The original draft, saved
+  // revision and review journal remain unchanged.
+  const record = await revision(page);
+  const repo = record.data.repos[0];
+  const pull = repo.pulls[0];
+  const source = contents(repo, pull.head.sha);
+  const path = "dab/ui/src/components/TaskCard.tsx";
+  const edited = source[path].replace("{task.title}", "{model.proposalOnlySetting} {task.proposalOnlyField}");
+  expect(edited).not.toBe(source[path]);
+  const next = await commitFiles(repo, { ...source, [path]: edited }, [pull.head.sha]);
+  pull.head.sha = next;
+  record.counter++;
+  await revision(page, record);
+  return next;
+}
+
+test("compare proposal types to the saved base without running the proposed app or editing the current draft", async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(100000);
+  await prepare(page);
+  await btn(page, "Simulate pull request").click();
+  await expect(btn(page, "Check proposal types")).toBeEnabled();
+  const next = await updateProposal(page);
+  await page.reload();
+  await btn(page, "Connect demo account").click();
+  await btn(page, "Inspect pull request").click();
+  await btn(page, "Check proposal types").click();
+  const root = page.getByRole("region", { name: "Compare app types" });
+  const head = root.getByRole("region", { name: "Proposal types" });
+  const base = root.getByRole("region", { name: "Saved base types" });
+  await expect(head).toContainText(next.slice(0, 12));
+  await expect(head).toContainText("TS2339", { timeout: 35000 });
+  await expect(head).toContainText("proposalOnlyField");
+  await expect(head).toContainText("TaskCard.tsx");
+  await expect(head.locator("pre")).toHaveCount(0);
+  const located = head.getByRole("list", { name: "Type errors" }).locator("summary").first();
+  await located.focus();
+  await located.press("Enter");
+  await expect(head.locator("pre .type-line")).toContainText("{model.proposalOnlySetting}");
+  await btn(page, "Check base types").click();
+  await expect(base).toContainText("No type errors", { timeout: 35000 });
+  await expect(base).not.toContainText("proposalOnly");
+  await expect(btn(page, "Record my review")).toBeDisabled();
+  await expect(page.locator("iframe[title='Proposed app']")).toHaveCount(0);
+  await expect(original(page).getByText("Sketch the launch page")).toHaveCount(1);
+  await page.setViewportSize({ width: 320, height: 712 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await dialog(page).evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+  expect(await head.locator("pre").evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+  if (browserName === "chromium") {
+    const report = await new AxeBuilder({ page })
+      .setLegacyMode()
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(
+      report.violations.filter((v) => ["critical", "serious"].includes(v.impact || "")).map((v) => v.id),
+    ).toEqual([]);
+  }
+  await btn(page, "My changes").click();
+  await expect(root).not.toBeVisible();
+  await btn(page, "Agent proposal").click();
+  await expect(head).toContainText("TS2339");
+  await page.getByLabel("GitHub pull request URL or number").fill("15");
+  await expect(root).toHaveCount(0);
+  await btn(page, "Keep working in the browser").click();
+  await page.setViewportSize({ width: 1450, height: 902 });
+  await btn(page, "Code").click();
+  await expect(btn(page, "Check types")).toBeVisible();
+  await btn(page, "Text editor").click();
+  await expect(page.locator("textarea.text-editor")).not.toHaveValue(/proposalOnly/);
+  await page.locator("footer").getByRole("button", { name: "Diagnostics" }).click();
+  const download = page.waitForEvent("download");
+  await btn(page, "Download diagnostics").click();
+  const report = readFileSync(await (await download).path(), "utf8");
+  expect(report).not.toMatch(/proposalOnly|TS2339|TaskCard|\.tsx|[a-f0-9]{40}/);
+  const events = JSON.parse(report).events;
+  expect(events).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ action: "proposalTypeCheck", result: "fail", cause: "validation" }),
+      expect.objectContaining({ action: "baseTypeCheck", result: "pass" }),
+    ]),
+  );
+});
+
+test("a cancelled proposal type check cannot follow another inspection", async ({ page }) => {
+  test.setTimeout(100000);
+  let requests = 0;
+  const delayed = Promise.withResolvers<void>();
+  await page.route("**/ui-types.json", async (route) => {
+    requests++;
+    if (requests === 1) return route.abort();
+    // Keep the retry cancellable even when the local library loads instantly.
+    if (requests === 2) await delayed.promise;
+    return route.continue();
+  });
+  await prepare(page);
+  await btn(page, "Simulate pull request").click();
+  await btn(page, "Check proposal types").click();
+  const panel = page.getByRole("region", { name: "Proposal types" });
+  await expect(panel).toContainText("Couldn’t load");
+  await btn(page, "Recheck proposal types").click();
+  try {
+    await expect.poll(() => requests).toBe(2);
+    await btn(page, "Cancel proposal check").click();
+  } finally {
+    delayed.resolve();
+  }
+  await expect(panel).toContainText("Type check stopped.");
+  await btn(page, "Recheck proposal types").click();
+  await btn(page, "Inspect pull request").click();
+  await expect(btn(page, "Check proposal types")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await btn(page, "Check proposal types").click();
+  await expect(panel).toContainText("No type errors", { timeout: 35000 });
+  await expect(btn(page, "Record my review")).toBeDisabled();
 });
