@@ -30,6 +30,8 @@ Use `npm start` in `hosted/`. Open [Build with an agent](http://127.0.0.1:4173/?
 5. In a fresh draft, use the field example and the simulated Copilot route. Try a reload and reconnect. Generate the nullable field on the PR branch, inspect the new head and look for Reference in the sample task editor. No generated SQL runs in the browser.
 6. Use **Use equipment loans example** on a fresh board and simulate the pull request. Inspect six proposed files, then four regenerated outputs. Try the app again before recording a review. The reviewed loan example uses the same changes as the local preview. For other requests the simulation discloses the fixed example for the selected scope.
 
+For a direct task still in progress, automatic status updates pause while a proposal is open for inspection. Use **Refresh task** to check the provider without leaving the review. Inspect the pull request again for the latest files. Recording a review still checks the exact head and base. Switching to a different number ends the inspection and lets automatic updates resume for unfinished tasks.
+
 ## Try a concurrent model edit
 
 1. In a fresh draft, choose **Use field example**. Connect and save the request, approve a demo handoff and select **Keep working in the browser**.

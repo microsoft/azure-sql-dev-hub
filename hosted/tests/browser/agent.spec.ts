@@ -399,3 +399,58 @@ test("review both sides of the model before merge and preserve two independent a
   expect(saved["model/app.json"]).toContain("Local workshop");
   expect(JSON.stringify(saved)).not.toContain("Example in trial only");
 });
+
+test("a scheduled task refresh cannot steal the review click on an open proposal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Hold only the simulated task status interval. Trigger a pending tick
+  // at the same point as a real click, before React processes the review.
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const original = window.setInterval.bind(window);
+    const cancel = window.clearInterval.bind(window);
+    const pending = new Map<number, () => void>();
+    const count = () => {
+      document.documentElement.dataset.pollCount = String(pending.size);
+    };
+    window.setInterval = ((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+      if (delay !== 1500 || typeof fn !== "function") return original(fn, delay, ...args);
+      const id = original(() => {}, 60000);
+      pending.set(id, () => fn(...args));
+      count();
+      return id;
+    }) as typeof window.setInterval;
+    window.clearInterval = ((id?: number) => {
+      if (id !== undefined && pending.delete(id)) count();
+      cancel(id);
+    }) as typeof window.clearInterval;
+    document.addEventListener(
+      "click",
+      (event) => {
+        if ((event.target as Element).closest("button")?.textContent === "Record my review")
+          for (const refresh of pending.values()) refresh();
+      },
+      true,
+    );
+  });
+  await prepare(page, "github-copilot");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-poll-count", "1");
+  await btn(page, "Simulate pull request").click();
+  await expect(dialog(page)).toContainText("Automatic task updates pause");
+  await expect(root).toHaveAttribute("data-poll-count", "0");
+  const number = page.getByLabel("GitHub pull request URL or number");
+  await number.fill("2");
+  await expect(root).toHaveAttribute("data-poll-count", "1");
+  await number.fill("1");
+  await btn(page, "Inspect pull request").click();
+  await expect(dialog(page)).toContainText("Automatic task updates pause");
+  await btn(page, "Try proposed app").click();
+  await expect(trial(page).getByText("Sketch the launch page")).toBeVisible();
+  await page.getByLabel(/I tried this version/).check();
+  await btn(page, "Record my review").click();
+  await expect(btn(page, "Simulate owner merge")).toBeEnabled();
+  await expect(root).toHaveAttribute("data-poll-count", "0");
+  await btn(page, "Refresh task").click();
+  await expect(btn(page, "Simulate owner merge")).toBeEnabled();
+  await expect(dialog(page)).toContainText("Reviewed in this workspace");
+});

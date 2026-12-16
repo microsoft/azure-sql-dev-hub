@@ -31,10 +31,12 @@ export function ProposalView({
   saved,
   op,
   request,
+  onInspect,
 }: {
   saved: Revision;
   op: AgentOperation;
   request: AgentRequest;
+  onInspect: (active: boolean) => void;
 }) {
   const { base, show, files } = useWorkspace();
   const { project, connection, run, busy } = useRemote();
@@ -62,6 +64,12 @@ export function ProposalView({
     candidate.proposal.headSha === current.headSha &&
     !current.protectedFiles.length &&
     candidate.files;
+  const inspecting = !!ready;
+  useEffect(() => {
+    if (!inspecting) return;
+    onInspect(true);
+    return () => onInspect(false);
+  }, [inspecting, onInspect]);
   const watch = useRef<ReturnType<typeof reviewTime>>();
   const reviewable = ready && !current.reviewedSha && !candidate.generated.length ? candidate : undefined;
   useEffect(() => {

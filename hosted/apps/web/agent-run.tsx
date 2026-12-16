@@ -119,6 +119,7 @@ export function AgentRun({
   const { base, show } = useWorkspace();
   const { connection, error, run, busy, project } = useRemote();
   const [consent, grant] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
   const [stop, confirmStop] = useState(false);
   const [options, setOptions] = useState<Awaited<ReturnType<typeof reconcile>>>();
   const direct = op.launchMode === "direct";
@@ -165,7 +166,10 @@ export function AgentRun({
     });
   }
   useEffect(() => {
-    if (!direct || !authorized || !unfinished(op) || !op.providerTaskId || busy || error) return;
+    // Automatic status reads share the same lock as an explicit review.
+    // Preserve the inspected candidate and give the user the next action.
+    if (inspecting || !direct || !authorized || !unfinished(op) || !op.providerTaskId || busy || error)
+      return;
     const interval = setInterval(
       () => {
         if (document.visibilityState === "visible" && navigator.onLine) refresh();
@@ -173,7 +177,7 @@ export function AgentRun({
       config.simulation ? 1500 : op.state === "idle" || op.state === "waiting_for_user" ? 60000 : 15000,
     );
     return () => clearInterval(interval);
-  }, [op, busy, error, authorized]);
+  }, [op, busy, error, authorized, inspecting]);
   return (
     <div className="stack">
       <Account intent="agent" />
@@ -223,6 +227,12 @@ export function AgentRun({
                 </>
               )}
             </p>
+            {inspecting && unfinished(op) && (
+              <p className="caption">
+                Automatic task updates pause while you inspect a pull request. Refresh for the latest task
+                status.
+              </p>
+            )}
             <div className="line">
               <button disabled={!!busy || !authorized} onClick={refresh}>
                 Refresh task
@@ -310,7 +320,9 @@ export function AgentRun({
         </section>
       )}
       {op.state === "handoff" && <Guidance op={op} request={request} saved={saved} />}
-      {op.state !== "prepared" && <ProposalView saved={saved} op={op} request={request} />}
+      {op.state !== "prepared" && (
+        <ProposalView saved={saved} op={op} request={request} onInspect={setInspecting} />
+      )}
       <hr />
       <div className="line">
         <button disabled={!!busy} onClick={() => show(null)}>
