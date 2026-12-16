@@ -39,6 +39,7 @@ export function Receipt({ observed }: { observed: Environment }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.closest("dialog")?.scrollTo(0, 0);
+    heading.current?.closest(".publish-flow")?.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
     const timer = setTimeout(
       () => setExpired(true),

@@ -136,6 +136,7 @@ export function Deployment({
   }
   useEffect(() => {
     title.current?.closest("dialog")?.scrollTo(0, 0);
+    title.current?.closest(".publish-flow")?.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
     const tick = setInterval(() => time(Date.now()), 5000);
     return () => clearInterval(tick);

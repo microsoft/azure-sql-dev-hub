@@ -495,12 +495,13 @@ export function Publish() {
   useEffect(() => {
     if (stage.current) {
       stage.current.closest("dialog")?.scrollTo(0, 0);
+      stage.current.closest(".publish-flow")?.scrollTo(0, 0);
       if (step) stage.current.focus({ preventScroll: true });
     }
   }, [step]);
   return (
     <Modal title={"Publish " + model.businessName + " task board"} close={() => show(null)} wide>
-      <div className="stack publish-flow">
+      <div className="stack publish-flow" role="region" aria-label="Publish details">
         <ProviderInfo />
         <ol className="publish-steps" ref={stage} tabIndex={-1} aria-label="Publish steps">
           {["Save to GitHub", "Deploy to Azure", "Review and deploy"].map((label, i) => (
@@ -554,11 +555,11 @@ export function Publish() {
             }}
           />
         )}
-        <div className="line">
-          <button className="push" onClick={() => show(null)}>
-            Back to workspace
-          </button>
-        </div>
+      </div>
+      <div className="line publish-return">
+        <button className="push" onClick={() => show(null)}>
+          Back to workspace
+        </button>
       </div>
     </Modal>
   );

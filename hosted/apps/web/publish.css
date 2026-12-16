@@ -170,6 +170,37 @@
 .publish-flow .repository {
   font-size: 15px;
 }
+.publish-return {
+  margin-top: 18px;
+}
+/* Signing in changes the length of the saved-project summary. On a phone
+   keep the exit in reach without covering scroll targets or focused inputs. */
+@media (max-width: 510px) and (min-height: 520px) {
+  .modal.wide[open]:has(> .publish-return) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .modal:has(> .publish-return) > .modal-head {
+    margin-bottom: 10px;
+  }
+  .modal:has(> .publish-return) > .publish-flow {
+    min-height: 0;
+    overflow: auto;
+    margin-inline: -16px;
+    padding: 6px 16px 12px;
+    scroll-padding-block: 8px;
+  }
+  .modal:has(> .publish-return) > .publish-flow > * {
+    flex-shrink: 0;
+  }
+  .publish-return {
+    border-top: 1px solid var(--line);
+    margin-top: 0;
+    padding-top: 10px;
+  }
+}
 @media (max-width: 760px) {
   .publish-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -203,6 +234,7 @@
   .owner-grid p {
     grid-column: 1;
   }
+  .publish-return button,
   .publish-flow button:not(.link) {
     min-height: 42px;
   }

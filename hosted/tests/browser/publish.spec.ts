@@ -40,6 +40,50 @@ async function readState(page: Page) {
   });
 }
 
+test("the phone exit stays under the pointer as a saved project reconnects", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await open(page);
+  await button(page, "Save to GitHub only").click();
+  await expect(dialog(page)).toContainText("Simulated private save");
+  await page.reload();
+  await button(page, "Publish").click();
+  await expect(dialog(page)).toContainText("Simulated private save");
+  const gate = Promise.withResolvers<void>();
+  await page.route(
+    "**/controls.json",
+    async (route) => {
+      await gate.promise;
+      return route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await button(page, "Connect demo account").click();
+    await expect(dialog(page)).toContainText("Waiting for GitHub");
+    const back = button(page, "Back to workspace");
+    await back.scrollIntoViewIfNeeded();
+    const before = await back.boundingBox();
+    expect(before).toBeTruthy();
+    const x = before!.x + before!.width / 2,
+      y = before!.y + before!.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    gate.resolve();
+    await expect(button(page, "Compare with GitHub")).toBeEnabled();
+    await expect(dialog(page)).toContainText("Connected as demo-owner");
+    const underPointer = await back.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), {
+      x,
+      y,
+    });
+    await page.mouse.up();
+    expect(underPointer).toBe(true);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(button(page, "Publish")).toBeEnabled();
+  } finally {
+    gate.resolve();
+  }
+});
+
 test("save privately without compute, reconnect and verify the exact revision on demand", async ({
   page,
 }) => {
