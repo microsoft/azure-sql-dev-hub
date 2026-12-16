@@ -275,3 +275,30 @@ test("rate limits, revocation, hostile redirects, invalid JSON and secret-bearin
   await assert.rejects(api.user(), isIssue("expired"));
   assert.equal(calls, 3);
 });
+
+test("accept bounded lists only on the two PR reads, never on individual pulls or mutations", async () => {
+  const path = "/repos/octo/board/pulls";
+  let response: unknown = [{ number: 2 }];
+  const api = new GitHub(simulatedGrant(), async () => Response.json(response));
+  for (const suffix of ["", "?state=all&base=release%2Fspring", "/2/reviews?per_page=100"])
+    assert.deepEqual(await api.get(path + suffix), { items: response });
+  await assert.rejects(api.get(path + "/2"), isIssue("integrity"));
+  await assert.rejects(api.post(path, {}), isIssue("integrity"));
+  await assert.rejects(api.post(path + "/2/reviews", {}), isIssue("integrity"));
+  for (response of [Array(101).fill({}), { items: [] }, [null], ["title"]])
+    await assert.rejects(api.get(path), isIssue("integrity"));
+});
+
+test("visibility of action runs cannot authorize a workflow dispatch", async () => {
+  const { api } = simulation({
+    async intercept(_method, path, reply) {
+      if (path !== "/user/installations") return reply;
+      const data = await reply.json();
+      data.installations[0].permissions.actions = "read";
+      return Response.json(data);
+    },
+  });
+  const install = await api.installation(await api.user(), simulatedSlug);
+  assert.equal(install?.actionsRead, true);
+  assert.equal(install?.actions, false);
+});

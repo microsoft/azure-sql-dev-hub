@@ -99,6 +99,7 @@ export interface Installation {
   write: boolean;
   contents?: boolean;
   actions: boolean;
+  actionsRead?: boolean;
   tasks: boolean;
   pullRequests: boolean;
   selection: "all" | "selected";
@@ -270,6 +271,14 @@ export class GitHub {
         throw new GitHubError(issue, status, response);
       }
       const payload = await boundedJson(response);
+      // Only these two read-only PR endpoints return a top-level array.
+      // All mutation responses and individual pulls still require an object.
+      if (
+        method === "GET" &&
+        /^\/repos\/[^/?]+\/[^/?]+\/pulls(?:\/[1-9][0-9]{0,9}\/reviews)?(?:\?[^/]*)?$/.test(route)
+      ) {
+        return { items: list(payload) };
+      }
       if (/^\/repos\/[^/]+\/[^/]+\/actions\/runs\/[1-9][0-9]*\/approvals$/.test(route)) {
         return { reviews: list(payload) };
       }
@@ -316,6 +325,7 @@ export class GitHub {
           contents: p.contents === "write",
           write: p.contents === "write" && p.workflows === "write",
           actions: p.actions === "write",
+          actionsRead: visible("actions"),
           pullRequests: visible("pull_requests"),
           tasks: p.agent_tasks === "write",
           selection: app.repository_selection,
