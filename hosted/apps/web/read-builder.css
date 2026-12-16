@@ -1,0 +1,57 @@
+.query-builder {
+  gap: 12px;
+}
+.query-options,
+.read-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.query-options > .stack {
+  container-type: inline-size;
+}
+.query-options :is(fieldset, legend, .check, select, input, bdi, label) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.query-options fieldset {
+  margin: 0;
+}
+.read-pair {
+  gap: 8px 12px;
+}
+.read-pair .check {
+  align-items: flex-start;
+}
+.read-pair .check input {
+  flex: none;
+  margin-top: 3px;
+}
+.query-options .query-path,
+.query-options pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  font-size: 13px;
+}
+.query-options pre {
+  color: var(--ink);
+  background: var(--plane);
+  padding: 12px;
+  border-radius: 6px;
+  max-height: 320px;
+}
+@media (max-width: 780px) {
+  .query-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+@container (max-width:365px) {
+  .read-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

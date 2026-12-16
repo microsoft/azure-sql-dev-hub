@@ -1,3 +1,4 @@
+import { parseRead, readPage, type PageInfo, type Row } from "./reads.ts";
 import type { AppModel, Files } from "../contracts/index.ts";
 
 export const endpoints = {
@@ -16,9 +17,20 @@ export const examples = [
   "Cold start",
 ] as const;
 export type Example = (typeof examples)[number];
-type Row = Record<string, string | number | null>;
 
-export function request(files: Files, model: AppModel, endpoint: Endpoint, query: string, outcome: Example) {
+export type SampleResponse =
+  | { status: 200; body: { value: Row[] }; page: PageInfo }
+  | { status: 201; body: { value: Row[] }; page?: never }
+  | { status: 400 | 401 | 403 | 409 | 503; body: { error: string }; page?: never };
+
+export function request(
+  files: Files,
+  model: AppModel,
+  endpoint: Endpoint,
+  query: string,
+  outcome: Example,
+  page = 1,
+): SampleResponse {
   const errors = {
     "Not signed in": [401, "Sign in to the app."],
     Forbidden: [403, "This account cannot change the board."],
@@ -26,10 +38,10 @@ export function request(files: Files, model: AppModel, endpoint: Endpoint, query
     Validation: [400, "Check the task fields."],
     "Cold start": [503, "Waking the database. Try again shortly."],
   } as const;
-  function invalid() {
+  function invalid(): SampleResponse {
     return {
       status: 400,
-      body: { error: "Use a listed endpoint, a simple equality filter, $first, $select or $orderby." },
+      body: { error: "Use /api/task-commands without query options for the write example." },
     };
   }
   // The pinned DAB POST returns a successful HTTP status for procedure
@@ -45,39 +57,8 @@ export function request(files: Files, model: AppModel, endpoint: Endpoint, query
   }
   if (endpoint === "task-commands")
     return { status: 201, body: { value: [{ code: "applied", id: 1, version: 2 }] } };
-  if (!query.startsWith("/api/" + endpoint) || query.length > 512 || query.includes("#")) return invalid();
-  const url = new URL(query, "https://preview.invalid");
-  if (url.pathname !== "/api/" + endpoint || url.origin !== "https://preview.invalid") return invalid();
-  const sample = JSON.parse(files["dab/ui/src/data/seed.json"]);
-  let rows: Row[] = sample[endpoint];
-  if (endpoint === "tasks")
-    rows = rows.map((t) => ({ ...t, ...Object.fromEntries(model.fields.map((f) => [f.id, null])) }));
-  const keys = Object.keys(rows[0]);
-  const params = url.searchParams;
-  for (const key of params.keys())
-    if (!["$first", "$filter", "$orderby", "$select"].includes(key) || params.getAll(key).length !== 1)
-      return invalid();
-  if (params.has("$filter")) {
-    const filter = /^(\w+) eq (?:'([^']*)'|(\d+)|(null))$/.exec(params.get("$filter")!);
-    if (!filter || !keys.includes(filter[1])) return invalid();
-    const value = filter[4] ? null : filter[3] ? Number(filter[3]) : filter[2];
-    rows = rows.filter((row) => row[filter[1]] === value);
-  }
-  if (params.has("$orderby")) {
-    const order = /^(\w+)(?: (asc|desc))?$/.exec(params.get("$orderby")!);
-    if (!order || !keys.includes(order[1])) return invalid();
-    rows.sort(
-      (a, b) =>
-        String(a[order[1]] ?? "").localeCompare(String(b[order[1]] ?? ""), "en", { numeric: true }) *
-        (order[2] === "desc" ? -1 : 1),
-    );
-  }
-  const selection = params.has("$select") ? params.get("$select")!.split(",") : keys;
-  const first = Number(params.get("$first") ?? 100);
-  if (!Number.isInteger(first) || first < 1 || first > 100 || selection.some((k) => !keys.includes(k)))
-    return invalid();
-  return {
-    status: 200,
-    body: { value: rows.slice(0, first).map((row) => Object.fromEntries(selection.map((k) => [k, row[k]]))) },
-  };
+  const plan = parseRead(model, endpoint, query);
+  if ("error" in plan) return { status: 400, body: plan };
+  const { value, info } = readPage(files, model, endpoint, plan, page);
+  return { status: 200, body: { value }, page: info };
 }

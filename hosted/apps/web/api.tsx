@@ -10,6 +10,9 @@ import {
 
 import { columnQuery } from "./field-source.ts";
 import { activityLimit } from "../../packages/preview-data/activity.ts";
+import { ReadBuilder } from "./read-builder.tsx";
+import { queryLimit } from "../../packages/preview-data/reads.ts";
+import { note } from "./diagnostics.ts";
 import { CommandDemo } from "./command-demo.tsx";
 import "./api.css";
 
@@ -79,7 +82,8 @@ function ActivityPanel({ inspect }: { inspect: (entity: Endpoint, state: Example
 
 export function Api({ initial, column }: { initial: Endpoint; column?: string }) {
   const { model, files, modelError, code, show } = useWorkspace();
-  const [trying, setTrying] = useState(false);
+  const [trying, setTrying] = useState<"write" | "read">();
+  const [page, setPage] = useState(1);
   const [entity, setEntity] = useState<Endpoint>(initial);
   const [query, setQuery] = useState(
     () =>
@@ -89,6 +93,7 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
   const [outcome, setOutcome] = useState<Example>("Success");
   const panel = useRef<HTMLHeadingElement>(null);
   function select(key: Endpoint, kind: Example = "Success", field?: string) {
+    setPage(1);
     setEntity(key);
     setQuery((field && key !== "task-commands" ? columnQuery(model, key, field) : undefined) ?? example(key));
     setOutcome(kind);
@@ -97,7 +102,18 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
   const sql = entity === "task-commands" ? "db/generated/task-command.sql" : "db/generated/views.sql";
   const sqlObject = endpoints[entity][1];
   const sqlLine = files[sql].split("\n").findIndex((line) => line.includes(sqlObject)) + 1;
-  const response = request(files, model, entity, query, outcome);
+  const response = request(files, model, entity, query, outcome, page);
+  const range = response.page;
+  function changeQuery(path: string) {
+    setQuery(path);
+    setPage(1);
+    setOutcome("Success");
+  }
+  function turn(next: number) {
+    if (!range || next === range.number || next < 1 || next > range.pages) return;
+    setPage(next);
+    note("samplePage", "pass");
+  }
   return (
     <div className="two api-page">
       <section className="content stack pad">
@@ -129,7 +145,7 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
                       <code>{endpoints[key][1]}</code>
                       <p className="caption">
                         {endpoints[key][0]} · App owner ·{" "}
-                        {key === "task-commands" ? "Create, update, delete" : "Read"}
+                        {key === "task-commands" ? "Create, update, delete" : "Read, filter, sort, page"}
                       </p>
                     </div>
                   </th>
@@ -138,7 +154,7 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
                     <code>{endpoints[key][1]}</code>
                   </td>
                   <td>App owner</td>
-                  <td>{key === "task-commands" ? "Create, update, delete" : "Read"}</td>
+                  <td>{key === "task-commands" ? "Create, update, delete" : "Read, filter, sort, page"}</td>
                 </tr>
               ))}
             </tbody>
@@ -152,7 +168,10 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
               <button
                 className="link"
                 aria-haspopup="dialog"
-                onClick={() => setTrying(true)}
+                onClick={(event) => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  setTrying("write");
+                }}
                 disabled={modelError}
               >
                 Try a write
@@ -198,22 +217,51 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
           <input
             className="mono"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            maxLength={512}
+            onChange={(e) => changeQuery(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={queryLimit}
             readOnly={entity === "task-commands"}
           />
         </label>
+        {entity !== "task-commands" &&
+          (modelError ? (
+            <p className="warning">Repair the model to build a query with the current fields.</p>
+          ) : (
+            <button
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                setTrying("read");
+              }}
+            >
+              Build a sample query
+            </button>
+          ))}
         {entity === "task-commands" &&
           (modelError ? (
             <p className="warning">Repair the model before trying a write.</p>
           ) : (
-            <button aria-haspopup="dialog" onClick={() => setTrying(true)}>
+            <button
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                setTrying("write");
+              }}
+            >
               Build a sample command
             </button>
           ))}
         <div className="pills">
           {examples.map((name) => (
-            <button key={name} aria-pressed={outcome === name} onClick={() => setOutcome(name)}>
+            <button
+              key={name}
+              aria-pressed={outcome === name}
+              onClick={() => {
+                setOutcome(name);
+                setPage(1);
+              }}
+            >
               {name}
             </button>
           ))}
@@ -221,8 +269,50 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
         <div aria-live="polite">
           <strong>{response.status}</strong> ·{" "}
           {outcome === "Success" && entity !== "task-commands" ? "Sample query" : "Simulated response"}
+          {range && (
+            <span>
+              {range.total
+                ? " · Rows " + range.from + "–" + range.to + " of " + range.total
+                : " · No matching rows"}
+            </span>
+          )}
         </div>
-        <pre className="response" tabIndex={0} aria-label="Response">
+        {range && range.pages > 1 && (
+          <nav className="sample-pages line" aria-label="Sample response pages">
+            <button
+              aria-label="Previous sample page"
+              aria-disabled={range.number === 1}
+              aria-controls="sample-response"
+              onClick={() => turn(range.number - 1)}
+            >
+              Previous
+            </button>
+            <span>
+              Page {range.number} of {range.pages}
+            </span>
+            <button
+              aria-label="Next sample page"
+              aria-disabled={range.number === range.pages}
+              aria-controls="sample-response"
+              onClick={() => turn(range.number + 1)}
+            >
+              Next
+            </button>
+          </nav>
+        )}
+        {range?.nullableSort && (
+          <p className="warning">
+            Sorting by a field that can be empty may skip rows between DAB pages. Order by ID for complete
+            server pages.
+          </p>
+        )}
+        <pre
+          id="sample-response"
+          className="response"
+          key={query + " " + page + " " + outcome}
+          tabIndex={0}
+          aria-label="Response"
+        >
           {JSON.stringify(response.body, null, 2)}
         </pre>
         {entity === "task-commands" && response.status === 201 && (
@@ -235,8 +325,9 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
           </p>
         )}
         <p className="caption">
-          Examples stay in your browser. Status codes illustrate client states. DAB can return a command error
-          inside a successful HTTP response.
+          {entity === "task-commands"
+            ? "Examples stay in your browser. DAB can return a command error inside a successful HTTP response."
+            : "Examples stay in your browser. Sample pages use the starter rows. A deployed API can return a continuation link."}
         </p>
         <button className="link" onClick={() => code(sql, sqlLine)}>
           View SQL for {sqlObject}
@@ -245,7 +336,18 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
           Ask an agent about this API
         </button>
       </aside>
-      {trying && <CommandDemo close={() => setTrying(false)} />}
+      {trying === "write" && <CommandDemo close={() => setTrying(undefined)} />}
+      {trying === "read" && entity !== "task-commands" && (
+        <ReadBuilder
+          table={entity}
+          query={query}
+          close={() => setTrying(undefined)}
+          apply={(path) => {
+            changeQuery(path);
+            setTrying(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

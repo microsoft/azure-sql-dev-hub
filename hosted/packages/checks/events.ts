@@ -66,6 +66,8 @@ const actions = [
   "fieldSource",
   "fieldQuery",
   "sampleCommand",
+  "sampleQuery",
+  "samplePage",
   "sampleCheck",
   "fieldImpact",
   "fieldDisplay",
