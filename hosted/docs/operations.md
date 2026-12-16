@@ -32,6 +32,12 @@ The browser checks before launch and sensitive actions. A read failure, redirect
 3. Check whether the recovery administrator is in control of SQL. Escalate any mismatch to the subscription owner immediately. Removing the deployment role alone does not transfer database ownership. Keep the runtime identity and database until the owner has confirmed the intended disposition.
 4. Repair the underlying cause, validate a clean build and recheck the interrupted state before unpausing. Rehearse recovery from a fresh profile. Use a fresh reviewed plan for a new deployment. Do not rerun a deployment job or silently restore an older database.
 
+## Inspect recent activity
+
+Open **Diagnostics** in the board or **Inspect recent events** in a project brief. Read the public build and simulation status. Use **Problems** to isolate failures, blocks and conflicts, or filter by area. Expand a step for the outcome code, timing and suggested follow-up. Use **Older events** for context, then look for a later recovery in **All steps**. **Refresh events** rereads this tab's memory. It does not poll GitHub or Azure.
+
+This list is a snapshot, newest first. An old problem can remain after a successful retry. Reloading the page clears the history. Download diagnostics before reloading if you need to keep it. The report includes the most recent 100 events across all areas even if you filtered the view. Viewing, filtering and downloading require no usage opt-in. Review the file before sharing it privately with support.
+
 ## What is recorded
 
 | Channel | Contents and limits |

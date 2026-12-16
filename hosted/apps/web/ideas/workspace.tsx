@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { config } from "../../config.ts";
 import { choice } from "../../../packages/ideas/brief.ts";
+import { BriefEvents } from "../recent-events.tsx";
 import { shareMetrics, sharingMetrics, supportFile } from "../diagnostics.ts";
 import type { BriefBook } from "./record.ts";
 import { type BriefSession, type Callback, useBrief } from "./useBrief.ts";
@@ -228,6 +229,7 @@ function Tools({ s }: { s: BriefSession }) {
           </label>
         )}
         <button onClick={() => supportFile("brief")}>Download diagnostics</button>
+        <BriefEvents />
         {s.record && !s.volatile && (
           <details>
             <summary>Remove local copy</summary>

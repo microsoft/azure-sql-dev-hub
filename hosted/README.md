@@ -28,7 +28,7 @@ Use `npx playwright install chromium firefox webkit`, `npm run build` and `npm r
 
 For a deployable package, isolated API checks and cutover instructions, follow the [hosting guide](docs/hosting.md).
 
-The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
+The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. In **Diagnostics**, choose **Problems** and expand a step for help. You can [inspect recent activity](docs/operations.md#inspect-recent-activity) and download the full local report without enabling usage reporting.
 
 ### Follow a board change through the API
 

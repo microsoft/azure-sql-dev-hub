@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Modal, tabs, useWorkspace, type DialogName } from "./workspace.tsx";
 import { config } from "../config.ts";
-import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
+import { RecentEvents } from "./recent-events.tsx";
+import { shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
 import { Drafts, NewDraft } from "./drafts.tsx";
 import { Examples } from "./examples.tsx";
 import { RestoreProject } from "./restore.tsx";
@@ -104,16 +105,10 @@ export function Dialogs({ name }: { name: DialogName }) {
           ) : (
             <p>Usage reporting is off in this build.</p>
           )}
-          <pre className="response" tabIndex={0}>
-            {diagnostics
-              .records()
-              .slice(-12)
-              .map((e) => e.action + " · " + e.result + " · " + e.cause + " · " + e.durationMs + " ms")
-              .join("\n")}
-          </pre>
           <button className="primary" onClick={() => supportFile()}>
             Download diagnostics
           </button>
+          <RecentEvents key={String(consent)} />
         </div>
       </Modal>
     );
