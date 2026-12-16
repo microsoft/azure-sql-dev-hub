@@ -30,8 +30,8 @@ function ActivityPanel({ inspect }: { inspect: (entity: Endpoint, state: Example
         </button>
       </div>
       <p className="caption">
-        Each sample refresh represents three reads. Status codes illustrate the client result without calling
-        a server.
+        Each sample refresh represents three reads. Write outcomes come from the sample client. This list does
+        not contact a server.
       </p>
       {preview.paused ? (
         <p>Resume the preview to see new activity.</p>
@@ -50,7 +50,7 @@ function ActivityPanel({ inspect }: { inspect: (entity: Endpoint, state: Example
                   {method} /api/{entity}
                 </code>
                 <strong className={status === 200 ? "applied" : "declined"}>
-                  {status} · {example}
+                  {method === "POST" ? "Receipt" : status} · {example}
                 </strong>
                 <button
                   className="link"
@@ -205,6 +205,15 @@ export function Api({ initial, column }: { initial: Endpoint; column?: string })
         <pre className="response" tabIndex={0} aria-label="Response">
           {JSON.stringify(response.body, null, 2)}
         </pre>
+        {entity === "task-commands" && response.status === 201 && (
+          <p className={outcome === "Success" ? "caption" : "warning"}>
+            {outcome === "Conflict"
+              ? "The task changed. Read the latest version before retrying."
+              : outcome === "Validation"
+                ? "Check the task fields. No change was applied."
+                : "The command was applied or returned its earlier receipt."}
+          </p>
+        )}
         <p className="caption">
           Examples stay in your browser. Status codes illustrate client states. DAB can return a command error
           inside a successful HTTP response.

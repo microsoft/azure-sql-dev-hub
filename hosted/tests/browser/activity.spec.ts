@@ -49,7 +49,7 @@ test("follow a preview save to its equivalent reads, review the seed example and
     "GET /api/projects",
   ]);
   await expect(panel(page)).not.toContainText("sentinel");
-  await expect(events(page).nth(3)).toContainText("200 · Success");
+  await expect(events(page).nth(3)).toContainText("Receipt · Success");
   const write = panel(page).getByRole("button", { name: /Show example for POST/ });
   await write.focus();
   await write.press("Enter");
@@ -97,9 +97,14 @@ test("a stale fixture edit shows a conflict without claiming a successful sample
   await app.getByRole("button", { name: "Close", exact: true }).click();
   await tab(page, "API");
   await expect(events(page)).toHaveCount(4);
-  await expect(events(page).first()).toContainText("409 · Conflict");
+  await expect(events(page).first()).toContainText("Receipt · Conflict");
   await events(page).first().getByRole("button").click();
-  await expect(page.locator(".response")).toContainText("task changed");
+  await expect(page.locator(".response")).toContainText("version_conflict");
+  await expect(page.locator(".api-page .inspector")).toContainText("201 · Simulated response");
+  await expect(page.locator(".api-page .inspector")).toContainText("The task changed");
+  await button(page, "Validation").click();
+  await expect(page.locator(".response")).toContainText("invalid_request");
+  await expect(page.locator(".api-page .inspector")).toContainText("201 · Simulated response");
   await tab(page, "Changes");
   await expect(page.getByText(/0 changes to sample rows/)).toBeVisible();
   await tab(page, "Design");

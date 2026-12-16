@@ -84,7 +84,7 @@ export function filterTasks(tasks: Task[], filters: Filters, today = dateOnly())
     .sort((a, b) => (a.dueDate || "z").localeCompare(b.dueDate || "z") || a.id - b.id);
 }
 
-export function emptyTask(projectId: number) {
+export function emptyTask(projectId: number, schema: readonly Field[] = fields) {
   return Object.assign(
     {
       id: 0,
@@ -96,7 +96,7 @@ export function emptyTask(projectId: number) {
       memberId: null,
       dueDate: null,
     },
-    Object.fromEntries(fields.map((f) => [f.id, null])),
+    Object.fromEntries(schema.map((f) => [f.id, null])),
   ) as Task;
 }
 
@@ -116,18 +116,21 @@ export function validField(kind: Field["kind"], value: Value) {
   }
 }
 
-export function validTask(task: Task, board: Board) {
+export function validTask(task: Task, board: Board, schema: readonly Field[] = fields) {
+  const known = emptyTask(1, schema);
   return (
     typeof task.title === "string" &&
     task.title.trim().length > 0 &&
     task.title.length <= 120 &&
+    typeof task.status === "string" &&
     Object.hasOwn(stages, task.status) &&
+    typeof task.priority === "string" &&
     Object.hasOwn(priorities, task.priority) &&
     board.projects.some((p) => p.id === task.projectId) &&
     (task.memberId === null || board.members.some((m) => m.id === task.memberId)) &&
     (task.dueDate === null || validDate(task.dueDate)) &&
-    fields.every((f) => validField(f.kind, task[f.id])) &&
-    Object.keys(task).every((key) => Object.hasOwn(emptyTask(1), key))
+    schema.every((f) => validField(f.kind, task[f.id])) &&
+    Object.keys(task).every((key) => Object.hasOwn(known, key))
   );
 }
 

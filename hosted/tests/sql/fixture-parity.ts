@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import {
+  command,
+  emptyTask,
+  type Command,
+  type Field,
+  type Receipt,
+} from "../../templates/task-board/react-dab/dab/ui/src/data/board.ts";
+import { fixture, sample } from "../../templates/task-board/react-dab/dab/ui/src/data/fixture.ts";
+import { deployed } from "../../templates/task-board/react-dab/dab/ui/src/data/runtime.ts";
+
+// Exercise one disposable task after the upgrade test has advanced the SQL
+// identity. Match IDs for this comparison only. Never infer the next ID in an app.
+export async function compareCommands(
+  origin: string,
+  principal: Record<string, string>,
+  schema: Field[],
+  nextId: number,
+) {
+  const state = sample();
+  state.nextId = nextId;
+  const local = fixture(state, undefined, schema);
+  let status = 0;
+  let wire: unknown;
+  const remote = deployed(async (path, init) => {
+    assert.equal(path, "/api/task-commands");
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("X-Board-Command"), "1");
+    for (const [name, value] of Object.entries({ ...principal, origin })) headers.set(name, value);
+    const response = await fetch(origin + path, { ...init, headers });
+    status = response.status;
+    wire = await response.clone().json();
+    return response;
+  });
+  async function current() {
+    return (await local.read()).tasks.find((item) => item.id === nextId);
+  }
+  async function compare(change: Command, code: Receipt["code"]) {
+    const expected = await local.write(change);
+    assert.equal(expected.code, code);
+    status = 0;
+    wire = undefined;
+    const actual = await remote.write(change);
+    assert.equal(status, 201, "inspect the command receipt even for an HTTP success");
+    assert.deepEqual((wire as { value: unknown }).value, [expected]);
+    assert.deepEqual(actual, expected);
+    const get = await fetch(origin + "/api/tasks?$filter=id%20eq%20" + nextId, { headers: principal });
+    assert.equal(get.status, 200);
+    const row = await current();
+    assert.deepEqual((await get.json()).value, row ? [row] : []);
+  }
+  const initial = {
+    ...emptyTask(1, schema),
+    title: "New row · 🌱",
+    customerRef: "Référence",
+    renewal: "2028-02-29",
+    approved: false,
+    score: 0,
+  };
+  const create = command(initial);
+  await compare(create, "applied");
+  await compare({ ...create, requestId: create.requestId.toUpperCase() }, "applied");
+  await compare({ ...create, payload: create.payload + " " }, "request_id_conflict");
+  await compare({ ...create, payload: "{}" }, "invalid_request");
+  const created = (await current())!;
+  assert.equal(created.id, nextId);
+  const update = command({ ...created, title: "Review", approved: true, score: -2147483648 });
+  for (const patch of [
+    { status: undefined },
+    { priority: undefined },
+    { version: 0 },
+    { dueDate: "2027-02-29" },
+    { score: 2147483648 },
+    { approved: "true" },
+    { memberId: 500 },
+  ]) {
+    await compare({ ...update, payload: JSON.stringify({ ...created, ...patch }) }, "invalid_request");
+  }
+  await compare(update, "applied");
+  await compare(update, "applied");
+  await compare({ ...update, requestId: randomUUID() }, "version_conflict");
+  const newer = (await current())!;
+  const older = Object.fromEntries(
+    Object.entries(newer).filter(([key]) => !schema.some((field) => field.id === key)),
+  );
+  const fromOlder: Command = {
+    action: "update",
+    requestId: randomUUID(),
+    payload: JSON.stringify({ ...older, title: "Older UI" }),
+  };
+  await compare(fromOlder, "applied");
+  const kept = (await current())!;
+  assert.equal(kept.customerRef, "Référence");
+  assert.equal(kept.approved, true);
+  await compare(
+    command({ ...kept, customerRef: null, renewal: null, approved: null, score: null }),
+    "applied",
+  );
+  await compare(command(kept, true), "version_conflict");
+  const remove = command((await current())!, true);
+  await compare(remove, "applied");
+  await compare(remove, "applied");
+  await compare(update, "applied");
+  await compare({ ...remove, requestId: randomUUID() }, "version_conflict");
+  assert.equal(await current(), undefined);
+}

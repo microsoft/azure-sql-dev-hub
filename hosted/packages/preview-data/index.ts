@@ -32,12 +32,19 @@ export function request(files: Files, model: AppModel, endpoint: Endpoint, query
       body: { error: "Use a listed endpoint, a simple equality filter, $first, $select or $orderby." },
     };
   }
+  // The pinned DAB POST returns a successful HTTP status for procedure
+  // results including conflicts. Only the receipt describes the write.
+  if (endpoint === "task-commands" && query !== "/api/task-commands") return invalid();
+  if (endpoint === "task-commands" && (outcome === "Conflict" || outcome === "Validation")) {
+    const code = outcome === "Conflict" ? "version_conflict" : "invalid_request";
+    return { status: 201, body: { value: [{ code, id: null, version: null }] } };
+  }
   if (outcome !== "Success") {
     const [status, message] = errors[outcome];
     return { status, body: { error: message } };
   }
   if (endpoint === "task-commands")
-    return { status: 200, body: { value: [{ code: "applied", id: 1, version: 2 }] } };
+    return { status: 201, body: { value: [{ code: "applied", id: 1, version: 2 }] } };
   if (!query.startsWith("/api/" + endpoint) || query.length > 512 || query.includes("#")) return invalid();
   const url = new URL(query, "https://preview.invalid");
   if (url.pathname !== "/api/" + endpoint || url.origin !== "https://preview.invalid") return invalid();

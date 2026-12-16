@@ -69,6 +69,26 @@ test("API sample query handles sorting, projection, first and unsupported shapes
     assert.equal(q(params).status, 400);
 });
 
+test("task commands distinguish HTTP results from procedure receipts", () => {
+  const files = starter();
+  const send = (outcome: Parameters<typeof request>[4]) =>
+    request(files, getModel(files), "task-commands", "/api/task-commands", outcome);
+  for (const [example, code] of [
+    ["Success", "applied"],
+    ["Conflict", "version_conflict"],
+    ["Validation", "invalid_request"],
+  ] as const) {
+    const response = send(example);
+    assert.equal(response.status, 201);
+    assert.deepEqual(response.body, {
+      value: [{ code, id: code === "applied" ? 1 : null, version: code === "applied" ? 2 : null }],
+    });
+  }
+  assert.equal(send("Not signed in").status, 401);
+  assert.equal(send("Forbidden").status, 403);
+  assert.equal(send("Cold start").status, 503);
+});
+
 test("distinct HTTPS hosts, explicit isolation and local-only simulation", () => {
   assert.throws(() => settings("", { PREVIEW_ORIGIN: "http://127.0.0.1:4173" }));
   assert.throws(() => settings("", { WORKSPACE_ORIGIN: "http://workspace.example" }));

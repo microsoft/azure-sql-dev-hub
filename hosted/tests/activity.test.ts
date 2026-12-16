@@ -24,15 +24,16 @@ test("observe the sample client with the existing protocol, including replay, st
   const applied = await client.write(input);
   assert.equal(applied.code, "applied");
   assert.deepEqual(await client.write(input), applied);
-  assert.equal((await client.write({ ...input, payload: "{}" })).code, "request_id_conflict");
+  assert.equal((await client.write({ ...input, payload: input.payload + " " })).code, "request_id_conflict");
+  assert.equal((await client.write({ ...input, payload: "{}" })).code, "invalid_request");
   assert.equal((await client.write(command(update))).code, "version_conflict");
   assert.equal((await client.write({ ...input, requestId: "invalid" })).code, "invalid_request");
   assert.deepEqual(
     messages.map((m) => m.status),
-    [200, 200, 200, 200, 200, 409, 409, 400],
+    [200, 200, 200, 200, 200, 409, 400, 409, 400],
   );
   for (const m of messages) assert.ok(is("PreviewMessage", m));
-  assert.equal(messages.filter((m) => m.method === "POST").length, 5);
+  assert.equal(messages.filter((m) => m.method === "POST").length, 6);
   assert.doesNotMatch(JSON.stringify(messages), /title|Never|requestId|payload|version|token|subject/i);
   assert.ok(!JSON.stringify(messages).includes(input.requestId));
   assert.equal((await client.read()).tasks[0].title, update.title);

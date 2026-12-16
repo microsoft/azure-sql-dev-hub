@@ -49,6 +49,79 @@ test("fixture creates, moves, replays and rejects stale or changed requests", as
   assert.equal((await api.read()).tasks.length, 30);
 });
 
+test("sample updates keep omitted fields, clear nulls and report the same receipt only for an identical retry", async () => {
+  const extras = [{ id: "legacyRef", label: "Reference", kind: "shortText", card: true }] as const;
+  const touched: number[] = [];
+  const api = fixture(undefined, (id) => touched.push(id), extras);
+  const first = (await api.read()).tasks[0];
+  assert.equal(first.legacyRef, null);
+  const save = command({ ...first, legacyRef: "Value" });
+  const receipt = await api.write(save);
+  assert.equal(receipt.code, "applied");
+  assert.equal(receipt.version, 2);
+  receipt.version = 9;
+  const again = await api.write({ ...save, requestId: save.requestId.toUpperCase() });
+  assert.equal(again.version, 2);
+  assert.equal((await api.write({ ...save, payload: save.payload + " " })).code, "request_id_conflict");
+  const current = (await api.read()).tasks[0];
+  const { legacyRef, ...older } = current;
+  assert.equal(legacyRef, "Value");
+  const edit = command({ ...current, title: "From an earlier app" });
+  const old = { ...edit, payload: JSON.stringify({ ...older, title: "From an earlier app" }) };
+  assert.equal((await api.write(old)).code, "applied");
+  assert.equal((await api.write(edit)).code, "request_id_conflict");
+  const after = (await api.read()).tasks[0];
+  assert.equal(after.title, "From an earlier app");
+  assert.equal(after.legacyRef, "Value");
+  assert.equal((await api.write(command(current))).code, "version_conflict");
+  assert.equal((await api.write(command({ ...after, legacyRef: null }))).code, "applied");
+  assert.equal((await api.read()).tasks[0].legacyRef, null);
+  assert.deepEqual(touched, [1, 1, 1]);
+});
+
+test("sample rejects invalid typed writes before checking version or replay and leaves the rows alone", async () => {
+  const api = fixture();
+  const before = await api.read();
+  const first = before.tasks[0];
+  const update = command(first);
+  for (const patch of [
+    { status: undefined },
+    { priority: undefined },
+    { projectId: undefined },
+    { status: ["todo"] },
+    { priority: ["normal"] },
+    { id: 2147483648 },
+    { version: -2 },
+    { version: 2, title: "" },
+    { memberId: 0 },
+    { dueDate: "2027-02-29" },
+    { other: true },
+  ]) {
+    assert.equal(
+      (await api.write({ ...update, payload: JSON.stringify({ ...first, ...patch }) })).code,
+      "invalid_request",
+    );
+  }
+  const create = command({ ...emptyTask(1), title: "New" });
+  for (const patch of [{ priority: undefined }, { status: undefined }, { id: null }, { version: 1 }]) {
+    const payload = JSON.stringify({ ...JSON.parse(create.payload), ...patch });
+    assert.equal((await api.write({ ...create, payload })).code, "invalid_request");
+  }
+  assert.equal(
+    (
+      await api.write({
+        ...update,
+        action: "delete",
+        payload: JSON.stringify({ id: first.id, version: 1, other: true }),
+      })
+    ).code,
+    "invalid_request",
+  );
+  assert.deepEqual(await api.read(), before);
+  assert.equal((await api.write(update)).code, "applied");
+  assert.equal((await api.write({ ...update, payload: "{}" })).code, "invalid_request");
+});
+
 test("cold reads retry for at most 90 seconds and stop on denial or exhaustion", async () => {
   let time = 0,
     wakes = 0,

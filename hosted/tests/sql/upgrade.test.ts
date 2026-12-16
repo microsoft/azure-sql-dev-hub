@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { compareCommands } from "./fixture-parity.ts";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -151,6 +152,10 @@ test(
         { ...changes, reference: "REF 5", inventoryTag: "TAG 2" },
         join(template, ".artifacts/dab"),
         async (origin, principal) => {
+          const identity = await db
+            .request()
+            .query("SELECT CONVERT(int, IDENT_CURRENT('dbo.Tasks')) + 1 AS nextId");
+          await compareCommands(origin, principal, getModel(all).fields, identity.recordset[0].nextId);
           // Exceed the DAB page size. Real nextLink handling must work while a
           // previous UI release reads views with newer nullable columns.
           await db.request().query(`

@@ -30,4 +30,8 @@ export const previousStarters: Readonly<Record<string, { source: string; workflo
     source: "sha256:4e310c11f79894bc75ae822c3af4c7be280248756f96683b2d4f7c7bc1cf5319",
     workflow: "b57517eabeb2fbcfccd578e45db53848325687cd",
   },
+  b7b2a8ed5a7ed78b6df491713ffccc0cec19f1f4: {
+    source: "sha256:49119b6227d8e99ce1dd93597d7600528884029f785dfb2faba9a2a86c77b128",
+    workflow: "c0f7c38623cff7f0ab64ac2c21d3d3d769ddbe8f",
+  },
 };
