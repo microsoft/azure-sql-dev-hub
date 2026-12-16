@@ -3,6 +3,7 @@
 import type { Files } from "../../packages/contracts/index.ts";
 import { checkTypes, type UiLibrary, type Findings } from "../../packages/compiler/typecheck.ts";
 import { ts, libFileMap } from "monaco-editor/esm/vs/language/typescript/ts.worker.js";
+import { localDefinition, type Lookup } from "../../packages/compiler/definition.ts";
 import { inspectBinding } from "../../packages/compiler/bindings.ts";
 import type { Slot } from "./bridge.ts";
 
@@ -10,6 +11,16 @@ export interface Inspect {
   id: number;
   entries: { slot: Slot; text: string }[];
 }
+if (self.name === "board-definition") {
+  self.onmessage = ({ data }: MessageEvent<Lookup>) => {
+    try {
+      self.postMessage({ target: localDefinition(ts.typescript, data) });
+    } catch {
+      self.postMessage({ failure: "unavailable" });
+    }
+  };
+}
+
 if (self.name === "board-bindings") {
   self.onmessage = ({ data }: { data: Inspect }) => {
     const { id, entries } = data;

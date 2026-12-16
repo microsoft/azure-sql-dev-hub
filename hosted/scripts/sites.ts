@@ -61,6 +61,8 @@ export async function compileSites(
   writeFileSync(target + "/web/starter.json", starter);
   writeFileSync(target + "/web/controls.json", JSON.stringify(controls(hash, config.build, paused)));
   copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", target + "/web/esbuild.wasm");
+  copyText("node_modules/prettier/LICENSE", target + "/web/formatter-license.txt");
+  copyText("node_modules/prettier/THIRD-PARTY-NOTICES.md", target + "/web/formatter-notices.txt");
   const vendor = "node_modules/monaco-editor/esm/vs";
   const board = await precompile(files);
   const declarations = canonical(uiLibrary(files));
@@ -82,6 +84,7 @@ export async function compileSites(
       ...common,
       entryPoints: {
         compile: "apps/web/compile.worker.ts",
+        format: "apps/web/format.worker.ts",
         restore: "apps/web/restore.worker.ts",
         typescript: "apps/web/typescript.worker.ts",
         editor: vendor + "/editor/editor.worker.js",

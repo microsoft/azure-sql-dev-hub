@@ -28,7 +28,7 @@ ts.typescriptDefaults.setCompilerOptions({
 ts.typescriptDefaults.setDiagnosticsOptions({ noSemanticValidation: true, noSyntaxValidation: false });
 monaco.json.jsonDefaults.setDiagnosticsOptions({ validate: true, enableSchemaRequest: false });
 
-export default function Monaco() {
+export default function Monaco({ cursor }: { cursor: { current: (() => number | undefined) | undefined } }) {
   const { path, files, edit, jump } = useWorkspace();
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -58,6 +58,10 @@ export default function Monaco() {
       contextmenu: true,
     });
     editor.current = instance;
+    cursor.current = () => {
+      const position = instance.getSelection()?.getStartPosition();
+      return position ? model.getOffsetAt(position) : undefined;
+    };
     const subscription = model.onDidChangeContent(() => {
       if (!updating.current) handle.current(path, model.getValue());
     });
@@ -65,6 +69,7 @@ export default function Monaco() {
       subscription.dispose();
       instance.dispose();
       model.dispose();
+      cursor.current = undefined;
       editor.current = null;
     };
   }, [path]);

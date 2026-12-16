@@ -35,6 +35,16 @@ test(
         readFileSync(join(b.root, "web/starter.json"), "utf8"),
         canonical(json("web/starter.json")),
       );
+      for (const [name, source] of [
+        ["license", "LICENSE"],
+        ["notices", "THIRD-PARTY-NOTICES.md"],
+      ]) {
+        assert.equal(
+          readFileSync(join(b.root, "web/formatter-" + name + ".txt"), "utf8"),
+          readFileSync("node_modules/prettier/" + source, "utf8").replace(/\r\n?/g, "\n"),
+        );
+      }
+      assert.ok(readFileSync(join(b.root, "web/workers/format.js")).length > 0);
       const types = canonical(uiLibrary(starter()));
       assert.equal(readFileSync(join(b.root, "web/ui-types.json"), "utf8"), types);
       assert.ok(Buffer.byteLength(types) < 2 * 1024 * 1024);

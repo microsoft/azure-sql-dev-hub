@@ -194,7 +194,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
       note("edit", "fail", "validation");
     }
   }
-  function edit(path: string, text: string) {
+  function edit(path: string, text: string, separateUndo = false) {
     if (!editable(path)) return;
     const when = performance.now();
     if (new TextEncoder().encode(text).length > 524288 || !text.isWellFormed() || text.includes("\0")) {
@@ -210,7 +210,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
       }
     }
     if (files[path] !== text) edited(next, when);
-    replace(next, path);
+    replace(next, separateUndo ? undefined : path);
   }
   function downloadZip() {
     try {

@@ -7,6 +7,7 @@ import { TypeCheckButton } from "./types.tsx";
 import { BindingNote } from "./binding-note.tsx";
 import { useRemote } from "./remote.tsx";
 import { modelOutput } from "./find.ts";
+import { SourceTools } from "./source-tools.tsx";
 import { FileTools } from "./find-controls.tsx";
 import { editable, modelPath, uiRoot } from "../../packages/compiler/model.ts";
 import type { Files } from "../../packages/contracts/index.ts";
@@ -98,6 +99,7 @@ export function Editor() {
   const [reset, setReset] = useState(false);
   const locked = !editable(path);
   const input = useRef<HTMLTextAreaElement>(null);
+  const cursor = useRef<() => number | undefined>();
   useEffect(() => {
     const field = input.current;
     if (!plain || !field || jump?.path !== path) return;
@@ -143,6 +145,10 @@ export function Editor() {
         <button className="ghost" onClick={() => setPlain(!plain)}>
           {plain ? "Full editor" : "Text editor"}
         </button>
+        <SourceTools
+          cursor={() => (plain ? input.current?.selectionStart : cursor.current?.())}
+          review={(value) => <FileDiff path={path} base={files} files={{ [path]: value }} />}
+        />
       </div>
       {plain ? (
         <textarea
@@ -156,7 +162,7 @@ export function Editor() {
         />
       ) : (
         <Suspense fallback={<p className="pad">Loading the editor…</p>}>
-          <Monaco />
+          <Monaco cursor={cursor} />
         </Suspense>
       )}
       <div className="problems">

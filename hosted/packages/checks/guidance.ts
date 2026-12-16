@@ -84,6 +84,9 @@ export const steps = {
   quickOpen: ["preview", "Open a file by name"],
   findText: ["preview", "Open a text match"],
   copyPath: ["preview", "Copy a file path"],
+  definition: ["preview", "Find local definition"],
+  format: ["preview", "Preview formatting"],
+  formatApplied: ["preview", "Apply formatting"],
   changes: ["workspace", "Open Changes"],
   project: ["workspace", "Open Project"],
   save: ["github", "Save to GitHub"],
@@ -166,6 +169,13 @@ export function guidance(m: Metric) {
   if (cause === "policy") return "Check the current service and project restrictions with the owner.";
   if (cause === "quota" || action === "draft" || action === "previewBackup")
     return "Preserve a local download. Check browser storage and close older tabs before reloading.";
+  if (action === "definition" && cause === "unsupported")
+    return "Select a name declared in the app source. Use Find in project for text or external references.";
+  if (action === "format" && cause === "validation")
+    return "Check the file syntax before trying to format it again.";
+  if (action === "format" && cause === "capacity") return "Keep the formatted result under 512 KiB.";
+  if (action === "definition" || action === "format")
+    return "Check worker access and retry Source tools. Your source is unchanged.";
   if (action === "zipReview")
     return "Use the original downloaded ZIP. Keep a backup and check the starter version.";
   if (action === "typeCheck" || action === "proposalTypeCheck" || action === "baseTypeCheck") {

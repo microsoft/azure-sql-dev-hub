@@ -27,6 +27,9 @@ const fake = (content: string) => async (stage: string) => {
     "web/controls.json",
     "web/esbuild.wasm",
     "web/starter.json",
+    "web/formatter-license.txt",
+    "web/formatter-notices.txt",
+    "web/workers/format.js",
     "web/ui-types.json",
     "web/workers/typescript.js",
     "web/github.html",
@@ -66,7 +69,14 @@ test("build failures and unexpected assets leave every previous output readable"
       }),
       /compile failed/,
     );
-    for (const asset of ["web/ui-types.json", "web/workers/typescript.js", "api/index.js"])
+    for (const asset of [
+      "web/formatter-license.txt",
+      "web/formatter-notices.txt",
+      "web/workers/format.js",
+      "web/ui-types.json",
+      "web/workers/typescript.js",
+      "api/index.js",
+    ])
       await assert.rejects(
         buildOutputs(root, false, async (stage) => {
           await fake("broken")(stage);

@@ -66,6 +66,7 @@ try {
     points.reloadMs.push((await timings(page))("previewReady"));
     await page.close();
     assert.deepEqual(unexpected, []);
+    assert.ok(!requests.includes("/workers/format.js"), "The formatter loaded before a formatting request");
     assert.ok(!requests.includes("/esbuild.wasm"), "The visual path loaded the source compiler");
   }
   console.log(

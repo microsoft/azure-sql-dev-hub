@@ -53,7 +53,7 @@ export interface Work {
   recovery?: Files;
   navigate: (tab: Tab, api?: Endpoint) => void;
   code: (path: string, line?: number, column?: number, length?: number) => void;
-  edit: (path: string, text: string) => void;
+  edit: (path: string, text: string, separateUndo?: boolean) => void;
   operation: (op: ModelOp, key?: string) => void;
   replace: (value: Files, key?: string) => void;
   applyExample: (files: Files) => void;

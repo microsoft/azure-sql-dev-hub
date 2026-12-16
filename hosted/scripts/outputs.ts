@@ -13,12 +13,15 @@ const layout = {
       "esbuild.wasm",
       "github.html",
       "azure.html",
+      "formatter-license.txt",
+      "formatter-notices.txt",
+      "workers/format.js",
       "workers/compile.js",
       "workers/restore.js",
       "workers/typescript.js",
     ],
     generated:
-      /^(?:(?:index|github|azure)\.html|(?:starter|ui-types|controls|staticwebapp\.config)\.json|esbuild\.wasm|(?:app|azure)\.(?:js|css)(?:\.LEGAL\.txt)?|fonts\/[\w.-]+-[A-Z0-9]{8}\.ttf|chunks\/[\w.-]+-[A-Z0-9]{8}\.(?:js|css)(?:\.LEGAL\.txt)?|workers\/(?:compile|restore|css|editor|json|typescript)\.js(?:\.LEGAL\.txt)?)$/,
+      /^(?:(?:index|github|azure)\.html|(?:starter|ui-types|controls|staticwebapp\.config)\.json|esbuild\.wasm|formatter-(?:license|notices)\.txt|(?:app|azure)\.(?:js|css)(?:\.LEGAL\.txt)?|fonts\/[\w.-]+-[A-Z0-9]{8}\.ttf|chunks\/[\w.-]+-[A-Z0-9]{8}\.(?:js|css)(?:\.LEGAL\.txt)?|workers\/(?:compile|format|restore|css|editor|json|typescript)\.js(?:\.LEGAL\.txt)?)$/,
   },
   preview: {
     required: ["index.html", "staticwebapp.config.json", "boot.js", "runtime.js"],

@@ -54,6 +54,14 @@ Switch to **All text** or press Ctrl+Shift+F (Command+Shift+F on macOS) and try 
 
 Choose **Copy file path** for the project-relative path. If the clipboard is unavailable, copy the selected path yourself. For a generated file, use its link to the model or inspect fields in Data. The workspace keeps search text, source excerpts, paths and history out of diagnostics.
 
+### Follow a definition or format a file
+
+In **Code**, open `components/TaskCard.tsx`. Place the cursor on the call to `displayDate`. Choose **Source tools** → **Go to definition** or press F12 in the editor. The workspace opens `data/board.ts` and selects the definition. Use **Source tools** → **Back to TaskCard.tsx** to return. This works in both editors. Lookup searches the draft's TypeScript sources, including generated declarations. It does not search installed packages or download type libraries. Use **Find in project** for other files.
+
+For an editable TypeScript, TSX, CSS or model JSON file, choose **Source tools** → **Format file** or press Shift+Alt+F in the editor. Review the changes or expand **Full formatted file**. Choose **Keep original** or **Apply formatting**. You can undo the entire edit in one step. Changing the draft closes an old review.
+
+The browser loads Prettier on demand with a fixed set of parsers. Source stays on the device. The workspace ignores project plugins and settings, skips embedded code and rejects a formatted file larger than 512 KiB. A failed or canceled request keeps the original text. Use the buttons if your browser reserves a shortcut.
+
 ### Check the current app source
 
 Choose **Check types** in Code or **Run checks** in Project. In Project, the first row checks your edited React app. The other three checks exercise the starter's sample client. You can keep editing while types are checked. An edit cancels the old check and clears its results.
