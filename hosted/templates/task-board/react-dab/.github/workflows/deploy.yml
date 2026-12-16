@@ -33,7 +33,7 @@ jobs:
       contents: write
       actions: read
       id-token: write
-    uses: microsoft/azure-sql-dev-hub/.github/workflows/sql-app-release.yml@d30f82579dfe13c24767ae86f444a970ccf28cc8
+    uses: microsoft/azure-sql-dev-hub/.github/workflows/sql-app-release.yml@4646749b21a527108fa07e3c382d2cc45e7a9411
     with:
       publish_id: ${{ inputs.publish_id }}
       snapshot_digest: ${{ inputs.snapshot_digest }}
