@@ -22,6 +22,7 @@ import { config } from "../config.ts";
 import { taskTitle } from "./task-title.ts";
 import { taskLabels } from "./agent-run.tsx";
 import { names } from "../../packages/agent-handoff/request.ts";
+import { TypeCheckButton } from "./types.tsx";
 import { labels } from "./verification.tsx";
 import { ProjectRelease, cloudLabel } from "./project-release.tsx";
 import { cardPath } from "../../packages/compiler/model.ts";
@@ -77,13 +78,14 @@ function Card({
 }
 
 export function Project({ children }: { children?: ReactNode }) {
-  const { model, preview, download, show, navigate, code, files } = useWorkspace();
+  const { model, preview, download, show, navigate, code, files, types } = useWorkspace();
   const { project } = useRemote();
   const { saved, pending, check, task, proposal, lastProposal, environment } = project;
   const title = task && saved && taskTitle(saved);
   const [stage, setStage] = useState(2);
   const [proof, setProof] = useState<{ source: typeof files; results: boolean[] }>();
   async function checkSamples() {
+    types.run();
     const api = fixture();
     const data = await api.read();
     const c = command({ ...emptyTask(1), title: "Check task" });
@@ -284,8 +286,12 @@ export function Project({ children }: { children?: ReactNode }) {
                   Run checks
                 </button>
               </div>
+              <div className="test-row">
+                Current app source
+                <TypeCheckButton />
+              </div>
               <p className="caption">
-                Tests use the starter's sample client. They run separately from your edited UI.
+                These three checks use the starter's sample client separately from your edited UI.
               </p>
               {[
                 "Combine project, member and overdue filters",

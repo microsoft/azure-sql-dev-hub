@@ -30,6 +30,14 @@ For a deployable package, isolated API checks and cutover instructions, follow t
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
 
+### Check the current app source
+
+Choose **Check types** in Code or **Run checks** in Project. In Project, the first row checks your edited React app. The other three checks exercise the starter's sample client. You can keep editing while types are checked. An edit cancels the old check and clears its results.
+
+Try replacing `{task.title}` with `{model.unrecognizedSetting}` in `TaskCard.tsx`. The app can render with a blank title. Run the check and choose the reported error to jump to the property. Correct it and run the check again. The list shows up to 20 errors, with syntax errors first. For `{task.ticketRef}`, use **Open Data** to add a field named Ticket ref. TypeScript allows dynamic task fields, so names missing from the generated type appear as separate suggestions. The check covers direct property access and skips dynamic bracket lookups.
+
+The browser loads a fixed declaration library on demand (about 1.2 MB before compression) and checks the client with the editor's TypeScript compiler in a disposable worker. The checker has no package installer or remote import resolver. Checking sends no source. It covers the starter's client TS and TSX files, React, DOM, JSON and a small set of build environment declarations. It does not check tests, arbitrary packages or every bundler feature. Run verification against the saved revision for the full build and SQL checks.
+
 ### Keep a component selectable
 
 In **Code**, open `TaskCard.tsx` and remove `data-slot="card"` from the button. The app can still render, but **Select** can no longer identify the card. Choose **Review binding** in Code or Design to inspect the one-attribute change. **Restore binding** preserves your other edits. Switch to **Select** in Design and click a card to verify the result. **Undo** reverses the change.

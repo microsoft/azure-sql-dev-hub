@@ -78,9 +78,9 @@ export default function Monaco() {
     updating.current = false;
   }, [files, path]);
   useEffect(() => {
-    if (jump && editor.current) {
-      editor.current.setPosition({ lineNumber: jump, column: 1 });
-      editor.current.revealLineInCenter(jump);
+    if (jump?.path === path && editor.current) {
+      editor.current.setPosition({ lineNumber: jump.line, column: jump.column });
+      editor.current.revealLineInCenter(jump.line);
       editor.current.focus();
     }
   }, [path, jump]);

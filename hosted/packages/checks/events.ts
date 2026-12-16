@@ -26,6 +26,7 @@ const actions = [
   "previewRepair",
   "bindingCheck",
   "bindingRestore",
+  "typeCheck",
   "bindingCustom",
   "codespaces",
   "saved",

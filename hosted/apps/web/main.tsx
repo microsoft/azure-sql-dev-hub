@@ -20,6 +20,7 @@ import type { Files, ModelOp } from "../../packages/contracts/index.ts";
 import { available, ControlError } from "../../packages/checks/controls.ts";
 import { edits } from "../../packages/compiler/draft.ts";
 import { clearRecovery, draftWriter, loadDraft, type Draft } from "./storage.ts";
+import { useTypes } from "./useTypes.ts";
 import { useBindings } from "./useBindings.ts";
 import { usePreview } from "./usePreview.tsx";
 import { update } from "./history.ts";
@@ -44,7 +45,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const writer = useMemo(() => draftWriter(initial, setDraft), [initial]);
   const [tab, setTab] = useState<Tab>("design");
   const [path, setPath] = useState(cardPath);
-  const [jump, setJump] = useState(0);
+  const [jump, setJump] = useState<{ path: string; line: number; column: number }>();
   const [full, setFull] = useState(false);
   const [properties, setProperties] = useState(false);
   const [agentTarget, setTarget] = useState<AgentTarget | undefined>(
@@ -76,6 +77,8 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const [name, setName] = useState(model.businessName);
   const preview = usePreview(files);
   const bindings = useBindings(base, files);
+  const types = useTypes(files, modelError);
+  useEffect(() => setJump(undefined), [files]);
   const firstPreview = useRef(true);
   const firstEdit = useRef<"waiting" | "started" | "ready">("waiting");
   function edited() {
@@ -153,10 +156,10 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     setFull(false);
     note(next, "pass");
   }
-  function code(next: string, line = 0) {
+  function code(next: string, line = 0, column = 1) {
     if (Object.hasOwn(files, next)) {
       setPath(next);
-      setJump(line);
+      setJump(line > 0 ? { path: next, line, column } : undefined);
       navigate("code");
     }
   }
@@ -224,6 +227,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     modelError,
     preview,
     bindings,
+    types,
     modified,
     tab,
     path: Object.hasOwn(files, path) ? path : cardPath,

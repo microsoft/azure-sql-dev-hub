@@ -1,8 +1,9 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { diffLines } from "diff";
 import { LockKeyhole } from "lucide-react";
 import { useWorkspace, Modal } from "./workspace.tsx";
 import { components } from "./agent-context.ts";
+import { TypeCheckButton } from "./types.tsx";
 import { BindingNote } from "./binding-note.tsx";
 import { useRemote } from "./remote.tsx";
 import { editable, uiRoot } from "../../packages/compiler/model.ts";
@@ -48,16 +49,44 @@ export function FilesPane() {
   );
 }
 export function Editor() {
-  const { base, files, preview, path, navigate, edit, code, show, recovery, modified, bindings } =
-    useWorkspace();
+  const {
+    base,
+    files,
+    preview,
+    path,
+    navigate,
+    edit,
+    code,
+    show,
+    recovery,
+    modified,
+    bindings,
+    jump,
+    types,
+  } = useWorkspace();
   const { project } = useRemote();
   const original = base[path] ?? project.saved?.files[path];
-  const problem =
-    !!preview.problem ||
-    bindings.issues.some((b) => components[b.slot].path === path && !bindings.kept(b.slot));
+  const errors =
+    types.state.status === "done" ? types.state.findings.problems.filter((p) => p.file === path) : [];
+  const detached = bindings.issues.some((b) => components[b.slot].path === path && !bindings.kept(b.slot));
+  const problems = preview.problem ? 1 : errors.length + Number(detached);
   const [plain, setPlain] = useState(() => innerWidth < 760);
   const [reset, setReset] = useState(false);
   const locked = !editable(path);
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const field = input.current;
+    if (!plain || !field || jump?.path !== path) return;
+    const lines = field.value.split("\n");
+    const row = Math.min(lines.length, jump.line) - 1;
+    const column = Math.min(jump.column - 1, lines[row].length);
+    const start = lines.slice(0, row).reduce((n, s) => n + s.length + 1, 0) + column;
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(start, start);
+    const css = getComputedStyle(field);
+    field.scrollTop = Math.max(0, row * parseFloat(css.lineHeight) - field.clientHeight / 2);
+    field.scrollLeft = Math.max(0, column * parseFloat(css.fontSize) * 0.6 - field.clientWidth / 2);
+  }, [path, plain, jump]);
   return (
     <section className="source">
       <div className="editor-bar line">
@@ -92,6 +121,7 @@ export function Editor() {
       </div>
       {plain ? (
         <textarea
+          ref={input}
           className="text-editor"
           aria-label={"Source for " + path}
           value={files[path]}
@@ -106,7 +136,8 @@ export function Editor() {
       )}
       <div className="problems">
         <div className="line">
-          <h3>Problems {problem ? 1 : 0}</h3>
+          <h3>Problems {problems}</h3>
+          <TypeCheckButton />
           {preview.problem && (recovery || modified.length > 0) && (
             <button className="link repair-phone" onClick={() => show("repair")}>
               Recover source
@@ -126,11 +157,15 @@ export function Editor() {
           <p role="alert" className="error">
             {short(preview.problem.file)} {preview.problem.line || ""} {preview.problem.message}
           </p>
+        ) : errors.length ? (
+          <p className="error">
+            Line {errors[0].line} · TS{errors[0].code} · <bdi>{errors[0].message}</bdi>
+          </p>
         ) : (
           <p>
             {locked
               ? "Read-only in this workspace. Download to edit all files."
-              : "Preview checks syntax. Run the project checks for full type validation."}
+              : "Preview checks syntax. Check types to review the whole app source."}
           </p>
         )}
       </div>

@@ -598,3 +598,38 @@ textarea.text-editor {
 .problems .binding-note {
   margin-bottom: 8px;
 }
+
+.type-errors {
+  padding: 0;
+  list-style: none;
+}
+.type-errors .type-jump {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-items: flex-start;
+  text-align: left;
+  padding: 12px;
+  gap: 6px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.type-jump span {
+  max-width: 100%;
+}
+.type-jump span:first-child {
+  color: var(--link);
+  font-weight: 600;
+}
+.type-jump span + span {
+  font:
+    13px/1.5 Consolas,
+    monospace;
+}
+button.type-outcome.error {
+  color: var(--danger);
+}
+button.type-outcome {
+  flex-shrink: 0;
+}

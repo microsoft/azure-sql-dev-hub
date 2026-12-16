@@ -4,6 +4,8 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { uiLibrary } from "../../scripts/ui-library.ts";
+import { starter } from "../../scripts/starter.ts";
 import { canonical } from "../../packages/contracts/index.ts";
 import { temp } from "../temp.ts";
 import { packageHost } from "../../scripts/platform/package.ts";
@@ -33,6 +35,9 @@ test(
         readFileSync(join(b.root, "web/starter.json"), "utf8"),
         canonical(json("web/starter.json")),
       );
+      const types = canonical(uiLibrary(starter()));
+      assert.equal(readFileSync(join(b.root, "web/ui-types.json"), "utf8"), types);
+      assert.ok(Buffer.byteLength(types) < 2 * 1024 * 1024);
       assert.deepEqual(readdirSync(b.root).sort(), ["api", "manifest.json", "preview", "web"]);
       assert.deepEqual(readdirSync(join(b.root, "api")).sort(), [
         "dist",

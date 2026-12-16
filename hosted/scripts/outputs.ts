@@ -8,15 +8,17 @@ const layout = {
       "index.html",
       "controls.json",
       "starter.json",
+      "ui-types.json",
       "staticwebapp.config.json",
       "esbuild.wasm",
       "github.html",
       "azure.html",
       "workers/compile.js",
       "workers/restore.js",
+      "workers/typescript.js",
     ],
     generated:
-      /^(?:(?:index|github|azure)\.html|(?:starter|controls|staticwebapp\.config)\.json|esbuild\.wasm|(?:app|azure)\.(?:js|css)(?:\.LEGAL\.txt)?|fonts\/[\w.-]+-[A-Z0-9]{8}\.ttf|chunks\/[\w.-]+-[A-Z0-9]{8}\.(?:js|css)(?:\.LEGAL\.txt)?|workers\/(?:compile|restore|css|editor|json|typescript)\.js(?:\.LEGAL\.txt)?)$/,
+      /^(?:(?:index|github|azure)\.html|(?:starter|ui-types|controls|staticwebapp\.config)\.json|esbuild\.wasm|(?:app|azure)\.(?:js|css)(?:\.LEGAL\.txt)?|fonts\/[\w.-]+-[A-Z0-9]{8}\.ttf|chunks\/[\w.-]+-[A-Z0-9]{8}\.(?:js|css)(?:\.LEGAL\.txt)?|workers\/(?:compile|restore|css|editor|json|typescript)\.js(?:\.LEGAL\.txt)?)$/,
   },
   preview: {
     required: ["index.html", "staticwebapp.config.json", "boot.js", "runtime.js"],

@@ -191,6 +191,8 @@ test(
                 if (![web, preview].includes(url.origin) || r.method() !== "GET") return block("destination");
                 const site = url.origin === web ? "web" : "preview";
                 const file = site + (url.pathname === "/" ? "/index.html" : url.pathname);
+                if (file === "web/ui-types.json" && (url.search || url.hash || r.postData()))
+                  return block("type library request");
                 if (!files.has(file) || !types[extname(file)]) return block("asset");
                 return route.fulfill({
                   headers: json(site + "/staticwebapp.config.json").globalHeaders,
@@ -271,6 +273,12 @@ test(
               await page.getByLabel("Share these measurements").check();
               await expect.poll(() => metrics).toContain("consent");
               await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+              await button("Project").click();
+              await button("Check types").click();
+              await expect(page.getByRole("dialog")).toContainText("No type errors", { timeout: 35000 });
+              await expect.poll(() => metrics).toContain("typeCheck");
+              await button("Done").click();
+              await button("Design").click();
               // Exercise the actual packaged ZIP reader and both consented
               // outcomes. Keep the active editor and merged tree intact.
               const download = page.waitForEvent("download");

@@ -1,4 +1,5 @@
-import { canonical } from "../packages/contracts/index.ts";
+import { uiLibrary } from "./ui-library.ts";
+import { canonical, sha256 } from "../packages/contracts/index.ts";
 import { copyText } from "./platform/text.ts";
 import { build } from "esbuild";
 import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
@@ -57,6 +58,9 @@ export async function compileSites(
   copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", target + "/web/esbuild.wasm");
   const vendor = "node_modules/monaco-editor/esm/vs";
   const board = await precompile(files);
+  const declarations = canonical(uiLibrary(files));
+  writeFileSync(target + "/web/ui-types.json", declarations);
+  const libraryHash = await sha256(declarations);
   const outputs = await Promise.allSettled([
     build({
       ...common,
@@ -79,7 +83,11 @@ export async function compileSites(
         json: vendor + "/language/json/json.worker.js",
         css: vendor + "/language/css/css.worker.js",
       },
-      define: { ...define, __BOARD_PREVIEW__: JSON.stringify(board) },
+      define: {
+        ...define,
+        __BOARD_PREVIEW__: JSON.stringify(board),
+        __UI_TYPES_HASH__: JSON.stringify(libraryHash),
+      },
       outdir: target + "/web/workers",
       format: "iife",
     }),

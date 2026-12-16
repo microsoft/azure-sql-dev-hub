@@ -58,7 +58,7 @@ function Instructions() {
   );
 }
 export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => void }) {
-  const { base, files, model, download, modelError, draft, preview, show } = useWorkspace();
+  const { base, files, model, download, modelError, draft, preview, show, types } = useWorkspace();
   const { busy, connection, session, project, error, run, clear } = useRemote();
   const { pending, saved } = project;
   const [name, setName] = useState(
@@ -182,6 +182,11 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
         {(modelError || !preview.healthy) && (
           <p className="warning">
             {modelError ? "Fix the model before saving." : "Check the preview before sharing this revision."}
+          </p>
+        )}
+        {types.state.status === "done" && types.state.findings.total > 0 && (
+          <p className="warning">
+            The browser found type errors in this draft. Review them in Code before sharing or deploying.
           </p>
         )}
         {compare ? (
