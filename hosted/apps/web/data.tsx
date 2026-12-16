@@ -1,20 +1,25 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Table2 } from "lucide-react";
 import { apply, compile, fieldKinds, suggestId, type Field } from "../../packages/compiler/model.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
-import { useWorkspace } from "./workspace.tsx";
-
-import { tables, tableColumns } from "./tables.ts";
+import { note } from "./diagnostics.ts";
+import { FileDiff } from "./code.tsx";
+import { FieldDetails } from "./field-details.tsx";
+import { Modal, useWorkspace } from "./workspace.tsx";
+import { tables, tableColumns, type Table } from "./tables.ts";
 
 export type Sample = {
   projects: { id: number; name: string }[];
   members: { id: number; name: string }[];
   tasks: Record<string, string | number | null>[];
 };
-export function Data() {
+export function Data({ initial, inspect }: { initial: Table; inspect?: string }) {
   const { files, model, modelError, operation, navigate, code, toast, show } = useWorkspace();
-  const [table, setTable] = useState<keyof typeof tables>("tasks");
-  const [focus, setFocus] = useState("");
+  const [table, setTable] = useState<Table>(initial);
+  const [focus, setFocus] = useState(inspect ?? "");
+  const [details, setDetails] = useState(inspect);
+  const [review, setReview] = useState<typeof files>();
+  useEffect(() => setReview(undefined), [files]);
   const [label, setLabel] = useState("");
   const [name, setName] = useState<string | null>(null);
   const [kind, setKind] = useState<Field["kind"]>("shortText");
@@ -30,19 +35,31 @@ export function Data() {
     if (model.fields.length >= 12) return { error: "This starter supports up to 12 extra fields." };
     try {
       const next = apply(model, { op: "addField", field });
-      return { changes: changedPaths(files, compile(files, next)) };
+      const output = compile(files, next);
+      return { output, changes: changedPaths(files, output) };
     } catch {
       return { error: "Choose an unused label and column name. Reserved names are unavailable." };
     }
   };
-  const { changes, error } = preview();
+  const { changes, error, output } = preview();
   const sample: Sample = JSON.parse(files["dab/ui/src/data/seed.json"]);
   const columns = tableColumns(table, model);
   const selected = columns.some(([id]) => focus === id) ? focus : "";
-  const keys =
-    table === "tasks"
-      ? ["id", "title", "status", "dueDate", ...model.fields.map((f) => f.id)]
-      : ["id", "name"];
+  const keys = columns.map(([key]) => key);
+  function add() {
+    if (!changes || (review && review !== files)) return;
+    operation({ op: "addField", field });
+    setReview(undefined);
+    setLabel("");
+    setName(null);
+    setFocus(field.id);
+    toast(label.trim() + " added to Tasks.");
+  }
+  function inspectField(from: HTMLButtonElement, key: string) {
+    from.focus({ preventScroll: true });
+    setFocus(key);
+    setDetails(key);
+  }
   return (
     <div className="three data-page">
       <aside className="rail">
@@ -78,8 +95,7 @@ export function Data() {
         </div>
         <div>
           <h2 className="overline">Relationships</h2>
-          <p>Projects 1 to many Tasks</p>
-          <p>Members 1 to many Tasks</p>
+          <p>Each task has one project and an optional member.</p>
           <button className="link" onClick={() => setDiagram(!diagram)}>
             {diagram ? "Hide diagram" : "Open diagram"}
           </button>
@@ -97,16 +113,38 @@ export function Data() {
           </button>
         </div>
         {diagram && (
-          <div className="relation" role="img" aria-label="Each project and each member can have many tasks">
-            <b>Projects</b>
-            <span>1 → n</span>
+          <div className="relation" role="group" aria-label="Table relationships">
+            <button
+              aria-label="Projects · inspect task project"
+              onClick={(e) => {
+                setTable("tasks");
+                inspectField(e.currentTarget, "projectId");
+              }}
+            >
+              Projects
+            </button>
+            <span>1 → many</span>
             <b>Tasks</b>
-            <span>n ← 1</span>
-            <b>Members</b>
+            <span>many ← 0 or 1</span>
+            <button
+              aria-label="Members · inspect task member"
+              onClick={(e) => {
+                setTable("tasks");
+                inspectField(e.currentTarget, "memberId");
+              }}
+            >
+              Members
+            </button>
           </div>
         )}
-        <div className="table-wrap" tabIndex={0}>
-          <table>
+        {modelError ? (
+          <p className="warning">
+            Showing the last valid model. Repair model/app.json in Code to add fields.
+          </p>
+        ) : null}
+        <p className="caption">Choose a field to trace its app, API and SQL sources.</p>
+        <div className="table-wrap" role="region" aria-label="Table fields" tabIndex={0}>
+          <table className="field-table" aria-label={tables[table] + " fields"}>
             <thead>
               <tr>
                 <th>Field</th>
@@ -118,7 +156,18 @@ export function Data() {
             <tbody>
               {columns.map(([key, ...values]) => (
                 <tr key={key} className={model.fields.some((f) => f.id === key) ? "new-field" : ""}>
-                  <th scope="row">{model.fields.find((f) => f.id === key)?.label || key}</th>
+                  <th scope="row">
+                    <button
+                      className="link"
+                      type="button"
+                      onClick={(e) => inspectField(e.currentTarget, key)}
+                    >
+                      {model.fields.find((f) => f.id === key)?.label || key}
+                    </button>
+                    {model.fields.some((f) => f.id === key && f.label !== key) && (
+                      <code className="caption">{key}</code>
+                    )}
+                  </th>
                   {values.map((v, i) => (
                     <td key={i}>{v}</td>
                   ))}
@@ -131,12 +180,14 @@ export function Data() {
           <h2>Sample rows</h2>
           <p>Original synthetic data. Interactions in the preview stay in this browser.</p>
         </div>
-        <div className="table-wrap" tabIndex={0}>
-          <table>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Sample records">
+          <table className="sample-table" aria-label={tables[table] + " sample rows"}>
             <thead>
               <tr>
                 {keys.map((k) => (
-                  <th key={k}>{k}</th>
+                  <th className={k === "title" ? "col-title" : undefined} key={k}>
+                    {k}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -162,11 +213,7 @@ export function Data() {
             className="stack"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!changes) return;
-              operation({ op: "addField", field });
-              setLabel("");
-              setName(null);
-              toast(label.trim() + " added to Tasks.");
+              add();
             }}
           >
             <h2>Add field to Tasks</h2>
@@ -233,6 +280,17 @@ export function Data() {
                     ))}
                   </ul>
                   <p>Adds one nullable column. Existing rows stay in place.</p>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      setReview(files);
+                      note("fieldImpact", "pass");
+                    }}
+                  >
+                    Review SQL changes
+                  </button>
                 </>
               ) : (
                 <p>Enter a label to see which files will change.</p>
@@ -263,6 +321,11 @@ export function Data() {
           </>
         )}
         <div className="stack small">
+          {selected && (
+            <button className="link" onClick={(e) => inspectField(e.currentTarget, selected)}>
+              Inspect {selected}
+            </button>
+          )}
           <label>
             Ask about {tables[table]}
             <select
@@ -291,6 +354,46 @@ export function Data() {
           </button>
         </div>
       </aside>
+      {details && keys.includes(details) && (
+        <FieldDetails field={details} table={table} close={() => setDetails(undefined)} />
+      )}
+      {review === files && output && changes && (
+        <Modal title="Review SQL changes" close={() => setReview(undefined)} wide>
+          <div className="stack impact-preview">
+            <p>
+              Adding <strong>{label}</strong> creates one nullable column in <code>dbo.Tasks</code>. Existing
+              rows start empty. Applying this change updates your draft only.
+            </p>
+            {changes
+              .filter((path) => path.startsWith("db/migrations/"))
+              .map((path) => (
+                <FileDiff key={path} path={path} files={output} base={files} />
+              ))}
+            {["db/generated/views.sql", "db/generated/task-command.sql"]
+              .filter((path) => changes.includes(path))
+              .map((path) => (
+                <details key={path}>
+                  <summary>
+                    {path.endsWith("views.sql")
+                      ? "Read changes in app.v_tasks"
+                      : "Write changes in app.task_command"}
+                  </summary>
+                  <FileDiff path={path} files={output} base={files} />
+                </details>
+              ))}
+            <p className="caption">
+              The model and TypeScript definitions change too. The DAB configuration already points at the
+              updated view and procedure.
+            </p>
+            <div className="actions">
+              <button onClick={() => setReview(undefined)}>Back to field</button>
+              <button className="primary" onClick={add}>
+                Apply field
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -162,9 +162,9 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     return () => window.removeEventListener("keydown", escape);
   }, [dialog]);
 
-  const [apiEntry, setApiEntry] = useState<Endpoint>("tasks");
-  function navigate(next: Tab, endpoint: Endpoint = "tasks") {
-    if (next === "api") setApiEntry(endpoint);
+  const [entry, setEntry] = useState<{ endpoint: Endpoint; field?: string }>({ endpoint: "tasks" });
+  function navigate(next: Tab, endpoint: Endpoint = "tasks", field?: string) {
+    if (next === "api" || next === "data") setEntry({ endpoint, field });
     toast("");
     setTab(next);
     setProperties(false);
@@ -476,8 +476,13 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
               </section>
               {tab !== "code" && <Inspector />}
             </div>
-            {tab === "data" && <Data />}
-            {tab === "api" && <Api initial={apiEntry} />}
+            {tab === "data" && (
+              <Data
+                initial={entry.endpoint === "task-commands" ? "tasks" : entry.endpoint}
+                inspect={entry.field}
+              />
+            )}
+            {tab === "api" && <Api initial={entry.endpoint} column={entry.field} />}
             {tab === "changes" && <Changes />}
             {tab === "project" && <Project />}
           </main>

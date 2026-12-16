@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { tables, tableColumns, type Table } from "../../apps/web/tables.ts";
 import { localExample } from "../../packages/compiler/examples.ts";
 import { combine } from "../../packages/github/compare.ts";
 import { compile, generate, apply, getModel, modelPath, type Field } from "../../packages/compiler/model.ts";
@@ -43,6 +44,45 @@ test(
       await db.request().batch(base["db/grants.sql"]);
       const first = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1")).recordset[0];
       assert.equal(first.title, "Existing edit");
+      // Compare the browser inspector with the migrated database, including
+      // every generated column, actual view projection and both references.
+      for (const table of Object.keys(tables) as Table[]) {
+        const columns = tableColumns(table, model);
+        const actual = await db.request().input("table", tables[table]).query(`
+          SELECT COLUMN_NAME AS [name], DATA_TYPE AS [type],
+                 CHARACTER_MAXIMUM_LENGTH AS [size], IS_NULLABLE AS [nullable]
+            FROM INFORMATION_SCHEMA.COLUMNS
+           WHERE TABLE_SCHEMA='dbo' AND TABLE_NAME=@table
+        ORDER BY ORDINAL_POSITION`);
+        assert.deepEqual(
+          actual.recordset.map((row) => [
+            row.name,
+            row.type + (row.size === null ? "" : "(" + row.size + ")"),
+            row.nullable,
+          ]),
+          columns.map(([key, type, empty]) => [key, type.split(" ")[0], empty.toUpperCase()]),
+        );
+        const view = await db.request().input("view", "v_" + table).query(`
+          SELECT COLUMN_NAME AS [name] FROM INFORMATION_SCHEMA.COLUMNS
+           WHERE TABLE_SCHEMA='app' AND TABLE_NAME=@view ORDER BY ORDINAL_POSITION`);
+        assert.deepEqual(
+          view.recordset.map((row) => row.name),
+          columns.map(([key]) => key),
+        );
+      }
+      const keys = await db.request().query(`
+       SELECT COL_NAME(parent_object_id,parent_column_id) AS [field],
+              OBJECT_NAME(referenced_object_id) AS [target],
+              COL_NAME(referenced_object_id,referenced_column_id) AS [key]
+         FROM sys.foreign_key_columns WHERE parent_object_id=OBJECT_ID(N'dbo.Tasks')
+         ORDER BY parent_column_id`);
+      assert.deepEqual(
+        [...keys.recordset],
+        [
+          { field: "projectId", target: "Projects", key: "id" },
+          { field: "memberId", target: "Members", key: "id" },
+        ],
+      );
       for (const f of fields) assert.equal(first[f.id], null);
       const changes = { customerRef: "Café 🌲", renewal: "2027-03-31", approved: true, score: 12 };
       const write = async (patch: Record<string, unknown>) =>

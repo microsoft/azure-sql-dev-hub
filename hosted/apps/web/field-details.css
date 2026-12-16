@@ -1,0 +1,107 @@
+.field-details .line,
+.field-details h3,
+.field-details code,
+.impact-preview code {
+  overflow-wrap: anywhere;
+}
+.field-details .line > code {
+  min-width: 0;
+  max-width: 100%;
+  word-break: break-all;
+}
+.field-details .field-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.field-sources > div {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.field-sources > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 9px;
+  align-items: baseline;
+  margin-top: 7px;
+}
+.field-sources > div > div > span {
+  min-width: 0;
+}
+.field-sources p {
+  margin-top: 6px;
+}
+.field-sources pre {
+  background: var(--plane);
+  color: var(--ink);
+  font-size: 12px;
+  padding: 8px;
+  border-radius: 5px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 10px 0 0;
+}
+.trace select {
+  margin-top: 8px;
+  width: 100%;
+}
+.data-page .field-table {
+  min-width: 470px;
+}
+.data-page .field-table th {
+  max-width: 215px;
+}
+.field-table .link {
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+.field-table code {
+  display: block;
+  font-weight: 400;
+}
+.data-page .sample-table th,
+.data-page .sample-table td {
+  min-width: 84px;
+  max-width: 210px;
+}
+.data-page .sample-table th,
+.data-page .sample-table td:not(:nth-child(2)) {
+  white-space: nowrap;
+  max-width: none;
+}
+.impact-preview strong,
+.impact-preview .diff pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.impact-preview .diff pre span {
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.modal:has(.field-details) .modal-head h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.impact-preview details summary {
+  color: var(--link);
+  font-weight: 600;
+  cursor: pointer;
+}
+.impact-preview details[open] summary {
+  margin-bottom: 10px;
+}
+.data-page .sample-table .col-title {
+  min-width: 194px;
+}
+@media (max-width: 650px) {
+  .field-details .field-sources {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

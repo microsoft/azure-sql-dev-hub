@@ -1,4 +1,7 @@
-import { createContext, useContext, useLayoutEffect, useId, useRef, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
+import { describeColumn } from "./field-source.ts";
+import { note } from "./diagnostics.ts";
+import { tableColumns } from "./tables.ts";
 import { X } from "lucide-react";
 import type { AppModel, Files, ModelOp } from "../../packages/contracts/index.ts";
 import type { Endpoint } from "../../packages/preview-data/index.ts";
@@ -53,7 +56,7 @@ export interface Work {
   recent: string[];
   draft: Draft;
   recovery?: Files;
-  navigate: (tab: Tab, api?: Endpoint) => void;
+  navigate: (tab: Tab, api?: Endpoint, field?: string) => void;
   code: (path: string, line?: number, column?: number, length?: number) => void;
   edit: (path: string, text: string, separateUndo?: boolean) => boolean;
   operation: (op: ModelOp, key?: string) => void;
@@ -115,28 +118,59 @@ export function Modal({
     </dialog>
   );
 }
-export function Trace({ field, inspect }: { field: string; inspect?: () => void }) {
-  const { code, navigate } = useWorkspace();
+export function Trace({ field, inspect }: { field: string; inspect?: (key: string) => void }) {
+  const { code, navigate, model, files } = useWorkspace();
+  const [choice, choose] = useState("");
+  const columns = tableColumns("tasks", model);
+  const selected =
+    columns.find(([key]) => key === choice) ?? columns.find(([key]) => key === field) ?? columns[0];
   return (
     <div className="trace">
-      <h3>Trace this field</h3>
+      <h3>Trace a task field</h3>
+      <select
+        aria-label="Task field to trace"
+        value={selected[0]}
+        onChange={(event) => choose(event.target.value)}
+      >
+        {columns.map(([key]) => (
+          <option key={key} value={key}>
+            {model.fields.find((f) => f.id === key)?.label ?? key}
+          </option>
+        ))}
+      </select>
       <ol>
         <li>
-          Task card <code>{field}</code>
+          {selected[3]} · <code>{selected[0]}</code>
         </li>
         <li>
-          <button className="link" onClick={inspect ?? (() => navigate("api"))}>
+          <button
+            className="link"
+            onClick={() => {
+              if (inspect) inspect(selected[0]);
+              else navigate("api", "tasks", selected[0]);
+              note("fieldQuery", "pass");
+            }}
+          >
             GET /api/tasks
           </button>
         </li>
         <li>
-          <button className="link" onClick={() => code("db/generated/views.sql")}>
+          <button
+            className="link"
+            onClick={() => {
+              const source = describeColumn(files, model, "tasks", selected[0])?.projection;
+              if (!source) return;
+              const target = source.location;
+              code(source.path, target?.line, target?.column, target?.length);
+              note("fieldSource", "pass");
+            }}
+          >
             app.v_tasks
           </button>
         </li>
         <li>
-          <button className="link" onClick={() => navigate("data")}>
-            dbo.Tasks.{field}
+          <button className="link" onClick={() => navigate("data", "tasks", selected[0])}>
+            dbo.Tasks.{selected[0]}
           </button>
         </li>
       </ol>

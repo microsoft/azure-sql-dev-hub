@@ -8,6 +8,7 @@ import {
   type Example,
 } from "../../packages/preview-data/index.ts";
 
+import { columnQuery } from "./field-source.ts";
 import { activityLimit } from "../../packages/preview-data/activity.ts";
 import "./api.css";
 
@@ -75,15 +76,19 @@ function ActivityPanel({ inspect }: { inspect: (entity: Endpoint, state: Example
   );
 }
 
-export function Api({ initial }: { initial: Endpoint }) {
+export function Api({ initial, column }: { initial: Endpoint; column?: string }) {
   const { model, files, code, show } = useWorkspace();
   const [entity, setEntity] = useState<Endpoint>(initial);
-  const [query, setQuery] = useState(example(initial));
+  const [query, setQuery] = useState(
+    () =>
+      (column && initial !== "task-commands" ? columnQuery(model, initial, column) : undefined) ??
+      example(initial),
+  );
   const [outcome, setOutcome] = useState<Example>("Success");
   const panel = useRef<HTMLHeadingElement>(null);
-  function select(key: Endpoint, kind: Example = "Success") {
+  function select(key: Endpoint, kind: Example = "Success", field?: string) {
     setEntity(key);
-    setQuery(example(key));
+    setQuery((field && key !== "task-commands" ? columnQuery(model, key, field) : undefined) ?? example(key));
     setOutcome(kind);
     panel.current?.focus();
   }
@@ -154,7 +159,10 @@ export function Api({ initial }: { initial: Endpoint }) {
             </p>
           </div>
           <div className="panel">
-            <Trace field={model.fields.at(-1)?.id || "dueDate"} inspect={() => select("tasks")} />
+            <Trace
+              field={(initial === "tasks" && column) || model.fields.at(-1)?.id || "dueDate"}
+              inspect={(field) => select("tasks", "Success", field)}
+            />
           </div>
         </div>
         <div className="line">

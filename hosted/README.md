@@ -30,6 +30,14 @@ For a deployable package, isolated API checks and cutover instructions, follow t
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. In **Diagnostics**, choose **Problems** and expand a step for help. You can [inspect recent activity](docs/operations.md#inspect-recent-activity) and download the full local report without enabling usage reporting.
 
+### Trace a field from the app to SQL
+
+1. Open **Data**, choose a table and select a field name. Inspect the app sources, Data API Builder (DAB) entity, SQL view, write procedure for Tasks and migration. The links search the current draft for starter references. When a component has changed, a missing match opens the file without selecting a line. Check customized behavior in Code.
+2. Choose **Try sample query**. Inspect the local GET response for the selected column and row IDs. The Data grid and these examples use original synthetic rows. Your preview edits stay in the interactive board. A field added to an existing row starts empty.
+3. In Design or API, use **Trace a task field**. Follow the GET, SQL view or `dbo.Tasks` link for the selected field. For a specific relationship, use **Open diagram** in Data. A task must have a project and may have an assigned member.
+4. Enter **Customer reference** as a field label in Tasks. Choose **Review SQL changes** to inspect the migration and expand the read and write changes. The same view and procedure remain exposed through DAB. Choose **Back to field** to revise the settings or **Apply field** for a single undoable draft edit. This step never runs SQL or changes a server.
+5. Inspect `customerReference` to follow its generated type, card or form, client request, access rules and migration. A write that omits an added field preserves its value. Passing null clears it. Updating or deleting a task requires the expected version.
+
 ### Follow a board change through the API
 
 Save a task in Design. In **API** look under **Preview activity** for `POST /api/task-commands` and the three reads after it. The newest entry appears first. **Show example** opens a request for the same endpoint and client outcome using starter rows. Choose **View SQL** for the corresponding read-only view or procedure. From Data, select Members or Projects and follow the view name to open the matching example.
