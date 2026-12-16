@@ -111,7 +111,7 @@ export function Dialogs({ name }: { name: DialogName }) {
               .map((e) => e.action + " · " + e.result + " · " + e.cause + " · " + e.durationMs + " ms")
               .join("\n")}
           </pre>
-          <button className="primary" onClick={supportFile}>
+          <button className="primary" onClick={() => supportFile()}>
             Download diagnostics
           </button>
         </div>

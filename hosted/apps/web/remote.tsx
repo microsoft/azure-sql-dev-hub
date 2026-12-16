@@ -81,7 +81,7 @@ const messages: Record<string, string> = {
   failed: "The checks did not confirm this exact commit. Inspect the run before continuing.",
   unknown: "This step could not finish. Check the project and open Diagnostics for the last completed step.",
 };
-function failure(error: unknown): Failure {
+export function failure(error: unknown): Failure {
   if (error instanceof AzureError) return azureFailure(error);
   if (error instanceof ControlError) return { issue: error.issue, message: messages[error.issue] };
   if (error instanceof GitHubError || error instanceof AuthError || error instanceof JournalError) {
@@ -95,7 +95,7 @@ function failure(error: unknown): Failure {
   }
   return { issue: "unknown", message: messages.unknown };
 }
-const cause = (key: string): Cause => {
+export const cause = (key: string): Cause => {
   switch (key) {
     case "paused":
       return "policy";
@@ -131,7 +131,7 @@ const cause = (key: string): Cause => {
   }
 };
 
-async function client(id: string, getGrant?: () => Promise<GitHubGrant>) {
+export async function client(id: string, getGrant?: () => Promise<GitHubGrant>) {
   if (config.simulation && /^http:\/\/127\.0\.0\.1:\d+$/.test(location.origin)) {
     await available(config, "github");
     const { newWorld, simulation, simulatedSlug } = await import("../../packages/rehearsal/github.ts");

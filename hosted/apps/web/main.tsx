@@ -45,7 +45,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const [full, setFull] = useState(false);
   const [properties, setProperties] = useState(false);
   const [dialog, show] = useState<DialogName | null>(() =>
-    callback?.mode === "redirect"
+    callback?.mode === "redirect" && callback.intent !== "brief"
       ? callback.intent
       : new URL(location.href).searchParams.get("intent") === "agent"
         ? "agent"
@@ -475,6 +475,37 @@ async function start() {
     return;
   }
   const query = new URL(location.href).searchParams;
+  if (location.origin === config.workspace && query.get("intent") === "brief") {
+    try {
+      document.title = "Build on GitHub | Azure SQL Developer Hub";
+      const { openBrief, BriefWorkspace } = await import("./ideas/workspace.tsx");
+      const start = await openBrief(query);
+      root.render(
+        <BriefWorkspace
+          start={start}
+          callback={callback?.mode === "redirect" && callback.intent === "brief" ? callback : undefined}
+        />,
+      );
+      note("ideaOpen", "pass", "none", performance.now() - started);
+    } catch (error) {
+      const paused = error instanceof ControlError;
+      note("ideaOpen", "blocked", paused ? "policy" : "unavailable");
+      root.render(
+        <main className="center">
+          <h1>
+            {paused ? "Brief workspace temporarily unavailable" : "This project brief couldn’t be opened"}
+          </h1>
+          <p>
+            {paused
+              ? "Try again later. Your saved work is unchanged."
+              : "This link might belong to another browser or an earlier version. Use the original browser profile or open a new brief."}
+          </p>
+          <a href={config.hub + "templates/"}>Browse templates</a>
+        </main>,
+      );
+    }
+    return;
+  }
   if (
     location.origin !== config.workspace ||
     (query.has("template") && query.get("template") !== "task-board") ||

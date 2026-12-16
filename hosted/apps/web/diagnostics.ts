@@ -68,7 +68,7 @@ export function download(file: Blob, name: string) {
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
-export function supportFile() {
+export function supportFile(profile: "board" | "brief" = "board") {
   note("support", "pass");
   download(
     new Blob(
@@ -76,7 +76,7 @@ export function supportFile() {
         JSON.stringify(
           {
             version: 1,
-            release,
+            ...(profile === "board" ? { release } : { profile: "project-brief" }),
             build: config.build,
             simulation: config.simulation,
             events: diagnostics.records(),

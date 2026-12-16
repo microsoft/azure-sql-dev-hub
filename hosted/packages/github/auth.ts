@@ -4,7 +4,7 @@ export interface GitHubGrant {
   token: string;
   expiresAt: number;
 }
-export type Intent = "publish" | "agent";
+export type Intent = "publish" | "agent" | "brief";
 export type AuthIssue =
   | "configuration"
   | "paused"
@@ -224,11 +224,13 @@ export function captureGitHub(): ReturnFlow | undefined {
       attempt.state !== state ||
       !validDraft.test(attempt.draft) ||
       !Number.isSafeInteger(attempt.time) ||
-      !["publish", "agent"].includes(attempt.intent) ||
+      !["publish", "agent", "brief"].includes(attempt.intent) ||
+      (attempt.intent === "brief" && attempt.draft === "task-board") ||
       !/^[a-zA-Z0-9_-]{43}$/.test(attempt.verifier)
     )
       return { mode: "problem" };
-    if (attempt.draft !== "task-board") history.replaceState(null, "", "/?draft=" + attempt.draft);
+    if (attempt.intent === "brief") history.replaceState(null, "", "/?intent=brief&draft=" + attempt.draft);
+    else if (attempt.draft !== "task-board") history.replaceState(null, "", "/?draft=" + attempt.draft);
     const pending = attempt;
     let used = false;
     return {

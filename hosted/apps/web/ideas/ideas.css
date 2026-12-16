@@ -1,0 +1,342 @@
+.brief-page {
+  min-height: 100dvh;
+}
+.brief-page header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.brief-page header > div,
+.brief-page main {
+  width: min(1060px, 94%);
+  margin-inline: auto;
+}
+.brief-page header > div,
+.brief-buttons,
+.brief-heading,
+.brief-docs,
+.brief-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brief-page header > div {
+  min-height: 56px;
+  padding: 10px 0;
+}
+.brief-page header a:first-child {
+  color: var(--ink);
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+}
+.brief-page header a:last-child {
+  margin-left: auto;
+}
+.brief-page header svg.lucide {
+  color: var(--link);
+  height: 22px;
+  width: 22px;
+}
+.brief-page svg {
+  vertical-align: middle;
+}
+.brief-badge {
+  background: var(--alert);
+  color: var(--amber);
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 3px 9px;
+}
+.brief-page main {
+  padding: 34px 0 52px;
+}
+.brief-page h1 {
+  font-size: 30px;
+  letter-spacing: -0.7px;
+}
+.brief-page h1:focus {
+  outline: none;
+}
+.brief-page h1 + p {
+  font-size: 16px;
+  margin: 6px 0 20px;
+}
+.brief-progress {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  gap: 12px;
+}
+.brief-progress li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px solid var(--line);
+  color: var(--muted);
+  margin: 0;
+  padding: 10px 0;
+  font-weight: 500;
+}
+.brief-progress li[aria-current] {
+  border-color: var(--accent);
+  color: var(--link);
+  font-weight: 600;
+}
+.brief-progress span {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--input);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.brief-progress [aria-current] span {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.brief-progress span:has(svg) {
+  color: var(--ok);
+  border-color: currentColor;
+}
+.brief-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.72fr) minmax(320px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.brief-layout aside {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.brief-card {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 24px;
+  align-items: stretch;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.brief-page .brief-card h2 + p {
+  margin-top: -8px;
+}
+.brief-page h2 {
+  font-size: 20px;
+}
+.brief-page h3 {
+  font-size: 16px;
+  margin-top: 6px;
+}
+.brief-card h2 svg.lucide {
+  color: var(--link);
+  height: 20px;
+  width: 20px;
+}
+.brief-card .brief-input textarea {
+  padding: 10px 12px;
+  line-height: 1.5;
+  min-height: 86px;
+}
+.brief-page label:not(.brief-input) {
+  flex-direction: row;
+  align-items: flex-start;
+  font-weight: 400;
+  gap: 9px;
+}
+.brief-page label input:is([type="checkbox"], [type="radio"]) {
+  width: 17px;
+  min-height: 0;
+  padding: 0;
+  height: 17px;
+  accent-color: var(--accent);
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+.brief-page pre {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+  padding: 15px;
+  max-height: 55vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+  border-radius: 6px;
+  tab-size: 2;
+}
+.brief-heading {
+  flex-wrap: nowrap;
+}
+.brief-heading > span {
+  background: var(--wash);
+  padding: 12px;
+  color: var(--link);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+}
+.brief-heading svg.lucide {
+  width: 24px;
+  height: 24px;
+}
+.brief-heading h2 {
+  font-size: 17px;
+}
+.brief-page .brief-heading h2 + p {
+  margin-top: 2px;
+  font-size: 13px;
+}
+.brief-about hr {
+  margin: 2px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  width: 100%;
+}
+.brief-page label,
+.brief-page strong {
+  overflow-wrap: anywhere;
+}
+.brief-hint {
+  font-size: 13px;
+  margin-top: -7px;
+}
+.brief-page button,
+.brief-page summary,
+.brief-page a {
+  overflow-wrap: anywhere;
+}
+.brief-page button {
+  min-height: 38px;
+}
+.brief-page summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--link);
+  padding-block: 6px;
+}
+.brief-page details[open] > :not(summary) {
+  margin-top: 12px;
+}
+.brief-page .brief-docs {
+  gap: 6px;
+}
+.brief-docs button[aria-pressed="true"] {
+  color: var(--link);
+  background: var(--wash);
+  border-color: var(--link);
+}
+.brief-page details .brief-card {
+  border: 0;
+  padding: 0;
+}
+.brief-alert,
+.brief-status {
+  border-radius: 6px;
+  padding: 12px 14px;
+  background: var(--alert);
+  color: var(--amber);
+  margin-bottom: 18px;
+}
+.brief-status {
+  background: var(--wash);
+  color: var(--link);
+}
+.brief-consent,
+.brief-target {
+  display: grid;
+  gap: 10px;
+}
+.brief-consent {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.brief-target legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.brief-tools {
+  align-items: flex-start;
+  gap: 8px;
+  flex-direction: column;
+}
+.brief-tools details {
+  width: 100%;
+}
+.brief-tools {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .brief-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .brief-page main {
+    padding-top: 22px;
+  }
+  .brief-page header > div {
+    gap: 6px 12px;
+  }
+  .brief-page header a:first-child {
+    font-size: 14px;
+  }
+  .brief-card {
+    padding: 18px;
+  }
+  .brief-page button {
+    min-height: 44px;
+  }
+  .brief-page .brief-progress {
+    gap: 5px;
+    margin-bottom: 16px;
+  }
+  .brief-progress li {
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .brief-page input,
+  .brief-page textarea {
+    font-size: 16px;
+  }
+  .brief-page .brief-docs button {
+    font-size: 13px;
+    padding-inline: 6px;
+    flex-grow: 1;
+  }
+  .brief-page .brief-buttons > * {
+    flex-grow: 1;
+    text-align: center;
+  }
+}
+@media (max-width: 380px) {
+  .brief-card {
+    padding: 14px;
+  }
+  .brief-page h1 {
+    font-size: 26px;
+  }
+  .brief-page header a:last-child {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .brief-page [aria-current],
+  .brief-docs button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
