@@ -158,6 +158,8 @@ On **Project**, look for the two commits under the test environment. A new save 
 
 A local receipt identifies a previous action. Use **Manage resources** to check whether the environment still exists and which version is active. Closing the comparison discards the retrieved files from that view. The next inspection reads them again.
 
+For a download without a receipt, use **Compare with bundled starter** in the matching extension. It checks the files on disk using the original starter file hashes packaged with MS SQL. Changes in your draft or the published starter can produce differences. Check the ZIP checksum on the [starter page](#get-the-original-starter-without-the-editor) separately.
+
 ### Open a Codespace
 
 **Open in Codespaces** reviews GitHub's [default branch link](https://docs.github.com/en/codespaces/setting-up-your-project-for-codespaces/setting-up-your-repository/facilitating-quick-creation-and-resumption-of-codespaces). Check the branch, actual commit, access and costs before creating a Codespace. Simulation offers no live link. In either environment follow the [starter guide](templates/task-board/react-dab/README.md) to use the in-memory preview or `npm run dev:sql` with a real disposable SQL Server database and a simulated owner. Stop the session from the terminal. Keep all ports private.

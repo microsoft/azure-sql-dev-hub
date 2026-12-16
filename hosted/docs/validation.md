@@ -65,7 +65,14 @@ Review the [SQL Server container terms](https://go.microsoft.com/fwlink/?LinkId=
 node scripts/validate.ts --accept-sql-container-terms
 ```
 
-### Rehearse the protected release jobs locally
+### Compare the original download with VS Code
+
+1. Run `node --test tests/desktop-starter.test.ts` here. It compares the actual ZIP entries from the release generator with the list in `scripts/desktop-starter.mjs`. Review any changed set of original source paths before updating that list. The prepared extension contains file hashes only.
+2. From the Hub root, use `npm run sqlapp:export -- ../vscode-mssql/extensions/mssql`. Format the exported TypeScript, briefs and thumbnails with the extension repository’s Prettier. Review the generated changes. This keeps the desktop reference independent of any file inside a downloaded project.
+3. Use the [original download](../README.md#get-the-original-starter-without-the-editor) from the same revision. Extract into a new empty folder. Leave the files unchanged. Set `SQLAPP_STARTER_FIXTURE` to its absolute path before running the extension tests. The browser project suite checks this extra fixture in Restricted Mode.
+4. Use a separate copy for a manual edit. Compare before installing dependencies. Inspect the number of changes and check that a receipt, unsupported folder or link never produces an original starter match.
+
+## Rehearse the protected release jobs locally
 
 The optional SQL group includes the two scenarios in `test:delivery`. For just these two scenarios, start from `hosted/` with the dependencies, Playwright Chromium, .NET SDK and container engine described above. Use this only if authorized to accept the SQL Server container terms. The success case starts two disposable SQL Server containers in sequence, installs the pinned app dependencies and packages DAB. Package restores and pulling a missing image may need network access. You can use the same engine setting as the other SQL checks.
 

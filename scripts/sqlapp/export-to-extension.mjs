@@ -10,6 +10,7 @@
 //   src/sharedInterfaces/sqlApp/sqlAppCore.ts             a typed facade: import core from it
 //   src/sharedInterfaces/sqlApp/catalog.generated.ts      the catalog snapshot, typed
 //   src/sharedInterfaces/sqlApp/browser.generated.ts      browser release and project format
+//   src/sqlApp/boardStarter.generated.ts                  original file hashes for local comparisons
 //   test/unit/sqlApp/boardFixture.generated.ts             cross-host project fixture
 //   media/sqlApp/briefs/<path with / as __>.md            every brief the catalog points at
 //   media/sqlApp/thumbnails/<id>.svg                      thumbnails that exist
@@ -18,6 +19,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, readdirSync, rmSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { desktopStarter } from "../../hosted/scripts/desktop-starter.mjs";
 
 const hub = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const target = resolve(process.argv[2] || join(hub, "..", "vscode-mssql", "extensions", "mssql"));
@@ -86,6 +88,16 @@ writeFileSync(
     "/* eslint-disable */\n" +
     `export const browserSnapshot = ${JSON.stringify(browser, null, 4)} as const;\n` +
     `export const boardProject = ${JSON.stringify(readBoard(".azuresql/project.json"), null, 4)} as const;\n`,
+);
+
+// The reference belongs in the extension host. The webview only sees counts.
+const hostDir = join(target, "src", "sqlApp");
+mkdirSync(hostDir, { recursive: true });
+writeFileSync(
+  join(hostDir, "boardStarter.generated.ts"),
+  header("hosted/templates/task-board/react-dab") +
+    "/* eslint-disable */\n" +
+    `export const boardStarter: Readonly<Record<string, string>> = ${JSON.stringify(desktopStarter(), null, 4)};\n`,
 );
 
 const fixtures = join(target, "test", "unit", "sqlApp");
