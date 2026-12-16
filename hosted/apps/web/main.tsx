@@ -20,6 +20,7 @@ import type { Files, ModelOp } from "../../packages/contracts/index.ts";
 import { available, ControlError } from "../../packages/checks/controls.ts";
 import { edits } from "../../packages/compiler/draft.ts";
 import { clearRecovery, draftWriter, loadDraft, type Draft } from "./storage.ts";
+import { useBindings } from "./useBindings.ts";
 import { usePreview } from "./usePreview.tsx";
 import { update } from "./history.ts";
 import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
@@ -74,6 +75,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const model = lastModel.current;
   const [name, setName] = useState(model.businessName);
   const preview = usePreview(files);
+  const bindings = useBindings(base, files);
   const firstPreview = useRef(true);
   const firstEdit = useRef<"waiting" | "started" | "ready">("waiting");
   function edited() {
@@ -221,6 +223,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     model,
     modelError,
     preview,
+    bindings,
     modified,
     tab,
     path: Object.hasOwn(files, path) ? path : cardPath,

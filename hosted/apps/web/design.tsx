@@ -1,5 +1,6 @@
 import { Code2, MousePointer2, Plus, Hand, Sparkles } from "lucide-react";
 import { useWorkspace, Trace } from "./workspace.tsx";
+import { BindingNote } from "./binding-note.tsx";
 import { components } from "./agent-context.ts";
 import type { AppModel } from "../../packages/contracts/index.ts";
 import type { View } from "./bridge.ts";
@@ -79,6 +80,7 @@ export function Inspector() {
           <Code2 /> {components[p.slot].path.split("/").at(-1)}
         </button>
       </div>
+      {!p.problem && <BindingNote />}
       {modelError && (
         <div role="alert" className="warning">
           Repair the model in Code to resume visual editing.

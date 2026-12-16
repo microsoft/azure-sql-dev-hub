@@ -30,6 +30,12 @@ For a deployable package, isolated API checks and cutover instructions, follow t
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
 
+### Keep a component selectable
+
+In **Code**, open `TaskCard.tsx` and remove `data-slot="card"` from the button. The app can still render, but **Select** can no longer identify the card. Choose **Review binding** in Code or Design to inspect the one-attribute change. **Restore binding** preserves your other edits. Switch to **Select** in Design and click a card to verify the result. **Undo** reverses the change.
+
+The browser checks the task card, form and header when you edit their source. The check runs locally in a separate worker using the editor's TypeScript parser. With custom markup, dynamic attributes or more than one possible target, inspect the element in Code. **Keep custom component** silences the warning for the chosen version in this tab until reload. The component picker still works. A marker helps canvas selection. It cannot guarantee how custom markup displays each field.
+
 ### Continue in VS Code or Codespaces
 
 On **Project**, open **Continue in VS Code**. **Download project** contains your current draft. **Download saved revision** includes the approved brief and task records exactly as saved, even if you kept editing the draft. A matching deployment receipt can be included explicitly. The workspace checks repository ID, commit and SHA-256 source digest first. Keep the receipt out of version control. In the matching MS SQL preview, open the freshly extracted folder and choose **Compare extracted files** before installing packages. The extension checks the saved bytes against the local receipt in Restricted Mode. Check the workflow and active Azure state separately.

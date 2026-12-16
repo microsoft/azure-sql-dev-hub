@@ -2,6 +2,7 @@ import { createContext, useContext, useLayoutEffect, useId, useRef, type ReactNo
 import { X } from "lucide-react";
 import type { AppModel, Files, ModelOp } from "../../packages/contracts/index.ts";
 import type { Draft } from "./storage.ts";
+import type { useBindings } from "./useBindings.ts";
 import type { Preview } from "./usePreview.tsx";
 import type { AgentTarget } from "./agent-context.ts";
 
@@ -20,6 +21,7 @@ export type DialogName =
   | "examples"
   | "restore"
   | "repair"
+  | "binding"
   | "discard"
   | "reset"
   | "desktop"
@@ -35,6 +37,7 @@ export interface Work {
   modelError: boolean;
   modified: string[];
   preview: Preview;
+  bindings: ReturnType<typeof useBindings>;
   tab: Tab;
   path: string;
   jump: number;

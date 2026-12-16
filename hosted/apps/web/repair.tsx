@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { insertBinding } from "../../packages/compiler/bindings.ts";
+import { checkFiles, changedPaths } from "../../packages/contracts/integrity.ts";
+import { components } from "./agent-context.ts";
 import { repairChoices, repairFile } from "../../packages/compiler/repair.ts";
-import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { modelPath } from "../../packages/compiler/model.ts";
 import { Modal, useWorkspace } from "./workspace.tsx";
 import { FileDiff } from "./code.tsx";
@@ -112,6 +114,88 @@ export function Repair() {
           </button>
           <button onClick={download}>Download current draft</button>
           <button onClick={cancel}>Keep editing</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function ReviewBinding() {
+  const { bindings, files, preview, code, show, replace, toast } = useWorkspace();
+  const [slot] = useState(preview.slot);
+  const [original] = useState(files);
+  const finding = bindings.issues.find((b) => b.slot === slot);
+  const { title, path } = components[slot];
+  const close = () => show(null);
+  const changed = !finding || files !== original;
+  const patch = finding && insertBinding(files[path], finding);
+  let next: typeof files | undefined;
+  if (!changed && patch) {
+    try {
+      const proposed = { ...original, [path]: patch };
+      checkFiles(proposed);
+      next = proposed;
+    } catch {
+      // An edit near the size limit still belongs to the user.
+    }
+  }
+  function restore() {
+    if (!next) return;
+    replace(next);
+    note("bindingRestore", "pass");
+    close();
+    toast("Restored the selection marker. You can undo this change.");
+  }
+  function custom() {
+    if (changed) return;
+    bindings.accept(slot);
+    note("bindingCustom", "pass");
+    close();
+    toast("Kept your component in this tab.");
+  }
+  return (
+    <Modal title={"Review binding · " + title} wide close={close}>
+      <div className="stack repair">
+        <p>
+          Design uses <code>data-slot="{slot}"</code> to select this part of the app on the canvas. You can
+          always choose it in Properties. Visual edits keep your component source.
+        </p>
+        {changed ? (
+          <p role="alert">This source has changed. Close and review it again.</p>
+        ) : next ? (
+          <>
+            <p>Add only the selection marker. Check the change below, then use Select on the canvas.</p>
+            <FileDiff base={original} files={next} path={path} />
+          </>
+        ) : (
+          <p className="warning">
+            {patch
+              ? "Adding a marker would exceed the project size limit."
+              : "The component has custom markup. Check the main element and any existing selection markers in Code."}
+          </p>
+        )}
+        <p>
+          Choose <b>Keep custom component</b> to leave the file unchanged and hide the warning for this
+          version until you reload.
+        </p>
+        <div className="line">
+          {next && (
+            <button className="primary" onClick={restore}>
+              Restore binding
+            </button>
+          )}
+          <button onClick={custom} disabled={changed}>
+            Keep custom component
+          </button>
+          <button
+            onClick={() => {
+              close();
+              code(path, finding?.line);
+            }}
+          >
+            Open in Code
+          </button>
+          <button onClick={close}>Cancel</button>
         </div>
       </div>
     </Modal>

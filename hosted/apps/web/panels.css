@@ -587,3 +587,14 @@ textarea.text-editor {
     display: none;
   }
 }
+
+.binding-note {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.binding-note p {
+  margin: 4px 0;
+}
+.problems .binding-note {
+  margin-bottom: 8px;
+}

@@ -2,6 +2,8 @@ import { lazy, Suspense, useState } from "react";
 import { diffLines } from "diff";
 import { LockKeyhole } from "lucide-react";
 import { useWorkspace, Modal } from "./workspace.tsx";
+import { components } from "./agent-context.ts";
+import { BindingNote } from "./binding-note.tsx";
 import { useRemote } from "./remote.tsx";
 import { editable, uiRoot } from "../../packages/compiler/model.ts";
 import type { Files } from "../../packages/contracts/index.ts";
@@ -46,9 +48,13 @@ export function FilesPane() {
   );
 }
 export function Editor() {
-  const { base, files, preview, path, navigate, edit, code, show, recovery, modified } = useWorkspace();
+  const { base, files, preview, path, navigate, edit, code, show, recovery, modified, bindings } =
+    useWorkspace();
   const { project } = useRemote();
   const original = base[path] ?? project.saved?.files[path];
+  const problem =
+    !!preview.problem ||
+    bindings.issues.some((b) => components[b.slot].path === path && !bindings.kept(b.slot));
   const [plain, setPlain] = useState(() => innerWidth < 760);
   const [reset, setReset] = useState(false);
   const locked = !editable(path);
@@ -100,7 +106,7 @@ export function Editor() {
       )}
       <div className="problems">
         <div className="line">
-          <h3>Problems {preview.problem ? 1 : 0}</h3>
+          <h3>Problems {problem ? 1 : 0}</h3>
           {preview.problem && (recovery || modified.length > 0) && (
             <button className="link repair-phone" onClick={() => show("repair")}>
               Recover source
@@ -115,6 +121,7 @@ export function Editor() {
             View changes
           </button>
         </div>
+        {!preview.problem && <BindingNote path={path} />}
         {preview.problem ? (
           <p role="alert" className="error">
             {short(preview.problem.file)} {preview.problem.line || ""} {preview.problem.message}
