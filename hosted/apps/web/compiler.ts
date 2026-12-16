@@ -11,7 +11,7 @@ export interface Bundle {
   js: string;
   css: string;
 }
-export type Result = Bundle | { id: number; problem: Problem };
+export type Result = Bundle | { id: number; problem: Problem; cause?: "unavailable" | "timeout" };
 
 export function createCompiler(onResult: (result: Result) => void) {
   let worker: Worker | undefined;
@@ -26,9 +26,9 @@ export function createCompiler(onResult: (result: Result) => void) {
     }
     worker = undefined;
   }
-  function fail(message: string) {
+  function fail(message: string, cause: "unavailable" | "timeout") {
     stop();
-    onResult({ id: latest, problem: { file: "", line: 1, column: 1, message } });
+    onResult({ id: latest, cause, problem: { file: "", line: 1, column: 1, message } });
   }
   function compile(files: Files) {
     if (!worker) {
@@ -38,11 +38,14 @@ export function createCompiler(onResult: (result: Result) => void) {
         window.clearTimeout(timer);
         onResult(event.data);
       };
-      worker.onerror = () => fail("The compiler stopped. Try building again.");
+      worker.onerror = (event) => {
+        event.preventDefault();
+        fail("The compiler stopped. Check your connection and restart the preview.", "unavailable");
+      };
     }
     window.clearTimeout(timer);
     timer = window.setTimeout(
-      () => fail("The build took too long. Try again or undo your last change."),
+      () => fail("The build took too long. Try again or undo your last change.", "timeout"),
       30000,
     );
     worker.postMessage({ files, id: ++latest });

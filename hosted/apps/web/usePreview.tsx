@@ -31,9 +31,16 @@ export function usePreview(files: Files, title = "Sample app") {
   current.current = files;
   const compiler = useRef<ReturnType<typeof createCompiler> | null>(null);
   const watchdog = useRef(0);
+  const connection = useRef<number | undefined>(performance.now());
+  const pending = useRef<{ files: Files; when: number } | undefined>(undefined);
+  function trackEdit(next: Files, when: number) {
+    pending.current = paused ? undefined : { files: next, when };
+  }
   const detach = () => {
     clearActivity();
     setSampleEdits(0);
+    pending.current = undefined;
+    connection.current = undefined;
     compiler.current?.stop();
     bridge.current?.close();
     window.clearTimeout(watchdog.current);
@@ -47,6 +54,7 @@ export function usePreview(files: Files, title = "Sample app") {
   };
   const restart = () => {
     detach();
+    connection.current = performance.now();
     setFrameKey((i) => i + 1);
     setRetry((i) => i + 1);
     note("recover", "retry");
@@ -55,7 +63,13 @@ export function usePreview(files: Files, title = "Sample app") {
     if (result.id !== job.current.id || current.current !== job.current.files) return;
     if ("problem" in result) {
       setProblem(result.problem);
-      note("compile", "fail", result.problem.file ? "syntax" : "runtime");
+      pending.current = undefined;
+      note(
+        "compile",
+        "fail",
+        result.cause ?? (result.problem.file ? "syntax" : "runtime"),
+        performance.now() - job.current.when,
+      );
     } else {
       setBundle(result);
       note("compile", "pass", "none", performance.now() - job.current.when);
@@ -71,21 +85,36 @@ export function usePreview(files: Files, title = "Sample app") {
   }, []);
   useEffect(() => {
     if (paused) return;
+    if (pending.current?.files !== files) pending.current = undefined;
     const timer = window.setTimeout(
       () => {
         const when = performance.now();
         try {
           getModel(files);
-          const id = compiler.current!.compile(files);
-          job.current = { id, files, when };
         } catch (e) {
+          pending.current = undefined;
           setProblem({
             message: e instanceof Error ? e.message : "Check the model.",
             file: modelPath,
             line: 1,
             column: 1,
           });
-          note("compile", "fail", "validation");
+          note("compile", "fail", "validation", performance.now() - when);
+          return;
+        }
+        try {
+          const id = compiler.current!.compile(files);
+          job.current = { id, files, when };
+        } catch {
+          compiler.current?.stop();
+          pending.current = undefined;
+          setProblem({
+            message: "The compiler could not start. Check browser restrictions and restart the preview.",
+            file: "",
+            line: 0,
+            column: 0,
+          });
+          note("compile", "fail", "unavailable", performance.now() - when);
         }
       },
       job.current.id === 0 ? 0 : 180,
@@ -97,6 +126,7 @@ export function usePreview(files: Files, title = "Sample app") {
     clearActivity();
     sent.current = next;
     setShown(undefined);
+    const start = performance.now();
     bridge.current?.send({ v: 1, type: "load", buildId: ++sequence.current, css: next.css, js: next.js });
     window.clearTimeout(watchdog.current);
     watchdog.current = window.setTimeout(() => {
@@ -106,7 +136,7 @@ export function usePreview(files: Files, title = "Sample app") {
         line: 0,
         column: 0,
       });
-      note("render", "fail", "timeout");
+      note("render", "fail", "timeout", performance.now() - start);
     }, 15000);
   };
   useEffect(() => {
@@ -117,22 +147,25 @@ export function usePreview(files: Files, title = "Sample app") {
   }, [mode, ready]);
   useEffect(() => {
     if (ready || paused) return;
-    const timer = window.setTimeout(
-      () =>
-        setProblem({
-          message: "Preview host unavailable. Check its address and restart.",
-          line: 0,
-          column: 0,
-          file: "",
-        }),
-      12000,
-    );
+    const timer = window.setTimeout(() => {
+      if (connection.current === undefined) return;
+      note("previewHost", "fail", "timeout", performance.now() - connection.current);
+      setProblem({
+        message: "Preview host unavailable. Check its address and restart.",
+        line: 0,
+        column: 0,
+        file: "",
+      });
+    }, 12000);
     return () => window.clearTimeout(timer);
   }, [ready, paused, frameKey]);
 
   function receive(msg: PreviewMessage) {
     switch (msg.type) {
       case "ready":
+        if (connection.current !== undefined)
+          note("previewHost", "pass", "none", performance.now() - connection.current);
+        connection.current = undefined;
         setReady(true);
         break;
       case "selection":
@@ -155,13 +188,20 @@ export function usePreview(files: Files, title = "Sample app") {
           lastGood.current = sent.current;
           setRendered(job.current.files);
           setProblem(null);
-          note("render", "pass", "none", performance.now() - job.current.when);
+          const now = performance.now();
+          note("render", "pass", "none", now - job.current.when);
+          if (pending.current?.files === current.current) {
+            note("editPreview", "pass", "none", now - pending.current.when);
+            pending.current = undefined;
+          }
         }
         break;
       case "error": {
         window.clearTimeout(watchdog.current);
         setShown(undefined);
         setProblem({ file: msg.file, line: msg.line, column: msg.column, message: msg.message });
+        if (sent.current?.id === job.current.id && pending.current?.files === job.current.files)
+          pending.current = undefined;
         note("render", "fail", "runtime");
         const previous = lastGood.current;
         const failed = sent.current;
@@ -208,6 +248,7 @@ export function usePreview(files: Files, title = "Sample app") {
       src={config.preview + "/"}
       onLoad={(event) => {
         bridge.current?.close();
+        connection.current ??= performance.now();
         clearActivity();
         setSampleEdits(0);
         window.clearTimeout(watchdog.current);
@@ -221,6 +262,7 @@ export function usePreview(files: Files, title = "Sample app") {
   const healthy = ready && !!shown && shown === lastGood.current && rendered === files && !problem && !paused;
   return {
     frame,
+    trackEdit,
     mode,
     setMode,
     slot,

@@ -87,10 +87,11 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   useEffect(() => setJump(undefined), [files]);
   const firstPreview = useRef(true);
   const firstEdit = useRef<"waiting" | "started" | "ready">("waiting");
-  function edited() {
+  function edited(next: Files, when = performance.now()) {
+    preview.trackEdit(next, when);
     if (firstEdit.current !== "waiting") return;
     firstEdit.current = "started";
-    note("firstEdit", "start", "none", performance.now());
+    note("firstEdit", "start", "none", when);
   }
   useEffect(() => {
     if (!preview.healthy) return;
@@ -179,8 +180,10 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   function operation(op: ModelOp, key?: string) {
     if (modelError) return;
     try {
-      replace(compile(files, apply(model, op)), key);
-      edited();
+      const when = performance.now();
+      const next = compile(files, apply(model, op));
+      edited(next, when);
+      replace(next, key);
       note(op.op === "addField" ? "field" : "edit", "pass");
       setProblemText("");
     } catch (error) {
@@ -190,6 +193,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   }
   function edit(path: string, text: string) {
     if (!editable(path)) return;
+    const when = performance.now();
     if (new TextEncoder().encode(text).length > 524288 || !text.isWellFormed() || text.includes("\0")) {
       toast("Keep the file under 512 KiB and use valid text.");
       return;
@@ -202,7 +206,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
         /* Preserve a repairable invalid draft in Code. */
       }
     }
-    if (files[path] !== text) edited();
+    if (files[path] !== text) edited(next, when);
     replace(next, path);
   }
   function downloadZip() {
@@ -249,7 +253,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     operation,
     replace,
     applyExample(next: Files) {
-      edited();
+      edited(next);
       replace(next);
       note("exampleApplied", "pass");
     },

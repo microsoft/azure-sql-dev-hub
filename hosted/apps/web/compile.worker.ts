@@ -20,7 +20,17 @@ self.onmessage = async ({ data }: { data: { id: number; files: Files } }) => {
     try {
       await ready;
     } catch {
-      throw new Error("The source compiler could not load. Check your connection and restart the preview.");
+      self.postMessage({
+        id,
+        cause: "unavailable",
+        problem: {
+          file: "",
+          line: 0,
+          column: 0,
+          message: "The source compiler could not load. Check your connection and restart the preview.",
+        },
+      });
+      return;
     }
     const output = await esbuild.build(options(files));
     const js = output.outputFiles.find((f) => f.path.endsWith(".js"))?.text;

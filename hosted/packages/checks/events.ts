@@ -3,6 +3,8 @@
 const actions = [
   "open",
   "package",
+  "previewHost",
+  "editPreview",
   "compile",
   "render",
   "previewReady",
@@ -157,8 +159,8 @@ export interface Metric {
 // Keep exact local timing available for troubleshooting. The opt-in stream
 // only receives the rounded upper limit and cannot carry a local clock.
 const bounds = [
-  0, 10, 25, 50, 100, 200, 400, 750, 1000, 1500, 2000, 3000, 5000, 10000, 15000, 30000, 60000, 90000, 120000,
-  180000, 300000, 600000, 900000, 1800000, 3600000,
+  0, 10, 25, 50, 100, 200, 400, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000, 15000, 30000, 60000, 90000,
+  120000, 180000, 300000, 600000, 900000, 1800000, 3600000,
 ];
 export function durationBucket(milliseconds: number) {
   return bounds.find((bound) => milliseconds <= bound) ?? 3600000;

@@ -55,7 +55,11 @@ try {
     await page.locator("footer").getByText("Running on sample data", { exact: false }).waitFor();
     const t = await timings(page);
     points.firstPreviewMs.push(t("previewReady"));
-    points.editMs.push(t("firstEditReady") - t("firstEdit"));
+    // Validate the independent marker against the first-edit milestones.
+    // Later edits have no navigation-relative pair.
+    const edit = t("editPreview");
+    assert.ok(edit >= 160 && edit <= t("firstEditReady") - t("firstEdit") + 2);
+    points.editMs.push(edit);
     await page.reload();
     await frame.getByRole("heading", { name: "Performance sample" }).waitFor();
     await page.locator("footer").getByText("Running on sample data", { exact: false }).waitFor();

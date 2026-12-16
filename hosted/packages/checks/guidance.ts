@@ -15,6 +15,8 @@ export type Area = keyof typeof areas;
 export const steps = {
   open: ["workspace", "Open workspace"],
   package: ["workspace", "Check starter"],
+  previewHost: ["preview", "Connect to preview"],
+  editPreview: ["preview", "Update after edit"],
   compile: ["preview", "Compile preview"],
   render: ["preview", "Render preview"],
   previewReady: ["preview", "First preview"],
@@ -141,6 +143,8 @@ export function guidance(m: Metric) {
       return "The time can include time away from this page and waiting for a status check.";
     if (action === "previewReady" || action === "firstEdit" || action === "firstEditReady")
       return "This timing starts at page navigation. It includes time spent before making an edit.";
+    if (action === "editPreview")
+      return "From the latest edit until the changed app appeared, including the delay while you type.";
     if (action === "sql") return "This records an owner report. Check the app and database separately.";
     if (action === "taskHandoff" || action === "ideaHandoff")
       return "Preparing a handoff does not start a provider task.";
@@ -168,6 +172,8 @@ export function guidance(m: Metric) {
         : "Inspect the proposal and compare the type results with the saved base.";
     return "Check the connection and rerun the browser type check. You can also check an exported copy.";
   }
+  if (action === "previewHost" || (action === "compile" && cause === "unavailable"))
+    return "Check the network and browser restrictions. Restart the preview after access returns.";
   if (action === "compile" || action === "render")
     return "Review Problems in Code. Save a backup before undoing an edit or restoring source.";
   if (action === "workspaceError" || action === "worker")

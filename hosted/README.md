@@ -78,7 +78,7 @@ The test prints `SQLAPP_BOARD_FIXTURE` for Chromium's extracted personalized ZIP
 
 The build compiles a sample client from the reviewed starter. The worker compares all UI files with that client and regenerates the typed model before using the precompiled code. Visual changes pass validated serialized data. A TSX, CSS or other source change triggers the on-demand WebAssembly compiler. Both paths render in the same isolated frame.
 
-With the local server running and other test suites stopped, use `npm run test:performance` for 20 Chromium profiles or `npm run test:performance -- 5` for a short run. This reads the same bounded diagnostics as the local export. The output includes time to first preview, edit-to-preview latency, reload and uncompressed initial response bytes. Loopback timing excludes production network conditions.
+With the local server running and other test suites stopped, use `npm run test:performance` for 20 Chromium profiles or `npm run test:performance -- 5` for a short run. This reads the same bounded diagnostics as the local export. The output includes time to first preview, edit-to-preview latency, reload and uncompressed initial response bytes. Each `editPreview` observation includes the wait after typing. The script checks the first one against the independent first-edit markers. See [timing and failure categories](docs/operations.md#what-is-recorded). Loopback timing excludes production network conditions.
 
 Builds stage both sites and the bundled Function before replacing their generated directories. Failed builds leave the previous output in place. An unrecognized prior file is kept outside the served roots under `.cache`. Check the build warning before clearing that directory.
 

@@ -34,12 +34,12 @@ test("only rounded durations and approved dimensions can leave the page", () => 
     (m) => sent.push(m),
     () => 42,
   );
-  for (const ms of [0, 1, 24, 51, 300, 750, 751, 1250, 10000, 85000, 299999, 3600010]) {
+  for (const ms of [0, 1, 24, 51, 300, 401, 500, 501, 750, 751, 1250, 10000, 85000, 299999, 3600010]) {
     record.note("verificationJob", "pass", "none", ms);
   }
   assert.deepEqual(
     sent.map((m) => m.durationMs),
-    [0, 10, 25, 100, 400, 750, 1000, 1500, 10000, 90000, 300000, 3600000],
+    [0, 10, 25, 100, 400, 500, 500, 750, 750, 1000, 1500, 10000, 90000, 300000, 3600000],
   );
   assert.equal(record.records()[2].durationMs, 24);
   for (const m of sent) {

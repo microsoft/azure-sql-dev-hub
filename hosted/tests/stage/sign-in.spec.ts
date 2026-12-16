@@ -269,11 +269,21 @@ for (const project of ["board", "brief"])
             "verificationJob",
             "exampleReview",
             "exampleApplied",
+            "editPreview",
+            "previewHost",
             "saved",
             "preflight",
             "subscriptions",
           ])
             expect(actions()).not.toContain(past);
+          await button("Design").click();
+          await page.getByLabel("Business name").fill("Timing fixture");
+          await page.getByLabel("Business name").press("Enter");
+          await expect.poll(actions).toContain("editPreview");
+          const samples = sent.filter((m) => m.action === "editPreview");
+          expect(samples).toHaveLength(1);
+          expect(samples[0].durationMs).toBeGreaterThanOrEqual(200);
+          expect(JSON.stringify(events)).not.toContain("Timing fixture");
           await button("Diagnostics").click();
           await page.getByLabel("Share these measurements").uncheck();
           await button("Close").click();
