@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { AppModel, Files, ModelOp } from "../../packages/contracts/index.ts";
+import type { Endpoint } from "../../packages/preview-data/index.ts";
 import type { Draft } from "./storage.ts";
 import type { useTypes } from "./useTypes.ts";
 import type { useBindings } from "./useBindings.ts";
@@ -48,7 +49,7 @@ export interface Work {
   jump?: { path: string; line: number; column: number };
   draft: Draft;
   recovery?: Files;
-  navigate: (tab: Tab) => void;
+  navigate: (tab: Tab, api?: Endpoint) => void;
   code: (path: string, line?: number, column?: number) => void;
   edit: (path: string, text: string) => void;
   operation: (op: ModelOp, key?: string) => void;
@@ -110,7 +111,7 @@ export function Modal({
     </dialog>
   );
 }
-export function Trace({ field }: { field: string }) {
+export function Trace({ field, inspect }: { field: string; inspect?: () => void }) {
   const { code, navigate } = useWorkspace();
   return (
     <div className="trace">
@@ -120,7 +121,7 @@ export function Trace({ field }: { field: string }) {
           Task card <code>{field}</code>
         </li>
         <li>
-          <button className="link" onClick={() => navigate("api")}>
+          <button className="link" onClick={inspect ?? (() => navigate("api"))}>
             GET /api/tasks
           </button>
         </li>

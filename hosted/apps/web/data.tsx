@@ -67,7 +67,7 @@ export function Data() {
         </div>
         <div>
           <h2 className="overline">API surface</h2>
-          <button className="link" onClick={() => navigate("api")}>
+          <button className="link" onClick={() => navigate("api", table)}>
             app.v_{table}
           </button>
           {table === "tasks" && (

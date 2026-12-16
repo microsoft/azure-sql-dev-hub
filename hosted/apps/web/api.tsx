@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useWorkspace, Trace } from "./workspace.tsx";
 import {
   endpoints,
@@ -8,16 +8,88 @@ import {
   type Example,
 } from "../../packages/preview-data/index.ts";
 
+import { activityLimit } from "../../packages/preview-data/activity.ts";
+import "./api.css";
+
 function example(key: Endpoint) {
   if (key === "tasks") return "/api/tasks?$filter=status eq 'doing'&$first=2";
   return "/api/" + key;
 }
 
-export function Api() {
+function ActivityPanel({ inspect }: { inspect: (entity: Endpoint, state: Example) => void }) {
+  const { preview, navigate } = useWorkspace();
+  const { activity, clearActivity } = preview;
+  return (
+    <section aria-label="Preview activity" className="panel stack small api-activity">
+      <div className="line">
+        <h2>Preview activity</h2>
+        <span className="badge">Simulated</span>
+        <button className="link push" disabled={!activity.length} onClick={clearActivity}>
+          Clear activity
+        </button>
+      </div>
+      <p className="caption">
+        Each sample refresh represents three reads. Status codes illustrate the client result without calling
+        a server.
+      </p>
+      {preview.paused ? (
+        <p>Resume the preview to see new activity.</p>
+      ) : preview.problem ? (
+        <p className="warning">The preview has an error. Activity may be from the last working version.</p>
+      ) : !preview.healthy ? (
+        <p role="status">Waiting for the preview…</p>
+      ) : null}
+      {activity.length ? (
+        <>
+          <ol className="activity-list" aria-label="Simulated API requests">
+            {activity.map(({ index, entity, method, status, example }) => (
+              <li key={index}>
+                <span className="caption">#{index}</span>
+                <code>
+                  {method} /api/{entity}
+                </code>
+                <strong className={status === 200 ? "applied" : "declined"}>
+                  {status} · {example}
+                </strong>
+                <button
+                  className="link"
+                  onClick={() => inspect(entity, example)}
+                  aria-label={"Show example for " + method + " /api/" + entity + " · " + index}
+                >
+                  Show example
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p className="caption">Up to {activityLimit} calls, newest first. Examples use starter rows.</p>
+        </>
+      ) : (
+        preview.healthy && <p>Refresh the board or save a sample task to see activity here.</p>
+      )}
+      <div className="line">
+        <button className="link" onClick={() => navigate("design")}>
+          Go to preview
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function Api({ initial }: { initial: Endpoint }) {
   const { model, files, code, show } = useWorkspace();
-  const [entity, setEntity] = useState<Endpoint>("tasks");
-  const [query, setQuery] = useState(example("tasks"));
+  const [entity, setEntity] = useState<Endpoint>(initial);
+  const [query, setQuery] = useState(example(initial));
   const [outcome, setOutcome] = useState<Example>("Success");
+  const panel = useRef<HTMLHeadingElement>(null);
+  function select(key: Endpoint, kind: Example = "Success") {
+    setEntity(key);
+    setQuery(example(key));
+    setOutcome(kind);
+    panel.current?.focus();
+  }
+  const sql = entity === "task-commands" ? "db/generated/task-command.sql" : "db/generated/views.sql";
+  const sqlObject = endpoints[entity][1];
+  const sqlLine = files[sql].split("\n").findIndex((line) => line.includes(sqlObject)) + 1;
   const response = request(files, model, entity, query, outcome);
   return (
     <div className="two api-page">
@@ -28,7 +100,7 @@ export function Api() {
             Data API builder serves these at <code>/api</code> on the app's origin.
           </p>
         </div>
-        <div className="table-wrap" tabIndex={0}>
+        <div className="table-wrap endpoint-table">
           <table>
             <thead>
               <tr>
@@ -43,16 +115,16 @@ export function Api() {
               {(Object.keys(endpoints) as Endpoint[]).map((key) => (
                 <tr key={key} className={key === entity ? "new-field" : ""}>
                   <th scope="row">
-                    <button
-                      className="link"
-                      onClick={() => {
-                        setEntity(key);
-                        setQuery(example(key));
-                        setOutcome("Success");
-                      }}
-                    >
+                    <button className="link" onClick={() => select(key)}>
                       {key === "task-commands" ? "POST" : "GET"} /api/{key}
                     </button>
+                    <div className="compact-info">
+                      <code>{endpoints[key][1]}</code>
+                      <p className="caption">
+                        {endpoints[key][0]} · App owner ·{" "}
+                        {key === "task-commands" ? "Create, update, delete" : "Read"}
+                      </p>
+                    </div>
                   </th>
                   <td>{endpoints[key][0]}</td>
                   <td>
@@ -65,6 +137,7 @@ export function Api() {
             </tbody>
           </table>
         </div>
+        <ActivityPanel inspect={select} />
         <div className="cards">
           <div className="panel">
             <h3>How a write works</h3>
@@ -81,7 +154,7 @@ export function Api() {
             </p>
           </div>
           <div className="panel">
-            <Trace field={model.fields.at(-1)?.id || "dueDate"} />
+            <Trace field={model.fields.at(-1)?.id || "dueDate"} inspect={() => select("tasks")} />
           </div>
         </div>
         <div className="line">
@@ -95,7 +168,9 @@ export function Api() {
       </section>
       <aside className="rail inspector">
         <div className="line">
-          <h2>Try request</h2>
+          <h2 ref={panel} tabIndex={-1}>
+            Try request
+          </h2>
           <span className="badge">Sample data</span>
         </div>
         <label>
@@ -126,6 +201,9 @@ export function Api() {
           Examples stay in your browser. Status codes illustrate client states. DAB can return a command error
           inside a successful HTTP response.
         </p>
+        <button className="link" onClick={() => code(sql, sqlLine)}>
+          View SQL for {sqlObject}
+        </button>
         <button onClick={() => show("agent", { kind: "api", endpoint: entity })}>
           Ask an agent about this API
         </button>

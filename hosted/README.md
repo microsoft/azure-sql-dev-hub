@@ -30,6 +30,14 @@ For a deployable package, isolated API checks and cutover instructions, follow t
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
 
+### Follow a board change through the API
+
+Save a task in Design. In **API** look under **Preview activity** for `POST /api/task-commands` and the three reads after it. The newest entry appears first. **Show example** opens a request for the same endpoint and client outcome using starter rows. Choose **View SQL** for the corresponding read-only view or procedure. From Data, select Members or Projects and follow the view name to open the matching example.
+
+The preview uses the in-memory client. A single sample snapshot stands for the three read endpoints. Codes in this panel illustrate outcomes such as conflict. With DAB, inspect the command receipt even after HTTP 200. A successful automatic refresh after saving in the sample app can follow an applied or replayed receipt.
+
+Only the latest 24 entries for the current preview are kept in memory. Clearing them leaves your sample rows alone. Rebuilding, resetting sample data or closing the frame starts a fresh list. If the current build fails, check the warning about the last working version. The list contains no queries, request bodies, row values or credentials. A custom preview may produce incomplete or misleading entries. Always run the saved project checks separately.
+
 ### Find or copy a local draft
 
 Choose **Drafts** in the footer or **Browse local drafts** in Project or Workspace tools. Open another draft in a new tab. Use **Refresh drafts** after a save in a different tab. Each page checks up to ten local keys, including earlier projects saved to GitHub before making any source edits. Older drafts may have no saved time. Listing them runs no app code and makes no GitHub or Azure request.

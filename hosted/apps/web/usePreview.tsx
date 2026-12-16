@@ -4,12 +4,15 @@ import type { Files, PreviewMessage } from "../../packages/contracts/index.ts";
 import { getModel, modelPath } from "../../packages/compiler/model.ts";
 import { connect, type Mode, type Slot, type View } from "./bridge.ts";
 import { createCompiler, type Bundle, type Problem, type Result } from "./compiler.ts";
+import { appendActivity, type Activity } from "../../packages/preview-data/activity.ts";
 import { note } from "./diagnostics.ts";
 
 export function usePreview(files: Files, title = "Sample app") {
   const [mode, setMode] = useState<Mode>("interact");
   const [slot, setSlot] = useState<Slot>("card");
   const [view, setView] = useState<View>("board");
+  const [activity, setActivity] = useState<Activity[]>([]);
+  const clearActivity = () => setActivity([]);
   const [sampleEdits, setSampleEdits] = useState(0);
   const [frameKey, setFrameKey] = useState(0);
   const [ready, setReady] = useState(false);
@@ -29,6 +32,8 @@ export function usePreview(files: Files, title = "Sample app") {
   const compiler = useRef<ReturnType<typeof createCompiler> | null>(null);
   const watchdog = useRef(0);
   const detach = () => {
+    clearActivity();
+    setSampleEdits(0);
     compiler.current?.stop();
     bridge.current?.close();
     window.clearTimeout(watchdog.current);
@@ -44,7 +49,6 @@ export function usePreview(files: Files, title = "Sample app") {
     detach();
     setFrameKey((i) => i + 1);
     setRetry((i) => i + 1);
-    setSampleEdits(0);
     note("recover", "retry");
   };
   const onResult = (result: Result) => {
@@ -90,6 +94,7 @@ export function usePreview(files: Files, title = "Sample app") {
   }, [files, paused, retry]);
 
   const load = (next: Bundle) => {
+    clearActivity();
     sent.current = next;
     setShown(undefined);
     bridge.current?.send({ v: 1, type: "load", buildId: ++sequence.current, css: next.css, js: next.js });
@@ -136,6 +141,9 @@ export function usePreview(files: Files, title = "Sample app") {
       case "route":
         setView(msg.route);
         break;
+      case "request":
+        setActivity((rows) => appendActivity(rows, msg));
+        break;
       case "fixture.changed":
         setSampleEdits((n) => n + 1);
         break;
@@ -172,6 +180,7 @@ export function usePreview(files: Files, title = "Sample app") {
     bridge.current?.send({ v: 1, type: "navigate", route });
   }
   function reset() {
+    clearActivity();
     setSampleEdits(0);
     bridge.current?.send({ v: 1, type: "fixtures.reset" });
     note("reset", "pass");
@@ -199,6 +208,8 @@ export function usePreview(files: Files, title = "Sample app") {
       src={config.preview + "/"}
       onLoad={(event) => {
         bridge.current?.close();
+        clearActivity();
+        setSampleEdits(0);
         window.clearTimeout(watchdog.current);
         sent.current = undefined;
         setReady(false);
@@ -217,6 +228,8 @@ export function usePreview(files: Files, title = "Sample app") {
     view,
     navigate,
     sampleEdits,
+    activity,
+    clearActivity,
     reset,
     problem,
     paused,

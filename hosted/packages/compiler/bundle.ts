@@ -16,6 +16,14 @@ function vfs(files: Files): Plugin {
     setup(build) {
       build.onResolve({ filter: /.*/ }, (args) => {
         if (args.kind === "entry-point") return { path: uiRoot + "main.tsx", namespace: "board" };
+        // Wrap only the sample client passed to the root of the browser
+        // preview. The original module, Vite build and ZIP stay untouched.
+        if (
+          args.namespace === "board" &&
+          args.importer === uiRoot + "main.tsx" &&
+          args.path === "./data/fixture.ts"
+        )
+          return { path: uiRoot + "activity.ts", namespace: "sample" };
         if (Object.hasOwn(modules, args.path)) return { path: args.path, namespace: "runtime" };
         const parts = args.importer.split("/").slice(0, -1);
         if (args.path.startsWith("./") || args.path.startsWith("../")) {
@@ -32,6 +40,12 @@ function vfs(files: Files): Plugin {
           errors: [{ text: "Only project source, React and the built-in client are available here." }],
         };
       });
+      build.onLoad({ filter: /.*/, namespace: "sample" }, () => ({
+        contents: `import { fixture as create } from "./data/fixture.ts";
+          export { sample } from "./data/fixture.ts";
+          export const fixture = (...args) => window.boardRuntime.withActivity(create(...args));`,
+        loader: "js",
+      }));
       build.onLoad({ filter: /.*/, namespace: "runtime" }, (args) => ({
         contents: "module.exports = window.boardRuntime." + modules[args.path] + ";",
         loader: "js",

@@ -27,6 +27,7 @@ import { update } from "./history.ts";
 import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
 import { download, monitorFailures, note } from "./diagnostics.ts";
 import { Screens, Inspector } from "./design.tsx";
+import type { Endpoint } from "../../packages/preview-data/index.ts";
 import { Api } from "./api.tsx";
 import { Data } from "./data.tsx";
 import { Changes, Editor, FilesPane } from "./code.tsx";
@@ -152,7 +153,9 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     return () => window.removeEventListener("keydown", escape);
   }, [dialog]);
 
-  function navigate(next: Tab) {
+  const [apiEntry, setApiEntry] = useState<Endpoint>("tasks");
+  function navigate(next: Tab, endpoint: Endpoint = "tasks") {
+    if (next === "api") setApiEntry(endpoint);
     toast("");
     setTab(next);
     setProperties(false);
@@ -460,7 +463,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
               {tab !== "code" && <Inspector />}
             </div>
             {tab === "data" && <Data />}
-            {tab === "api" && <Api />}
+            {tab === "api" && <Api initial={apiEntry} />}
             {tab === "changes" && <Changes />}
             {tab === "project" && <Project />}
           </main>

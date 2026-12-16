@@ -168,7 +168,10 @@ document.addEventListener(
 document.addEventListener("submit", (event) => event.preventDefault());
 window.addEventListener("board:changed", (event) => {
   send({ v: 1, type: "fixture.changed", entity: "tasks", id: (event as CustomEvent).detail });
-  send({ v: 1, type: "request", method: "POST", path: "/api/task-commands", status: 200 });
+});
+window.addEventListener("board:request", (event) => {
+  const message: unknown = (event as CustomEvent).detail;
+  if (is("PreviewMessage", message) && message.type === "request") send(message);
 });
 window.addEventListener("board:route", (event) => {
   send({ v: 1, type: "route", route: (event as CustomEvent).detail });
