@@ -1,7 +1,8 @@
 // Opt-in wall-clock rehearsal. This creates ONLY a disposable SQL Server
 // with the test login, loopback DAB process and synthetic browser identities.
 import assert from "node:assert/strict";
-import { chromium, firefox, webkit, type Browser, type Page } from "@playwright/test";
+import { chromium, firefox, webkit, type Browser } from "@playwright/test";
+import { pages, type Probe } from "./pages.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { join } from "node:path";
 import { template } from "../../scripts/starter.ts";
@@ -24,54 +25,9 @@ const counters = `CREATE EVENT SESSION board_idle ON SERVER
  ADD TARGET package0.event_counter;
  ALTER EVENT SESSION board_idle ON SERVER STATE=START;`;
 
-interface Probe {
-  engine: string;
-  board: Page;
-  verify: Page;
-  reads: number;
-  writes: number;
-  errors: number;
-}
-
-async function open(browser: Browser, engine: string, origin: string, principal: Record<string, string>) {
-  const context = await browser.newContext({ serviceWorkers: "block" });
-  context.setDefaultTimeout(25000);
-  const board = await context.newPage();
-  const verify = await context.newPage();
-  const probe: Probe = { engine, board, verify, reads: 0, writes: 0, errors: 0 };
-  for (const page of [board, verify]) page.on("pageerror", () => probe.errors++);
-  await context.route("**/*", async (route) => {
-    const req = route.request(),
-      url = new URL(req.url());
-    const reject = () => {
-      probe.errors++;
-      return route.abort();
-    };
-    if (url.origin !== origin) return reject();
-    if (url.pathname.startsWith("/api/")) {
-      const h = await req.allHeaders();
-      if (req.method() === "POST") {
-        if (h.origin !== origin || h["x-board-command"] !== "1") return reject();
-        probe.writes++;
-      } else if (req.method() === "GET") probe.reads++;
-      else return reject();
-      // Disable redirects on this exact loopback proxy. Never attach the test
-      // principal to an external request or an arbitrary relative link.
-      const response = await route.fetch({ headers: { ...h, ...principal }, maxRedirects: 0 });
-      try {
-        if (response.status() >= 300 && response.status() < 400) return reject();
-        return await route.fulfill({ response });
-      } finally {
-        await response.dispose();
-      }
-    }
-    if (req.method() !== "GET") return reject();
-    if (url.pathname === "/" || url.pathname === "/verify/")
-      return route.fulfill({ path: join(dist, url.pathname, "index.html") });
-    if (/^\/assets\/[A-Za-z0-9_.-]+\.(js|css)$/.test(url.pathname))
-      return route.fulfill({ path: join(dist, url.pathname) });
-    return route.fulfill({ status: 404 });
-  });
+async function open(browser: Browser, origin: string, principal: Record<string, string>) {
+  const probe = await pages(browser, dist, origin, principal);
+  const { verify, board } = probe;
   await verify.goto(origin + "/verify/");
   await verify.getByRole("button", { name: "Run the check" }).waitFor();
   assert.equal(probe.reads + probe.writes, 0);
@@ -130,7 +86,7 @@ async function main() {
         for (const engine of [chromium, firefox, webkit]) {
           const browser = await engine.launch();
           browsers.push(browser);
-          probes.push(await open(browser, engine.name(), origin, headers()));
+          probes.push(await open(browser, origin, headers()));
         }
         const calls = () => probes.reduce((n, p) => n + p.reads + p.writes, 0);
         const api = calls();

@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { downloadBoard, verifyDesktopProject } from "./desktop.ts";
 import { test, expect, type Page } from "@playwright/test";
 
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const dialog = (page: Page) => page.locator("dialog[open]");
+import { button, dialog, select, target, authorize, approve } from "./workflow.ts";
+
 const fit = async (page: Page) =>
   expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
 
@@ -28,10 +28,6 @@ async function verified(page: Page, personalize = false) {
   await button(page, "Continue to Azure").click();
   await button(page, "Connect demo Azure").click();
   await expect(page.locator("#subscription option")).toHaveCount(4);
-}
-async function select(page: Page, index = 1) {
-  await page.locator("#subscription").selectOption({ index });
-  await button(page, "Check subscription").click();
 }
 test("a phone can check access, decline a region and review only after consenting to this target", async ({
   page,
@@ -73,29 +69,6 @@ test("a phone can check access, decline a region and review only after consentin
   expect(outside).toEqual([]);
 });
 
-async function target(page: Page, rollback = false) {
-  await select(page);
-  await page.getByLabel(/I accept the public SQL/).check();
-  await button(page, "Review deployment").click();
-  if (rollback) await page.getByLabel(/Restore the previous app/).check();
-}
-async function authorize(page: Page, buttonName = "Deploy test app") {
-  await expect(button(page, buttonName)).toBeDisabled();
-  await page.getByLabel(/I reviewed the code/).check();
-  await expect(button(page, buttonName)).toBeDisabled();
-  await page.getByLabel(/Simulate cost approval/).check();
-  await button(page, buttonName).click();
-  await expect(button(page, "Simulate reviewer approval")).toBeEnabled();
-  await expect(dialog(page).locator(".review-digest")).toHaveText(/^Deploy sha256:[a-f0-9]{64}$/);
-}
-async function approve(page: Page) {
-  await button(page, "Simulate reviewer approval").click();
-  await expect(dialog(page)).toContainText("Deployment rehearsal complete");
-  await expect(dialog(page)).toContainText("Temporary role and trust removed");
-  await expect(dialog(page)).toContainText("No app was hosted");
-  await expect(dialog(page).locator("a[href*='.invalid']")).toHaveCount(0);
-  await expect(button(page, "Simulate app check")).toBeEnabled();
-}
 async function proof(page: Page) {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((res, rej) => {
@@ -346,9 +319,14 @@ test("manage a test app on a phone, recheck its inventory and require individual
   expect(await proof(page)).toMatchObject({ private: true, runs: 2, grants: 0, secret: false });
   await page.reload();
   await button(page, "Publish").click();
-  await button(page, "Connect demo account").click();
   await expect(dialog(page)).toContainText("Simulated private save");
+  await button(page, "Connect demo account").click();
+  // The local save appears before reconnecting. Wait for actual account
+  // access and the resulting layout before leaving this phone dialog.
+  await expect(dialog(page)).toContainText("Connected as demo-owner");
+  await expect(button(page, "Compare with GitHub")).toBeEnabled();
   await button(page, "Back to workspace").click();
+  await expect(dialog(page)).toHaveCount(0);
   await page.setViewportSize({ width: 1300, height: 900 });
   await page.locator("nav.tabs>button").filter({ hasText: "Project" }).click();
   await button(page, "Manage resources").click();

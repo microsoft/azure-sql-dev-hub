@@ -16,6 +16,16 @@ test("local validation selects only fixed checks, builds once and requires expli
   const sql = plan(["--accept-sql-container-terms"]);
   assert.equal(sql.length, 1);
   assert.deepEqual(sql[0].args, ["run", "test:sql"]);
+  const journey = "Browser release to SQL";
+  assert.ok(standard.every((s) => s.id !== journey));
+  const complete = plan(["--accept-sql-container-terms", "browser", "browser"]);
+  assert.equal(complete.filter((s) => s.id === journey).length, 1);
+  assert.equal(complete.at(-2)?.id, sql[0].id);
+  assert.deepEqual(complete.at(-1), {
+    id: journey,
+    tool: "npm",
+    args: ["run", "test:browser", "--", "--config", "tests/journey/playwright.config.ts"],
+  });
   assert.deepEqual(
     localSettings({
       Path: "node",

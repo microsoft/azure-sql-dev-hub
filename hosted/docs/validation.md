@@ -46,6 +46,19 @@ Review the [SQL Server container terms](https://go.microsoft.com/fwlink/?LinkId=
 node scripts/validate.ts --accept-sql-container-terms
 ```
 
+### Follow the browser release into SQL
+
+Selecting both `browser` and `--accept-sql-container-terms` adds **Browser release to SQL** after the ordinary SQL tests. For a focused rerun use the commands below after installing all prerequisites and reviewing the same SQL terms. The focused test starts its own disposable container with the terms accepted. Leave ports 4173 and 4174 available or use servers from the same build.
+
+```sh
+npm run build
+npm run test:browser -- --config tests/journey/playwright.config.ts
+```
+
+In Chromium the test simulates an Equipment loans request, an independent name change, pull request regeneration, review, merge, verification and approval. It downloads the saved revision with a simulation receipt. It checks the receipt, full source digest and Builder archive digest against the in-browser simulation. It also compares every runtime path and byte with the example from this checkout before executing anything from the archive.
+
+The test installs the actual runtime archive in a fresh directory, builds the UI with the reviewed commit ID and packages the .NET host. It applies regenerated migrations twice, confirms the app check, creates a loan through DAB, checks the row directly in SQL, reloads, returns the loan, verifies the version and deletes the row. Only synthetic headers reach the loopback server. The UI uses the production client. No remote authorization, uploaded ZIP, managed identity, network policy, Builder environment or billable resource is verified by this test.
+
 ## Measure idle time and the first request
 
 For a separate wall-clock check, use the same tools, isolated checkout and SQL Server terms as above. Only proceed if authorized to accept those terms. The script starts its own loopback test container with the terms accepted, a packaged DAB process and synthetic owner headers. Run from `hosted/` after `npm run setup:starter`. Rebuild both outputs for the revision under test. Do not run other starter builds against this checkout at the same time.

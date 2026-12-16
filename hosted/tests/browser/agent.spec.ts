@@ -5,43 +5,8 @@ import { downloadBoard } from "./desktop.ts";
 import { parse, sha256 } from "../../packages/contracts/index.ts";
 import { commitFiles, contents, type World } from "../../packages/rehearsal/github.ts";
 
-const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const dialog = (page: Page) => page.locator("dialog[open]");
-const trial = (page: Page) => page.frameLocator("iframe[title='Proposed app']");
-const original = (page: Page) => page.frameLocator("iframe[title='Sample app']");
-async function prepare(page: Page, provider = "github", field: boolean | "loans" = false) {
-  await page.goto("/?intent=agent");
-  await expect(dialog(page)).toContainText("Build with an agent");
-  if (field) await btn(page, field === "loans" ? "Use equipment loans example" : "Use field example").click();
-  await page.getByLabel("Where to work").selectOption(provider);
-  await btn(page, "Review GitHub save").click();
-  await btn(page, "Connect demo account").click();
-  await btn(page, "Save and review task").click();
-  const commit = btn(page, "Commit reviewed brief");
-  await expect(commit).toBeDisabled();
-  await expect(dialog(page).locator(".diff")).toContainText("rq_");
-  await expect(dialog(page).locator(".diff")).toContainText(
-    field === "loans" ? "Track equipment loans" : field ? "Add a nullable Reference" : "Due soon",
-  );
-  await page.getByLabel(/I reviewed the request/).check();
-  await commit.click();
-  await expect(dialog(page)).toContainText("Ready for approval");
-  const start = btn(page, provider === "github-copilot" ? "Simulate Copilot task" : "Prepare handoff");
-  await expect(start).toBeDisabled();
-  await page.getByLabel(/Simulate approval/).check();
-  await start.click();
-  await expect(btn(page, "Simulate pull request")).toBeEnabled();
-}
-async function mark(page: Page) {
-  const mark = btn(page, "Record my review");
-  await expect(mark).toBeDisabled();
-  await page.getByLabel(/I tried this version/).check();
-  await mark.click();
-  await expect(btn(page, "Simulate owner merge")).toBeEnabled();
-  await btn(page, "Simulate owner merge").click();
-  await btn(page, "Confirm simulated squash merge").click();
-  await expect(dialog(page)).toContainText("Reviewed files found in the merged commit");
-}
+import { button as btn, dialog, trial, original, prepare, mark } from "./workflow.ts";
+
 test("guided Due soon handoff, isolated review, three-way merge and fresh verification", async ({ page }) => {
   const external: string[] = [];
   page.on("request", (r) => {

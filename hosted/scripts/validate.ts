@@ -47,6 +47,10 @@ export function plan(options: string[]): Step[] {
     if (selected.has("checks") && !selected.has("host"))
       steps.splice(buildAt + 1, 0, tests("Static package", "tests/host/package.test.ts"));
   }
+  if (selected.has("browser") && selected.has("--accept-sql-container-terms"))
+    steps.push(
+      npm("Browser release to SQL", "test:browser", "--", "--config", "tests/journey/playwright.config.ts"),
+    );
   return steps;
 }
 
