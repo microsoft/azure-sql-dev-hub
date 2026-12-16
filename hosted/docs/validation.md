@@ -36,6 +36,19 @@ node scripts/validate.ts checks browser gallery export
 
 The `host` group can be added to the same command. When combined with `checks` it includes the package test once. For a performance sample run `npm start` and `npm run test:performance` in separate terminals after other tests finish.
 
+### Use separate ports in a second checkout
+
+For a focused editor run, set both origins before building in a new terminal. Use two free loopback ports distinct from the gallery. For example, in PowerShell run
+
+```powershell
+$env:WORKSPACE_ORIGIN = "http://127.0.0.1:6573"
+$env:PREVIEW_ORIGIN = "http://127.0.0.1:6579"
+npm run build
+npm run test:browser -- tests/browser/workspace.spec.ts
+```
+
+The editor, starter update, performance and [browser release into SQL](#follow-the-browser-release-into-sql) checks use that pair. Start the matching servers for performance as described above. The network assertions accept exactly these two origins. Keep the SQL prerequisites and terms below in mind. Use a fresh terminal and the default ports for the gallery and grouped validation.
+
 ## Optional SQL checks
 
 Use Docker or set `BOARD_CONTAINER_ENGINE=podman`. These tests use SQL Server 2022, DAB, the three browsers and synthetic data. They run a local disposable SQL Server container, exercise schema and grant changes, simulate identity headers, pair a browser and verify a persisted write. The upgrade test adds Equipment to a board with four existing extension fields, runs the old and new production clients and checks loan creation, an ambiguous save, retry, return and deletion through DAB. Keep Docker or Podman running and check container cleanup after an interrupted run. Never point the tests at an existing database.

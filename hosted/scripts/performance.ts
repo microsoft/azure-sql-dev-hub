@@ -4,8 +4,10 @@ import { chromium, type Page } from "@playwright/test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isMetric } from "../packages/checks/events.ts";
+import { testHosts } from "./test-hosts.ts";
 
-const workspace = "http://127.0.0.1:4173";
+const sites = testHosts();
+const { workspace } = sites;
 const count = Number(process.argv[2] || 20);
 assert.ok(Number.isInteger(count) && count >= 1 && count <= 100, "Use 1 to 100 samples");
 const browser = await chromium.launch();
@@ -37,7 +39,7 @@ try {
     page.on("response", (r) => {
       if (!r.url().startsWith("http")) return;
       const u = new URL(r.url());
-      if (![workspace, "http://127.0.0.1:4174"].includes(u.origin) || r.request().method() !== "GET")
+      if (!sites.includes(r.url()) || r.request().method() !== "GET")
         unexpected.push("unexpected destination");
       requests.push(u.pathname);
       lengths.push(r.body().then((b) => b.length));

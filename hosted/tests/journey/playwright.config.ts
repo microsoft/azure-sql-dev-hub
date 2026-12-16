@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = "http://127.0.0.1:4173";
+import { testHosts } from "../../scripts/test-hosts.ts";
+const { workspace: baseURL } = testHosts();
 export default defineConfig({
   testDir: ".",
   outputDir: "../../test-results/journey",

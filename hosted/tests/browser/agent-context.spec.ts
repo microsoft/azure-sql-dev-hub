@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { expect, test, type Page } from "@playwright/test";
 const dialog = (page: Page) => page.locator("dialog[open]");
 const go = (page: Page, name: string) => page.locator("nav.tabs>button").filter({ hasText: name }).click();
@@ -9,7 +10,7 @@ async function start(page: Page) {
   page.on("request", (r) => {
     if (
       r.url().startsWith("http") &&
-      (!/^http:\/\/127\.0\.0\.1:417[34]\//.test(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
+      (!sites.includes(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
     )
       sent.push(r.url());
   });

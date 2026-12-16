@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
@@ -50,7 +51,7 @@ test("recover an anonymous download on a second device without replacing the ope
   device.on("request", (r) => {
     if (
       r.url().startsWith("http") &&
-      (!/^http:\/\/127\.0\.0\.1:417[34]\//.test(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
+      (!sites.includes(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
     )
       sent.push(r.url());
   });

@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import { button as btn, dialog, trial, original, prepare, mark } from "./workflo
 test("guided Due soon handoff, isolated review, three-way merge and fresh verification", async ({ page }) => {
   const external: string[] = [];
   page.on("request", (r) => {
-    if (r.url().startsWith("http") && !r.url().startsWith("http://127.0.0.1:")) external.push(r.url());
+    if (r.url().startsWith("http") && !sites.includes(r.url())) external.push(r.url());
   });
   await prepare(page);
   await expect(dialog(page)).toContainText("Continue with the provider");

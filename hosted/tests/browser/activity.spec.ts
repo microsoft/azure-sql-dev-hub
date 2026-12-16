@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -24,7 +25,7 @@ test("follow a preview save to its equivalent reads, review the seed example and
   page.on("request", (r) => {
     if (!r.url().startsWith("http")) return;
     if (
-      !r.url().startsWith("http://127.0.0.1:") ||
+      !sites.includes(r.url()) ||
       r.method() !== "GET" ||
       r.url().includes("/api/") ||
       r.url().includes("sentinel")

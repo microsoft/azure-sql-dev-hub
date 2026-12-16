@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
@@ -21,9 +22,7 @@ test("anonymous: edit data, exercise a real form, compare, download and reopen",
   page.on("request", (request) => {
     if (
       request.url().startsWith("http") &&
-      (!/^http:\/\/127\.0\.0\.1:417[34]\//.test(request.url()) ||
-        request.method() !== "GET" ||
-        request.url().includes("/api/"))
+      (!sites.includes(request.url()) || request.method() !== "GET" || request.url().includes("/api/"))
     )
       requests.push(request.url());
   });
@@ -75,14 +74,14 @@ test("opaque origin, sample storage, blocked network and button submission", asy
   const iframe = page.locator("iframe[title='Sample app']");
   await expect(iframe).toHaveAttribute("sandbox", "allow-scripts allow-forms");
   expect(await iframe.evaluate((f: HTMLIFrameElement) => f.contentDocument === null)).toBe(true);
-  const boundary = await app.locator("body").evaluate(async () => {
+  const boundary = await app.locator("body").evaluate(async (_, url) => {
     localStorage.setItem("sample", "ephemeral");
-    const canFetch = await fetch("http://127.0.0.1:4173/starter.json").then(
+    const canFetch = await fetch(url).then(
       () => true,
       () => false,
     );
     return { opaque: self.origin === "null", stored: localStorage.getItem("sample"), canFetch };
-  });
+  }, sites.workspace + "/starter.json");
   expect(boundary).toEqual({ opaque: true, stored: "ephemeral", canFetch: false });
   expect(await page.evaluate(() => localStorage.getItem("sample"))).toBeNull();
   await app.getByRole("button", { name: "+ New task" }).click();

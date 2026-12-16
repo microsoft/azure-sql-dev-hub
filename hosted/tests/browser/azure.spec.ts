@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { readFileSync } from "node:fs";
 import { downloadBoard, verifyDesktopProject } from "./desktop.ts";
 import { test, expect, type Page } from "@playwright/test";
@@ -35,7 +36,7 @@ test("a phone can check access, decline a region and review only after consentin
   await page.setViewportSize({ width: 360, height: 780 });
   const outside: string[] = [];
   page.on("request", (r) => {
-    if (r.url().startsWith("http") && !r.url().startsWith("http://127.0.0.1:")) outside.push(r.url());
+    if (r.url().startsWith("http") && !sites.includes(r.url())) outside.push(r.url());
   });
   await verified(page);
   await expect(button(page, "Check subscription")).toBeDisabled();

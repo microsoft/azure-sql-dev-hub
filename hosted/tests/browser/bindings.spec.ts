@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
@@ -30,7 +31,7 @@ test("restore a missing marker, select the card, undo and export only the accept
   page.on("request", (r) => {
     if (
       r.url().startsWith("http") &&
-      (!/^http:\/\/127\.0\.0\.1:417[34]\//.test(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
+      (!sites.includes(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
     )
       requests.push(r.url());
   });

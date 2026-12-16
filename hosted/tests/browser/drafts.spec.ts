@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
@@ -43,7 +44,7 @@ test("a local copy keeps the edited app, drops account links and opens the origi
   context.on("request", (r) => {
     if (
       r.url().startsWith("http") &&
-      (!r.url().startsWith("http://127.0.0.1:") || r.method() !== "GET" || r.url().includes("/api/"))
+      (!sites.includes(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
     )
       unexpected.push(r.url());
   });

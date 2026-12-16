@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { test, expect, type Page } from "@playwright/test";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -91,7 +92,7 @@ test("save privately without compute, reconnect and verify the exact revision on
   page.on("request", (r) => {
     if (
       r.url().startsWith("http") &&
-      (!/^http:\/\/127\.0\.0\.1:417[34]\//.test(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
+      (!sites.includes(r.url()) || r.method() !== "GET" || r.url().includes("/api/"))
     )
       remote.push(r.url());
   });

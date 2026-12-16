@@ -1,3 +1,4 @@
+import { sites } from "./origins.ts";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
@@ -40,7 +41,7 @@ test("opt-in source check finds a type error behind a healthy preview and jumps 
     if (!r.url().startsWith("http")) return;
     if (r.url().includes("ui-types")) loads.push(r.url());
     if (
-      !/^http:\/\/127\.0\.0\.1:417[34]\//.test(r.url()) ||
+      !sites.includes(r.url()) ||
       r.method() !== "GET" ||
       r.postData() ||
       r.url().includes("/api/") ||
@@ -61,7 +62,7 @@ test("opt-in source check finds a type error behind a healthy preview and jumps 
   await expect(issue).toContainText("TS2339", checkTime);
   await expect(issue).toContainText("TaskCard.tsx");
   await expect(issue).toContainText("unrecognizedSetting");
-  expect(loads).toEqual(["http://127.0.0.1:4173/ui-types.json"]);
+  expect(loads).toEqual([sites.workspace + "/ui-types.json"]);
   await page.setViewportSize({ width: 320, height: 675 });
   expect(await modal(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   if (browserName === "chromium") {

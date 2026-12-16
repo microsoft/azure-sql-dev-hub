@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { sites } from "../browser/origins.ts";
 import { exercise } from "./runtime.ts";
 import { test, expect, type Page } from "@playwright/test";
 import { unzipSync, strFromU8 } from "fflate";
@@ -49,12 +50,9 @@ test("follow one reviewed equipment loan change from a browser save to a real SQ
   baseURL,
 }) => {
   const unexpected: string[] = [];
-  assert(baseURL);
-  const preview = new URL(baseURL);
-  preview.port = String(Number(preview.port) + 1);
+  assert.equal(baseURL, sites.workspace);
   await page.context().route("**/*", (route) => {
-    const { origin } = new URL(route.request().url());
-    if (origin === baseURL || origin === preview.origin) return route.continue();
+    if (sites.includes(route.request().url())) return route.continue();
     unexpected.push("external");
     return route.abort();
   });
