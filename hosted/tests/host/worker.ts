@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { dirname, delimiter } from "node:path";
+import { usageReport } from "../../packages/checks/usage.ts";
 
 export const trialSettings = {
   WORKSPACE_ORIGIN: "https://workspace.example.org",
@@ -167,6 +168,12 @@ export async function exerciseWorker(
       messages.find((m) => m.action === "open"),
       metric,
     );
+    const report = usageReport("loopback");
+    for (const message of messages) report.add(JSON.stringify(message));
+    const { rows } = report.finish();
+    assert.equal(rows.find((row) => row.action === "open")?.current?.p95Ms, 25);
+    assert.equal(rows.find((row) => row.action === "metrics_rejected")?.current?.highestCounter, 1);
+    assert.ok(rows.some((row) => row.action === "github_exchange" && row.cause === "state"));
     await exercise?.("http://127.0.0.1:" + port, watch);
     if (exercise) {
       for (let i = 0; i < 60 && !exchanged; i++) await delay(50);

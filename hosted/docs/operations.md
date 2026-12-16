@@ -136,6 +136,39 @@ AppTraces
 | order by TimeGenerated desc
 ```
 
+## Compare two builds offline
+
+From `hosted/`, use `node scripts/usage.ts CURRENT [BASELINE]` to compare retained event counts, failure categories and latency buckets. The report reads UTF-8 JSON lines from standard input and writes JSON to standard output. It needs no credentials, additional services or database.
+
+Use an authorized, restricted export of the application records above. Select comparable time windows for each build, check sampling and keep only the single field below. Adjust the build labels and time range to the deployment. An example projection for two builds active in the same interval follows.
+
+```kusto
+AppTraces
+| where TimeGenerated > ago(1d)
+| where Message contains "sql_workspace "
+| extend record = extract(@"sql_workspace (\{.*\})", 1, Message)
+| where tostring(parse_json(record).build) in ("trial-2", "trial-1")
+| project record
+```
+
+The input must contain **only the value** of that field, one JSON object per line. Omit headers, timestamps and CSV quoting. Keep the extract private and follow the environment's retention policy. Never feed the tool raw traces, request bodies, local support reports or run logs. Try this synthetic input first in PowerShell 7.
+
+```powershell
+@'
+{"v":1,"build":"trial-2","action":"editPreview","result":"pass","cause":"none","durationMs":500}
+{"v":1,"build":"trial-2","action":"github_exchange","status":403,"cause":"state","elapsedMs":10,"count":1}
+{"v":1,"build":"trial-1","action":"editPreview","result":"pass","cause":"none","durationMs":750}
+'@ | node scripts/usage.ts trial-2 trial-1
+```
+
+For a private extract use `Get-Content -LiteralPath .\events.jsonl -Encoding utf8 | node scripts/usage.ts trial-2 trial-1`. In a POSIX shell use `node scripts/usage.ts trial-2 trial-1 < events.jsonl`. Omit the second label for a single build. Use distinct, public build labels. The report identifies the two sides by argument order only.
+
+- Each row groups one action, outcome and cause. Browser records use `result`. Gateway records use HTTP `status`. A missing side is `null`. Inspect failures, retries, conflicts, cancellations and policy blocks alongside passes. An increased number of errors can also reflect an increase in usage.
+- `records` counts retained events. `timed` excludes browser values of zero, which can mean an untimed event. Gateway timing includes zero. `p50Ms` and `p95Ms` use the nearest rank of the rounded durations. The last bucket caps at one hour. Missing timings stay `null`. `within500Ms` counts timed, successful edit previews at or below 500 ms. In the example only the current build has a qualifying edit. A state rejection in the same build needs separate investigation.
+- `highestCounter` is the highest observed worker counter for that row. Rejection counters can recur across workers and minutes. Never add them together. The tool excludes other builds and `simulated` outcomes, with separate totals. Exclude development builds at the source since some ordinary events also occur in simulations.
+- These counts cannot measure unique visitors, conversion or causality. Browser events require consent and may be dropped or sent again. A status read can succeed while a deployment fails. Trace a suspected regression using synthetic reproduction, appropriate service health checks and separately authorized evidence.
+- Exit code 2 means no report. Check the build labels, data coverage, input size (64 MiB, up to 1024 characters per line), UTF-8 encoding and exact event schema. Unknown fields, unrounded timings and duplicate members invalidate the entire extract, even on a build you did not select. Use the tooling version that recognizes both sets of event codes.
+
 ## Triage
 
 - **Immediate investigation** for an unexpected active revision, exposed credentials, an unrecognized cross-account write, unintended data access, a remaining grant, a mismatched SQL administrator or a release with missing evidence. Pause the affected path and reconcile against the providers before resuming.
