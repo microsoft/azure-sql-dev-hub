@@ -6,7 +6,8 @@ import { type Files } from "../../packages/contracts/index.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { repoUrl, repoName, operatorOf, sameOwner } from "../../packages/github/api.ts";
 import { type Intent } from "../../packages/github/auth.ts";
-import { type Revision, verifyRevision } from "../../packages/github/repository.ts";
+import { starterChanges } from "../../packages/github/upgrade.ts";
+import { type Revision, verifyImport } from "../../packages/github/repository.ts";
 import { combine, compare } from "../../packages/github/compare.ts";
 import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
@@ -269,6 +270,7 @@ export function SourceList({ files, prior }: { files: Files; prior?: Files }) {
           ))}
         </select>
       </label>
+      {path && prior && changed.includes(path) && <FileDiff path={path} base={prior} files={files} />}
       {path && <pre tabIndex={0}>{files[path]}</pre>}
     </details>
   );
@@ -366,7 +368,7 @@ export function CompareRevision({
     if (!connection) return;
     const ok = await run("recover", async (book) => {
       const result = merge ? await combine(base, previous, files, remote.files, choices) : latest;
-      await verifyRevision(connection, remote, base);
+      await verifyImport(connection, remote, base, project.saved?.files);
       if (project.task && (!accepted || !project.proposal?.reviewedSha))
         throw new Error("First review the proposal");
       await book.commit({
@@ -394,6 +396,12 @@ export function CompareRevision({
         <ShieldCheck /> Compare the GitHub version
       </h3>
       <RevisionLabel saved={remote} />
+      {starterChanges(base, remote.files).length > 0 && (
+        <p className="warning">
+          This project uses a previous starter. Loading or combining will keep its editable files and rebuild
+          the draft with the current starter. Review the update before saving it to GitHub.
+        </p>
+      )}
       <p>
         {mine.length} local edits · {theirs.length} remote edits · {overlaps.length} overlapping files.
         Loading or combining updates this draft only. You can undo local file changes.

@@ -5,6 +5,7 @@ This preview runs on synthetic data. Its evidence ID identifies the set of check
 | Local evidence | How to reproduce |
 | --- | --- |
 | Eligible package, restricted file list, deterministic bytes, unsupported model changes and protocol checks | `npm run check` and `npm test` |
+| Read-only recovery of earlier starters, workflow pin rotation, update and rollback | `npm run test:pins` and `npm run test:upgrade` with full Git history |
 | Browser behavior, package corruption, local edits, storage denial, concurrent draft recovery, compiler restart and accessibility | `npm run build` and `npm run test:browser` |
 | Vite, full client compilation and precompiled preview with a fixed clock | `npm run test:parity` |
 | Startup and first edit latency, response sizes and lazy WebAssembly | Run `npm start` and `npm run test:performance` in separate terminals |

@@ -60,6 +60,8 @@ The versioned descriptor in `_data/sqlapp/browser.json` names the browser packag
 
 See [operations and recovery](docs/operations.md) for emergency pauses, log fields and queries, private evidence, incident handling and the limits of opt-in usage measurements. Test with synthetic input before enabling a service.
 
+For earlier saved boards see [starter updates](docs/starter-updates.md) for recovery, review, re-verification and the historical release tests.
+
 ## Local release checks
 
 Install Chromium with `npx playwright install chromium` before the parity check. The test compares an esbuild fixture bundle and a Vite build with a fixed clock. Screenshots are in `.cache/parity`. The export check uses npm and the .NET 10 SDK in a separate fresh directory. To run the generated app directly, see [the task board](templates/task-board/react-dab/README.md).

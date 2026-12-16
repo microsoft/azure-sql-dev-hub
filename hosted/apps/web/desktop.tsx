@@ -28,10 +28,10 @@ export function ContinueProject({ hosted }: { hosted: boolean }) {
         new Blob([new Uint8Array(bytes)], { type: "application/zip" }),
         "task-board-" + saved.head.slice(0, 12) + ".zip",
       );
-      note("export", config.simulation ? "simulated" : "pass");
+      note("desktopExport", config.simulation ? "simulated" : "pass");
     } catch {
       report(true);
-      note("export", "fail", "validation");
+      note("desktopExport", "fail", "validation");
     } finally {
       busy(false);
     }
@@ -61,7 +61,12 @@ export function ContinueProject({ hosted }: { hosted: boolean }) {
                 {config.simulation ? (
                   <p className="steps-info">Simulation only. This example repository has no Codespace.</p>
                 ) : (
-                  <a href={codespace(saved.repo)} target="_blank" rel="noreferrer">
+                  <a
+                    href={codespace(saved.repo)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => note("codespaces", "manual")}
+                  >
                     Review on GitHub <ExternalLink />
                   </a>
                 )}

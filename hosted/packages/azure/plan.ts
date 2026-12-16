@@ -17,7 +17,7 @@ import { confirmId, operationId, type Revision } from "../github/repository.ts";
 import { ensure, uuid } from "./arm.ts";
 import { addresses, manifest, region, targetOf, type Target } from "./inventory.ts";
 import { type Discovery } from "./preflight.ts";
-import { policyHash, type Pilot } from "./policy.ts";
+import { policyHash, recordedPolicy, type Pilot } from "./policy.ts";
 
 export const planLifetime = 30 * 60 * 1000;
 export interface Client {
@@ -93,11 +93,15 @@ export interface Review {
   policy: Pilot;
   history: History;
 }
-function sameEnvironment(previous: Published, target: Target, { revision, policy }: Review) {
+async function sameEnvironment(previous: Published, target: Target, { revision, policy }: Review) {
   const { plan, receipt, evidence } = previous;
+  ensure(is("PublishPlan", plan), "history");
   ensure(
-    is("PublishPlan", plan) &&
-      is("Receipt", receipt) &&
+    (await policyHash(recordedPolicy(policy, plan), revision.repo, target)) === plan.policyDigest,
+    "changed",
+  );
+  ensure(
+    is("Receipt", receipt) &&
       receipt.operationId === plan.operationId &&
       receipt.environment === policy.mode &&
       plan.repoId === revision.repo.id &&
@@ -109,7 +113,6 @@ function sameEnvironment(previous: Published, target: Target, { revision, policy
       addresses(plan).rg === addresses(target).rg &&
       plan.githubOwnerId === revision.repo.owner.id &&
       plan.githubActorId === operatorOf(revision.repo).id &&
-      plan.workflow === policy.workflow &&
       Number.isSafeInteger(evidence.columnCount) &&
       evidence.columnCount >= 0 &&
       evidence.columnCount <= 12,
@@ -149,10 +152,10 @@ async function compose(review: Review, supplied: Target, id: string, time: numbe
   const bundle = await payload(base, revision);
   let mode: PublishPlan["mode"] = "create";
   if (current) {
-    sameEnvironment(current, target, review);
-    ensure(current.plan.policyDigest === policyDigest && current.plan.operationId !== id, "changed");
+    await sameEnvironment(current, target, review);
+    ensure(current.plan.operationId !== id, "changed");
     if (rollback) {
-      sameEnvironment(rollback, target, review);
+      await sameEnvironment(rollback, target, review);
       ensure(
         current.plan.previousDigest === (await digest(rollback)) &&
           current.receipt.previousAppVersionId === rollback.receipt.activeAppVersionId &&

@@ -10,7 +10,8 @@ import {
   type Connection,
   type Revision,
 } from "./repository.ts";
-import { validateSource, withoutTask, withTaskDocuments } from "./source.ts";
+import { validateSource, withTaskDocuments } from "./source.ts";
+import { validateSaved, currentDraft } from "./upgrade.ts";
 
 // Fetch only owner-selected private projects. Import requires a second explicit
 // decision after inspection. Changes to protected bytes stop the import.
@@ -26,13 +27,13 @@ export async function remoteRevision(
   const sha = await head(api, repo);
   const snapshot = await inspect(api, repo, sha);
   const files = await readFiles(api, repo, snapshot.entries, previous?.files || base);
-  const digest = await validateSource(base, files, previous?.files);
+  const digest = await validateSaved(base, files, previous?.files);
   return { repo, head: sha, files, digest };
 }
 
 export function compare(base: Files, previous: Files, local: Files, remote: Files) {
-  const ancestor = withoutTask(previous, base);
-  const latest = withoutTask(remote, base);
+  const ancestor = currentDraft(base, previous);
+  const latest = currentDraft(base, remote);
   const mine = changedPaths(ancestor, local).filter(editable);
   const theirs = changedPaths(ancestor, latest).filter(editable);
   const overlaps = mine.filter((path) => theirs.includes(path) && local[path] !== latest[path]);

@@ -1,0 +1,76 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { starter } from "../../scripts/starter.ts";
+import { rotatingRelease } from "./rotating-release.ts";
+import { currentDraft } from "../../packages/github/upgrade.ts";
+import { save, prepareSave } from "../../packages/github/repository.ts";
+import { workflowPin } from "../../packages/azure/workflow.ts";
+import { rehearse } from "../../packages/rehearsal/release.ts";
+import { openOperation } from "../../packages/azure/operation.ts";
+import { recordedPolicy } from "../../packages/azure/policy.ts";
+import { readLedger, pending } from "../../packages/azure/history.ts";
+import { checkRelease, recover } from "../../packages/azure/recovery.ts";
+import { managed, inspect } from "../../packages/azure/resources.ts";
+import { issue } from "../azure-fixture.ts";
+const remember = async () => {};
+const base = starter();
+
+test("after a workflow rotation only cleanup is available on a waiting old release", async () => {
+  const { first, world, cloud, policy, arm, connection, saved, repo, api } = await rotatingRelease();
+  const state = first.job.current();
+  assert.ok(state.grantedAt);
+  const next = { ...first.context, base, policy };
+  const resources = structuredClone(cloud.resources);
+  const runs = structuredClone(world.repos[0].runs);
+  const machine = await openOperation(next, state, { remember });
+  await assert.rejects(machine.launch(), issue("binding"));
+  assert.deepEqual(cloud.resources, resources);
+  assert.deepEqual(world.repos[0].runs, runs);
+  const history = await readLedger(api, repo);
+  assert.ok(history && pending(history));
+  const restored = await recover(arm, connection, saved, policy, history);
+  assert.equal(restored.kind, "pending");
+  assert.throws(() => recordedPolicy(policy, { ...state.plan, workflow: "f".repeat(40) }), issue("binding"));
+  await assert.rejects(
+    openOperation({ ...next, policy: { ...policy, reviewerId: "998877" } }, state, { remember }),
+    issue("binding"),
+  );
+  await machine.cancel();
+  await machine.close();
+  assert.equal(machine.current().run?.result, "cancelled");
+  assert.ok(machine.current().revokedAt);
+  const scan = await inspect(arm, managed(repo, policy, machine.current()));
+  assert.equal(scan.state.credential, false);
+  assert.equal(scan.state.assignment, false);
+  assert.equal(world.repos[0].runs.length, 2);
+});
+test("observe an earlier release, reverify a current commit, update and roll back without adopting old code as trusted tooling", async () => {
+  const { first, arm, policy, connection, repo, api, saved, stage } = await rotatingRelease();
+  await rehearse(first.context, first.job.current(), first.job.phase);
+  const previous = await first.job.settle();
+  assert.ok(previous);
+  const ledger = await readLedger(api, repo);
+  assert.ok(ledger);
+  assert.equal((await recover(arm, connection, saved, policy, ledger)).kind, "release");
+  await checkRelease(arm, connection, repo, policy, previous);
+  const scan = await inspect(arm, managed(repo, policy, previous));
+  assert.equal(scan.state.versionMatch, true);
+  const nextFiles = currentDraft(base, saved.files);
+  const intent = await prepareSave(base, nextFiles, connection.owner, repo.name, saved);
+  const revision = await save(connection, base, saved, intent, remember);
+  const second = await stage(base, revision);
+  assert.equal(second.job.current().plan.mode, "update");
+  await rehearse(second.context, second.job.current(), second.job.phase);
+  const current = await second.job.settle();
+  assert.ok(current);
+  assert.notEqual(current.plan.workflow, previous.plan.workflow);
+  assert.equal(current.plan.workflow, workflowPin(base));
+  assert.equal(current.receipt.previousAppVersionId, previous.receipt.activeAppVersionId);
+  const rollback = await stage(base, revision, true);
+  await rehearse(rollback.context, rollback.job.current(), rollback.job.phase);
+  const result = await rollback.job.settle();
+  assert.ok(result);
+  assert.equal(result.plan.workflow, workflowPin(base));
+  assert.equal(result.receipt.activeAppVersionId, previous.receipt.activeAppVersionId);
+  await checkRelease(arm, connection, repo, policy, result);
+});

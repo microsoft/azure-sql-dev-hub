@@ -7,6 +7,8 @@ import { type Intent } from "../../packages/github/auth.ts";
 import { repoUrl, sameOwner, operatorOf, selectedOwner } from "../../packages/github/api.ts";
 import { guidedTarget, prepareSave, type Target, type Revision } from "../../packages/github/repository.ts";
 import { withTaskDocuments } from "../../packages/github/source.ts";
+import { starterChanges } from "../../packages/github/upgrade.ts";
+import { FileDiff } from "./code.tsx";
 import { remoteRevision } from "../../packages/github/compare.ts";
 import { active } from "../../packages/github/actions.ts";
 import { Modal, useWorkspace } from "./workspace.tsx";
@@ -78,6 +80,11 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
   const source = withTaskDocuments(files, saved?.files);
   const changes = saved ? changedPaths(saved.files, source) : [];
   const changed = !saved || !!changes.length;
+  const upgrades = saved ? starterChanges(base, saved.files) : [];
+  const oldPending = !!pending && starterChanges(base, pending.files).length > 0;
+  const [accepted, setAccepted] = useState<{ saved: Revision; files: typeof files }>();
+  const updateNeeded =
+    upgrades.length > 0 && (!accepted || accepted.saved !== saved || accepted.files !== files);
   const first = !saved && !pending;
   const agent = intent === "agent";
   const repo = saved?.repo || pending?.repo;
@@ -95,6 +102,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
   }, [reviewVisible]);
   useEffect(() => {
     setTarget(undefined);
+    setAccepted(undefined);
     setCompare(undefined);
     setTerms(false);
     setForget(false);
@@ -106,13 +114,23 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
     else if (pending) setName(pending.name);
   }, [saved, pending]);
   async function submit(check: boolean) {
-    if (!connection || !ok || blocked || (check && !terms) || (inspectFirst && !target)) return;
+    if (
+      !connection ||
+      !ok ||
+      blocked ||
+      oldPending ||
+      (!pending && updateNeeded) ||
+      (check && !terms) ||
+      (inspectFirst && !target)
+    )
+      return;
     setTerms(false);
     const success = await run("save", async (book) => {
       const intent =
         pending ||
         (await prepareSave(base, source, connection.owner, target?.repo.name || name, saved, target));
       const revision = await commitReviewed(connection, book, base, intent);
+      if (upgrades.length && revision.head !== saved?.head) milestone("starterUpdated");
       if (check) await beginCheck(connection, book, base, revision);
     });
     if (success) {
@@ -219,9 +237,17 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                 )}
                 <p>The files below are the revision you approved. Newer draft edits remain separate.</p>
                 <SourceList files={pending.files} prior={saved?.files} />
-                <button className="primary" disabled={blocked} onClick={() => void submit(false)}>
-                  Resume save
-                </button>
+                {oldPending ? (
+                  <p className="warning">
+                    The pending save used an earlier starter. Check the private repository and candidate
+                    commit on GitHub first. Clear this pending record, then compare or import the saved
+                    revision before continuing. This workspace won’t submit the old files.
+                  </p>
+                ) : (
+                  <button className="primary" disabled={blocked} onClick={() => void submit(false)}>
+                    Resume save
+                  </button>
+                )}
                 {error && <GrantAccess />}
                 {!forget ? (
                   <button disabled={!!busy} onClick={() => setForget(true)}>
@@ -274,6 +300,35 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                     )}
                   </>
                 )}
+                {saved && upgrades.length > 0 && (
+                  <section className="panel stack small">
+                    <h3>Update from the starter</h3>
+                    <p>
+                      Your saved revision uses an earlier starter. The draft uses current deployment and
+                      runtime files and keeps your editable source. Review the {upgrades.length} protected
+                      file changes. Saving creates a new commit and requires fresh verification. Your previous
+                      deployment stays in place.
+                    </p>
+                    {upgrades.map((path) => (
+                      <details key={path}>
+                        <summary>{path}</summary>
+                        <FileDiff path={path} base={saved.files} files={source} />
+                      </details>
+                    ))}
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={!updateNeeded}
+                        disabled={!!busy || !ok}
+                        onChange={(e) => {
+                          if (e.target.checked) milestone("starterReviewed");
+                          setAccepted(e.target.checked ? { saved, files } : undefined);
+                        }}
+                      />
+                      I reviewed the starter update and want to include it in this save.
+                    </label>
+                  </section>
+                )}
                 {changed && <SourceList files={source} prior={saved?.files} />}
                 {ok && changed && (!inspectFirst || !!target) && (
                   <>
@@ -304,6 +359,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                         className="primary"
                         disabled={
                           blocked ||
+                          updateNeeded ||
                           !valid ||
                           (verify && !terms) ||
                           (!!project.check && active(project.check))
@@ -322,7 +378,9 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
                       </button>
                       {verify && (
                         <button
-                          disabled={blocked || !valid || (!!project.check && active(project.check))}
+                          disabled={
+                            blocked || updateNeeded || !valid || (!!project.check && active(project.check))
+                          }
                           onClick={() => void submit(false)}
                         >
                           Save only

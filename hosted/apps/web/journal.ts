@@ -21,7 +21,7 @@ import {
   sha,
   type Repo,
 } from "../../packages/github/api.ts";
-import { validateSource } from "../../packages/github/source.ts";
+import { validateSaved } from "../../packages/github/upgrade.ts";
 import { config } from "../config.ts";
 import { type VisitorReport, validReport } from "./check-issue.ts";
 
@@ -135,14 +135,12 @@ export async function journal(id: string, base: Files, changed: (item: ProjectSt
     if (data.saved) {
       validateRepo(data.saved.repo);
       sha(data.saved.head);
-      requireThat(data.saved.digest === (await validateSource(base, data.saved.files)));
+      requireThat(data.saved.digest === (await validateSaved(base, data.saved.files)));
     }
     if (data.pending) {
       confirmId(data.pending.key);
       if (data.pending.repo) validateRepo(data.pending.repo);
-      requireThat(
-        data.pending.digest === (await validateSource(base, data.pending.files, data.saved?.files)),
-      );
+      requireThat(data.pending.digest === (await validateSaved(base, data.pending.files, data.saved?.files)));
     }
     if (data.deployment) {
       requireThat(data.saved && !data.task && !data.pending);

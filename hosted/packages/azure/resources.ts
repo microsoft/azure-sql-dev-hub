@@ -30,7 +30,7 @@ import { running } from "./delivery.ts";
 import { addresses, database, firewall, manifest } from "./inventory.ts";
 import { type Operation } from "./operation.ts";
 import type { Published, Access } from "./plan.ts";
-import type { Pilot } from "./policy.ts";
+import { recordedPolicy, type Pilot } from "./policy.ts";
 import { observe } from "./release.ts";
 import { administrator, inspectDatabase } from "./sql.ts";
 
@@ -40,7 +40,8 @@ export interface Managed extends Binding {
   runId?: string;
   release?: Published;
 }
-export function managed(repo: Repo, policy: Pilot, source: Operation | Published): Managed {
+export function managed(repo: Repo, current: Pilot, source: Operation | Published): Managed {
+  const policy = recordedPolicy(current, source.plan);
   if ("receipt" in source)
     return {
       repo,

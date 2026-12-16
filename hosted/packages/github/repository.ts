@@ -20,6 +20,7 @@ import {
   selectedOwner,
   sha,
 } from "./api.ts";
+import { validateSaved } from "./upgrade.ts";
 import { blobId, fullTree, sameTree, validateSource, type BlobEntry } from "./source.ts";
 
 export interface Connection {
@@ -228,8 +229,23 @@ async function create(api: GitHub, intent: SaveIntent, remember: Write<SaveInten
 }
 
 export async function verifyRevision(connection: Connection, revision: Revision, base: Files) {
-  const { repo, files, digest, head: approved } = revision;
-  requireThat((await validateSource(base, files)) === digest);
+  requireThat((await validateSource(base, revision.files)) === revision.digest);
+  await checkRemoteTree(connection, revision);
+}
+
+// Recheck an exact read-only import. Callers that can dispatch a job must
+// always use verifyRevision, which only accepts the current managed starter.
+export async function verifyImport(
+  connection: Connection,
+  revision: Revision,
+  base: Files,
+  previous?: Files,
+) {
+  requireThat((await validateSaved(base, revision.files, previous)) === revision.digest);
+  await checkRemoteTree(connection, revision);
+}
+async function checkRemoteTree(connection: Connection, revision: Revision) {
+  const { repo, files, head: approved } = revision;
   await confirmConnection(connection, repo);
   requireThat((await head(connection.api, repo)) === sha(approved), "stale");
   const current = await inspect(connection.api, repo, approved);
@@ -261,7 +277,7 @@ export async function save(
         sameOwner(operatorOf(prior.repo), owner),
       "stale",
     );
-    requireThat((await validateSource(base, prior.files)) === prior.digest);
+    requireThat((await validateSaved(base, prior.files)) === prior.digest);
   }
   let state = start.repo ? start : await create(api, start, remember);
   requireThat(

@@ -115,7 +115,10 @@ export async function act(
       break;
     case "review": {
       ensure(
-        config.simulation && context.connection.api.simulation && context.policy.mode === "simulation",
+        config.simulation &&
+          context.connection.api.simulation &&
+          context.policy.mode === "simulation" &&
+          context.policy.workflow === job.current().plan.workflow,
         "binding",
       );
       const { rehearse } = await import("../../packages/rehearsal/release.ts");

@@ -1,4 +1,5 @@
 import { canonical, digest, type PublishPlan } from "../contracts/index.ts";
+import { previousStarters } from "../contracts/previous.ts";
 import { branchName, identifier, operatorOf, sha, type Repo } from "../github/api.ts";
 import { ensure, uuid, versions } from "./arm.ts";
 import { type Target } from "./inventory.ts";
@@ -146,6 +147,17 @@ export async function policyHash(policy: Pilot, repo: Repo, target: Target) {
     workflowPath,
     workflow: sha(policy.workflow),
   });
+}
+// For an existing record only. Keep every current enrollment value except
+// the historical workflow pin. Callers also verify the entire policy hash
+// against that record. Never use a recorded policy for a new grant or job.
+export function recordedPolicy(policy: Pilot, plan: PublishPlan): Pilot {
+  if (policy.workflow === plan.workflow) return policy;
+  ensure(
+    Object.values(previousStarters).some((item) => item.workflow === plan.workflow),
+    "binding",
+  );
+  return { ...policy, workflow: plan.workflow };
 }
 export function role(policy: Pilot, plan: PublishPlan) {
   return plan.mode === "create" || plan.mode === "migrate" ? uuid(policy.setupRole) : uuid(policy.updateRole);

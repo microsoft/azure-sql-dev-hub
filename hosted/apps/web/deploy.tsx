@@ -6,7 +6,7 @@ import { portal } from "../../packages/azure/inventory.ts";
 import { historyUrl } from "../../packages/azure/history.ts";
 import { type Operation } from "../../packages/azure/operation.ts";
 import { phases } from "../../packages/azure/release.ts";
-import { approvalText, dispatchInputs } from "../../packages/azure/workflow.ts";
+import { approvalText, dispatchInputs, workflowPin } from "../../packages/azure/workflow.ts";
 import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
 import { config } from "../config.ts";
@@ -113,8 +113,15 @@ export function Deployment({
   const enabled = github && matched && !busy;
   const expired = clock >= Date.parse(plan.expiresAt);
   const tracking = workflow && active(workflow);
+  const earlierWorkflow = workflowPin(base) !== plan.workflow;
   const canLaunch =
-    !op.recovered && !expired && !op.grantedAt && !op.revokedAt && !op.cancelledAt && (!workflow || tracking);
+    !earlierWorkflow &&
+    !op.recovered &&
+    !expired &&
+    !op.grantedAt &&
+    !op.revokedAt &&
+    !op.cancelledAt &&
+    (!workflow || tracking);
   const canClose =
     !workflow || (!tracking && workflow.result !== "passed") || workflow.result === "unconfirmed";
   const canSimulate = config.simulation && op.grantedAt && !op.revokedAt && !op.cancelledAt && tracking;
@@ -158,13 +165,15 @@ export function Deployment({
         ? "Workflow cancelled"
         : status === "failed"
           ? "Deployment needs attention"
-          : op.revokedAt
-            ? "Check your release"
-            : op.phase || (status === "running" && !config.simulation)
-              ? "Deploying your test app"
-              : op.grantedAt
-                ? "Waiting for release review"
-                : "Preparing your deployment";
+          : earlierWorkflow
+            ? "Check the earlier deployment"
+            : op.revokedAt
+              ? "Check your release"
+              : op.phase || (status === "running" && !config.simulation)
+                ? "Deploying your test app"
+                : op.grantedAt
+                  ? "Waiting for release review"
+                  : "Preparing your deployment";
   return (
     <div className="publish-layout">
       <section className="stack">
@@ -178,7 +187,7 @@ export function Deployment({
             {workflow && " · Checked " + new Date(workflow.observedAt).toLocaleTimeString()}
           </p>
         </div>
-        {op.recovered && (
+        {op.recovered && !earlierWorkflow && (
           <p className="warning">
             Recovered from GitHub. Check or cancel the existing run here. Only the original browser can finish
             granting access.
@@ -196,6 +205,12 @@ export function Deployment({
             Waiting for GitHub to confirm cancellation. Some work can still complete. Check this run again.
           </p>
         )}
+        {earlierWorkflow && (
+          <p className="warning">
+            This run used a previous release workflow. Check its status and remove temporary access. You can
+            stop an unfinished run here. Review the starter update before deploying again.
+          </p>
+        )}
         {expired && tracking && (
           <p className="warning">This plan expired. Check its status before stopping or closing the run.</p>
         )}
@@ -211,7 +226,7 @@ export function Deployment({
             </button>
           </section>
         )}
-        {op.grantedAt && !op.revokedAt && !op.cancelledAt && tracking && (
+        {!earlierWorkflow && op.grantedAt && !op.revokedAt && !op.cancelledAt && tracking && (
           <section className="panel stack small">
             <h3>
               {config.simulation ? "Try the independent approval step" : "A separate reviewer must approve"}
@@ -288,7 +303,11 @@ export function Deployment({
             Subscription · {plan.subscription}
           </p>
           {config.simulation ? (
-            <p>Reopen Publish to resume the rehearsal on this device.</p>
+            <p>
+              {earlierWorkflow
+                ? "Reopen Publish to check progress or remove access."
+                : "Reopen Publish to resume the rehearsal on this device."}
+            </p>
           ) : (
             <>
               <p>

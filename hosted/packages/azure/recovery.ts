@@ -12,7 +12,7 @@ import { ensure, type Arm } from "./arm.ts";
 import { confirmReleased, readAccess, validateBinding } from "./access.ts";
 import { ledgerPath, pending, readLedger, recent, snapshot, type Ledger } from "./history.ts";
 import { assignment, activeAssignment, validateOperation, type Operation } from "./operation.ts";
-import type { Pilot } from "./policy.ts";
+import { recordedPolicy, type Pilot } from "./policy.ts";
 import type { Published } from "./plan.ts";
 import { approval } from "./workflow.ts";
 import { observe } from "./release.ts";
@@ -91,7 +91,7 @@ export async function checkRelease(
   const status = await locate(connection, repo, release.plan, release.receipt.runId);
   ensure(status.result === "passed" && status.attempt === 1, "approval");
   const hash = await reviewed(connection, repo, ledger, release);
-  await approval(api, repo, grant.runId, policy, hash);
+  await approval(api, repo, grant.runId, grant.policy, hash);
   await confirmReleased(arm, grant);
   const proof = await observe(arm, grant, release);
   ensure((await readLedger(api, repo))?.commit === ledger.commit, "stale");
@@ -114,7 +114,8 @@ export async function recover(
   ensure(!ledger.snapshot.retired, "history");
   const { plan, access, history } = ledger.snapshot;
   ensure(api.simulation === (policy.mode === "simulation"), "binding");
-  await validateBinding({ repo, policy, plan });
+  const existing = recordedPolicy(policy, plan);
+  await validateBinding({ repo, policy: existing, plan });
   if (!pending(ledger)) {
     const current = recent(ledger).current;
     if (current) {
@@ -140,7 +141,7 @@ export async function recover(
   if (run.id) {
     const live = await readAccess(
       arm,
-      activeAssignment({ connection, revision: saved, arm, policy, base: {} }, operation),
+      activeAssignment({ connection, revision: saved, arm, policy: existing, base: {} }, operation),
     );
     if (live.assignment && live.credential) operation.grantedAt = new Date().toISOString();
   }

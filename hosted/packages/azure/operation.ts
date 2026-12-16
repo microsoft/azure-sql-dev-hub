@@ -33,7 +33,7 @@ import {
   type Ledger,
 } from "./history.ts";
 import { fresh, recheck, type History, type Published } from "./plan.ts";
-import { type Pilot } from "./policy.ts";
+import { recordedPolicy, type Pilot } from "./policy.ts";
 import { observe, phases, type Phase } from "./release.ts";
 import { approval, confirmInputs, dispatchInputs, verification, workflowPin } from "./workflow.ts";
 
@@ -118,7 +118,13 @@ export async function validateOperation(state: Operation, saved: Revision, simul
   if (phase !== undefined) ensure(simulation && run?.id && phases.includes(phase), "history");
 }
 export function assignment(repo: Repo, policy: Pilot, item: Published): Assignment {
-  return { repo, policy, plan: item.plan, access: item.access, runId: item.receipt.runId };
+  return {
+    repo,
+    policy: recordedPolicy(policy, item.plan),
+    plan: item.plan,
+    access: item.access,
+    runId: item.receipt.runId,
+  };
 }
 export function activeAssignment(context: Owner, state: Operation): Assignment {
   const { plan, run, setup } = state;
@@ -144,7 +150,9 @@ export async function openOperation(context: Owner, initial: Operation, progress
   const { repo } = revision;
   const { api } = connection;
   const { plan, history } = initial;
-  const binding = { repo, plan, policy };
+  const existing = recordedPolicy(policy, plan);
+  const binding = { repo, plan, policy: existing };
+  const recovery = { ...context, policy: existing };
   await validateOperation(initial, revision, api.simulation);
   ensure(
     api.simulation === (policy.mode === "simulation") &&
@@ -172,7 +180,7 @@ export async function openOperation(context: Owner, initial: Operation, progress
     return run;
   }
   async function removeAccess() {
-    const grant = activeAssignment(context, state);
+    const grant = activeAssignment(recovery, state);
     progress.started?.("revoke");
     await revoke(arm, grant);
     await update({ revokedAt: now() });
@@ -188,6 +196,7 @@ export async function openOperation(context: Owner, initial: Operation, progress
   // Explicit owner action. Start at most once. If dispatch was interrupted,
   // refreshRun locates the same operation and never dispatches a second one.
   async function launch() {
+    ensure(plan.workflow === policy.workflow, "binding");
     ensure(!state.recovered && !state.cancelledAt && !state.revokedAt, "operation");
     await checkApproval();
     if (!state.intent) {
@@ -250,8 +259,8 @@ export async function openOperation(context: Owner, initial: Operation, progress
     ensure(ledger?.snapshot.outcome, "history");
     const { outcome, ...saved } = ledger.snapshot;
     await compare(saved, state.intent.snapshot);
-    await approval(api, repo, run.id, policy, (await dispatchInputs(state.intent)).review_digest);
-    const grant = activeAssignment(context, state);
+    await approval(api, repo, run.id, existing, (await dispatchInputs(state.intent)).review_digest);
+    const grant = activeAssignment(recovery, state);
     const access = await readAccess(arm, grant);
     ensure(!access.assignment && !access.credential, "cleanup");
     await observe(arm, grant, outcome);
