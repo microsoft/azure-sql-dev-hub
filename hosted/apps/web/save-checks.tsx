@@ -1,5 +1,5 @@
 import { modelPath } from "../../packages/compiler/model.ts";
-import { config } from "../config.ts";
+import { config, githubEnabled } from "../config.ts";
 import { useWorkspace } from "./workspace.tsx";
 
 // Only render for the current editable draft. A previous pending save has its
@@ -19,12 +19,21 @@ export function SaveChecks({ busy, changed }: { busy: boolean; changed: boolean 
   const jump = p?.file && Object.hasOwn(files, p.file);
   return (
     <section
-      aria-label={changed ? "Local checks before saving" : "Local checks on saved files"}
+      aria-label={
+        !githubEnabled
+          ? "Local checks before export"
+          : changed
+            ? "Local checks before saving"
+            : "Local checks on saved files"
+      }
       className={problem ? "stack small warning" : "stack small"}
     >
       <div role="status" className="save-source-status">
         {modelError ? (
-          <p>Fix the model before saving. You can still download the current files.</p>
+          <p>
+            Fix the model before {githubEnabled ? "saving" : "running the app"}. You can still download the
+            current files.
+          </p>
         ) : (
           <>
             {p && (
@@ -43,7 +52,12 @@ export function SaveChecks({ busy, changed }: { busy: boolean; changed: boolean 
                 deploying.
               </p>
             )}
-            {changed && problem && (
+            {changed && problem && !githubEnabled && (
+              <p>
+                The ZIP includes the current files, including errors. Review them before running the project.
+              </p>
+            )}
+            {changed && problem && githubEnabled && (
               <p>
                 <strong>
                   {config.simulation ? "A real save would commit" : "Saving commits"} the current files

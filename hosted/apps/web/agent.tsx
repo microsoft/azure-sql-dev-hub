@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { operatorOf } from "../../packages/github/api.ts";
+import { githubEnabled } from "../config.ts";
 import { ArrowRight } from "lucide-react";
 import { Modal, useWorkspace } from "./workspace.tsx";
 import { commitReviewed, useRemote } from "./remote.tsx";
@@ -105,7 +106,9 @@ function DraftTask({
               : (typeErrors
                   ? "The browser found type errors in this draft."
                   : "The current draft has a preview problem.") +
-                " A GitHub save commits the current files, including errors, to the default branch. Download a copy to repair it locally."}
+                (githubEnabled
+                  ? " A GitHub save commits the current files, including errors, to the default branch. Download a copy to repair it locally."
+                  : " Review the current files before sharing them.")}
           </p>
         )}
         <label>
@@ -179,22 +182,28 @@ function DraftTask({
             Add a field here without an agent
           </button>
         </p>
-        <label>
-          Where to work
-          <select
-            value={brief.provider}
-            onChange={(e) => set({ ...brief, provider: e.target.value as Provider })}
-          >
-            {(Object.keys(names) as Provider[])
-              .filter((id) => id !== "github-copilot" || directEnabled())
-              .map((id) => (
-                <option key={id} value={id}>
-                  {names[id]}
-                </option>
-              ))}
-          </select>
-        </label>
-        <p>{hints[brief.provider]}</p>
+        {githubEnabled ? (
+          <>
+            <label>
+              Where to work
+              <select
+                value={brief.provider}
+                onChange={(e) => set({ ...brief, provider: e.target.value as Provider })}
+              >
+                {(Object.keys(names) as Provider[])
+                  .filter((id) => id !== "github-copilot" || directEnabled())
+                  .map((id) => (
+                    <option key={id} value={id}>
+                      {names[id]}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <p>{hints[brief.provider]}</p>
+          </>
+        ) : (
+          <p>Copy the brief for your own editor. This host can’t connect to GitHub or start an agent.</p>
+        )}
         {!text && (
           <p className="warning" role="alert">
             Enter at least five visible characters in both fields. Remove sensitive values and control
@@ -202,9 +211,11 @@ function DraftTask({
           </p>
         )}
         <div className="line">
-          <button className="primary" disabled={!text || !!busy || !ready} onClick={review}>
-            {project.saved ? "Review task" : "Review GitHub save"} <ArrowRight />
-          </button>
+          {githubEnabled && (
+            <button className="primary" disabled={!text || !!busy || !ready} onClick={review}>
+              {project.saved ? "Review task" : "Review GitHub save"} <ArrowRight />
+            </button>
+          )}
           {text && <CopyAction label="Copy brief" text={text} />}
           <button className="link" onClick={download}>
             Download project
@@ -227,20 +238,33 @@ function DraftTask({
               "Your draft is in this browser."
             )}
           </p>
-          <p>
-            Unsubmitted text stays in this tab until you reload. Review keeps a local copy for recovery.
-            Review the files and request record before committing them to GitHub. Sample edits and API
-            responses stay here.
-          </p>
-          <h3>How this works</h3>
-          <ol>
-            <li>Review your app and save it to a private GitHub project.</li>
-            <li>Inspect the exact brief and commit it before sharing the task.</li>
-            <li>Choose when to start work. Review the proposed app and merge on GitHub.</li>
-          </ol>
-          <p>Deployment requires a separate decision.</p>
+          {githubEnabled ? (
+            <>
+              <p>
+                Unsubmitted text stays in this tab until you reload. Review keeps a local copy for recovery.
+                Review the files and request record before committing them to GitHub. Sample edits and API
+                responses stay here.
+              </p>
+              <h3>How this works</h3>
+              <ol>
+                <li>Review your app and save it to a private GitHub project.</li>
+                <li>Inspect the exact brief and commit it before sharing the task.</li>
+                <li>Choose when to start work. Review the proposed app and merge on GitHub.</li>
+              </ol>
+              <p>Deployment requires a separate decision.</p>
+            </>
+          ) : (
+            <>
+              <h3>Use your own editor</h3>
+              <ol>
+                <li>Copy the brief before you reload. The project ZIP excludes this text.</li>
+                <li>Download the project and inspect the files.</li>
+                <li>Open the folder in VS Code and paste your brief into an agent you trust.</li>
+              </ol>
+            </>
+          )}
         </div>
-        <Cost provider={brief.provider} />
+        <Cost provider={githubEnabled ? brief.provider : "manual"} />
       </aside>
     </div>
   );
@@ -364,8 +388,8 @@ export function Agent() {
     };
   }, [saved]);
   const changed = !saved || changedPaths(saved.files, withTaskDocuments(files, saved.files)).length > 0;
-  const github = !!pending || (step === "save" && (!saved || changed));
-  const reviewing = saved && step !== "draft" && !github;
+  const github = !!pending || (githubEnabled && step === "save" && (!saved || changed));
+  const reviewing = githubEnabled && saved && step !== "draft" && !github;
   async function prepareTask() {
     const ok = await run("agent", (book) => book.commit({ brief }));
     if (ok) {

@@ -9,6 +9,8 @@
 3. Select **Continue to GitHub** and **Connect demo account**. Review the private target and confirm the save. A label identifies this simulation. Reload the page. The saved commit should remain visible. Simulated repositories exist only in this browser. Creating a project never starts an agent or an Actions run through this workspace.
 4. Inspect **Copy agent instructions**. The text identifies the commit, references the two reviewed files and asks for a plan first. Choose a provider and grant any access separately. Review the cost, default branch, actual changes, tests, PR and merge in that environment. The project has no managed verification, preview or Azure release. A real repository link can open the commit in GitHub. Codespaces opens the current default branch and can incur storage and compute charges.
 
+On a site without GitHub or simulation, the heading reads **Create a project brief**. The two steps are **Describe** and **Review and download**. Review both files and use **Download ZIP** to take them to your own editor. No account or live provider is required. An existing GitHub record can retain its saved or recovery view.
+
 ## Keep control of the files
 
 - The Hub link carries only an intent and catalog ID. Text in the gallery stays on that page. Type or paste the material you intend to include into the workspace. Keep private rows, credentials, raw logs and connection strings out of the brief. A limited accidental-paste check supplements your review.

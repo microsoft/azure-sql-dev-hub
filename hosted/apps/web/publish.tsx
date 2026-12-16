@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { ExternalLink, GitCommitHorizontal } from "lucide-react";
-import { config } from "../config.ts";
+import { config, githubEnabled } from "../config.ts";
 import { milestone } from "./diagnostics.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { type Intent } from "../../packages/github/auth.ts";
@@ -482,10 +482,44 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
   );
 }
 
+function LocalExport() {
+  const { files, model, download, show } = useWorkspace();
+  return (
+    <Modal title={"Export " + model.businessName + " task board"} close={() => show(null)}>
+      <div className="stack publish-flow">
+        <div className="panel stack small">
+          <h3>GitHub is unavailable on this host</h3>
+          <p>
+            Keep editing in this browser or take a copy to another device. A ZIP contains your current source,
+            SQL scripts and setup instructions. It excludes changes to sample rows.
+          </p>
+        </div>
+        <SourceList files={files} />
+        <SaveChecks busy={false} changed />
+        <div className="line">
+          <button className="primary" onClick={download}>
+            Download project
+          </button>
+          <button onClick={() => show("desktop")}>Continue in VS Code</button>
+        </div>
+        <p>
+          Use Open ZIP to restore a draft in the browser. To publish elsewhere, review the code and workflows
+          before adding them to a private repository.
+        </p>
+      </div>
+      <div className="line publish-return">
+        <button className="push" onClick={() => show(null)}>
+          Back to workspace
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 export function Publish() {
   const { model, show } = useWorkspace();
   const {
-    project: { deployment },
+    project: { deployment, saved, task, pending },
     clear,
   } = useRemote();
   const [observed, setObserved] = useState<Environment>();
@@ -499,6 +533,8 @@ export function Publish() {
       if (step) stage.current.focus({ preventScroll: true });
     }
   }, [step]);
+  // Leave existing records accessible even if a newer build removes sign-in.
+  if (!githubEnabled && !deployment && !saved && !pending && !task) return <LocalExport />;
   return (
     <Modal title={"Publish " + model.businessName + " task board"} close={() => show(null)} wide>
       <div className="stack publish-flow" role="region" aria-label="Publish details">

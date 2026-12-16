@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, ShieldCheck } from "lucide-react";
-import { config } from "../config.ts";
+import { config, githubEnabled } from "../config.ts";
 import { milestone } from "./diagnostics.ts";
 import { type Files } from "../../packages/contracts/index.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
@@ -153,25 +153,24 @@ function OrganizationPicker() {
 export function Account({ intent }: { intent: Intent }) {
   const { session, busy, error, ready, signIn, disconnect, project } = useRemote();
   const { draft } = useWorkspace();
-  const enabled = config.simulation || !!(config.githubClientId && config.githubInstall);
   if (!session)
     return (
       <section className="panel stack small">
         <h3>
           {config.simulation
             ? "Try GitHub with a demo account"
-            : enabled
+            : githubEnabled
               ? "Connect your GitHub account"
               : "GitHub is unavailable on this host"}
         </h3>
         <p>
           {config.simulation
             ? "Use a private project simulated on this device. Refresh to rehearse reconnecting safely."
-            : enabled
+            : githubEnabled
               ? "Choose a personal or organization repository after sign-in. Review your files before saving. Access lasts up to 30 minutes in this tab."
               : "You can keep editing and download the complete project."}
         </p>
-        {enabled && (
+        {githubEnabled && (
           <div className="line">
             <button disabled={!ready || !!busy} className="primary" onClick={() => void signIn(intent)}>
               {config.simulation ? "Connect demo account" : "Connect GitHub"}

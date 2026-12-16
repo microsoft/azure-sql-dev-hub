@@ -30,6 +30,14 @@ For a deployable package, isolated API checks and cutover instructions, follow t
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. In **Diagnostics**, choose **Problems** and expand a step for help. You can [inspect recent activity](docs/operations.md#inspect-recent-activity) and download the full local report without enabling usage reporting.
 
+### Use a host without GitHub
+
+A build with provider simulation off and no GitHub configuration offers **Export**. Review the files, choose **Check types locally** and download the project. **Continue in VS Code** explains how to open it. On a new device, **Open ZIP** restores the current source. Sample row changes stay in the preview.
+
+**Build with an agent** can still help you write a brief. Try a built-in change in the browser or select **Copy brief** for a tool you trust. Copy unsent text before leaving the tab. The ZIP excludes that text. Template briefs outside the runnable board have their own **Download ZIP** with just the two reviewed documents.
+
+A configured host can also pause new agent work independently of GitHub saving. In that case you can still use **Save to GitHub only** and take the project to your own editor. See the [local host checks](docs/hosting.md#exercise-the-release-locally).
+
 ### Trace a field from the app to SQL
 
 1. Open **Data**, choose a table and select a field name. Inspect the app sources, Data API Builder (DAB) entity, SQL view, write procedure for Tasks and migration. The links search the current draft for starter references. When a component has changed, a missing match opens the file without selecting a line. Check customized behavior in Code.

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowRight, ArrowLeft, Check, Copy, ExternalLink, LockKeyhole, FolderGit2 } from "lucide-react";
-import { config } from "../../config.ts";
+import { config, githubEnabled } from "../../config.ts";
 import { repoUrl } from "../../../packages/github/api.ts";
 import { codespace } from "../../../packages/github/desktop.ts";
 import { available } from "../../../packages/checks/controls.ts";
@@ -174,7 +174,6 @@ function Target({ session: s }: { session: BriefSession }) {
 export function SaveBrief({ session: s }: { session: BriefSession }) {
   const app = s.session?.installation;
   const pending = s.record!.pending;
-  const available = config.simulation || !!(config.githubClientId && config.githubInstall);
   return (
     <section className="brief-card">
       <h2>Save privately</h2>
@@ -185,7 +184,7 @@ export function SaveBrief({ session: s }: { session: BriefSession }) {
               ? "Reconnect as " + pending.owner.login + " to check the original save."
               : "Connect your personal GitHub account to choose a private repository. Your files stay here until you approve the save."}
           </p>
-          {available ? (
+          {githubEnabled ? (
             <div className="brief-buttons">
               <button className="primary" disabled={!!s.busy} onClick={() => void s.signIn()}>
                 {config.simulation ? "Connect demo account" : "Connect GitHub"} <ArrowRight />
@@ -202,7 +201,9 @@ export function SaveBrief({ session: s }: { session: BriefSession }) {
               repository.
             </p>
           )}
-          <p>Access lasts up to 30 minutes in this tab. You can disconnect at any time between steps.</p>
+          {githubEnabled && (
+            <p>Access lasts up to 30 minutes in this tab. You can disconnect at any time between steps.</p>
+          )}
           {s.busy === "auth" && <button onClick={s.cancel}>Stop waiting</button>}
         </>
       )}

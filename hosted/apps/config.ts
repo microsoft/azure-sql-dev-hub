@@ -14,3 +14,6 @@ export interface Deployment {
 }
 declare const __SQL_BUILD__: Deployment;
 export const config = __SQL_BUILD__;
+
+// The same build can offer just the browser tools and local downloads.
+export const githubEnabled = config.simulation || !!(config.githubClientId && config.githubInstall);

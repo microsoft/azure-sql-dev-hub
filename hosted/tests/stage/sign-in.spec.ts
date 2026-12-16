@@ -1,8 +1,8 @@
 import { durationBucket, isMetric, type Metric } from "../../packages/checks/events.ts";
 import { entra } from "./entra.ts";
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { resolve, extname, sep } from "node:path";
+import { resolve } from "node:path";
+import { staticSite } from "./site.ts";
 import { randomBytes, createHash } from "node:crypto";
 import { gateway } from "../../services/auth/src/gateway.ts";
 import { initRepo, contents, simulation } from "../../packages/rehearsal/github.ts";
@@ -11,17 +11,7 @@ import { gitHubRoute } from "../github-route.ts";
 const web = "https://studio.example.org";
 const preview = "https://preview.example.net";
 const appId = "Iv23TrialExample";
-const types: Record<string, string> = {
-  ".js": "text/javascript",
-  ".html": "text/html",
-  ".json": "application/json",
-  ".wasm": "application/wasm",
-  ".ttf": "font/ttf",
-  ".css": "text/css",
-};
 const root = resolve(".cache/host");
-const policy = (app: string) =>
-  JSON.parse(readFileSync(resolve(root, app, "staticwebapp.config.json"), "utf8")).globalHeaders;
 
 // All origins are intercepted, including navigation, workers, fonts and preflight.
 // No codes, grants, app registrations, HTTPS server or cloud account are needed.
@@ -133,13 +123,7 @@ for (const project of ["board", "brief"])
               ...(result.jsonBody ? { json: result.jsonBody } : {}),
             });
           }
-          if (![web, preview].includes(url.origin)) return reject("unexpected destination");
-          const appRoot = url.origin === web ? "web" : "preview";
-          const path = resolve(root, appRoot, "." + (url.pathname === "/" ? "/index.html" : url.pathname));
-          if (!path.startsWith(resolve(root, appRoot) + sep) || !types[extname(path)])
-            return reject("unexpected asset");
-          const body = readFileSync(path);
-          return route.fulfill({ contentType: types[extname(path)], headers: policy(appRoot), body });
+          return staticSite(route, root, web, preview, reject, project === "board" && flow === "popup");
         });
         const button = (name: string) => page.getByRole("button", { name, exact: true });
         if (project === "brief") {
@@ -211,6 +195,27 @@ for (const project of ["board", "brief"])
           expect(exchanges).toBe(0);
           expect(app.world.repos).toHaveLength(0);
           expect(metrics).toBe(0);
+          if (flow === "popup") {
+            await button("Project").click();
+            await button("Build with an agent").click();
+            await button("Use Due soon example").click();
+            await page.evaluate(() =>
+              Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }),
+            );
+            await button("Copy brief").click();
+            await expect(page.getByLabel("Copy this text")).toHaveValue(/Due soon/);
+            await page.keyboard.press("Escape");
+            await button("Continue in VS Code").click();
+            const download = page.waitForEvent("download");
+            await page
+              .getByRole("dialog")
+              .getByRole("button", { name: "Download project", exact: true })
+              .click();
+            expect((await download).suggestedFilename()).toMatch(/\.zip$/);
+            await page.keyboard.press("Escape");
+            expect(exchanges).toBe(0);
+            expect(app.world.repos).toHaveLength(0);
+          }
           await button("Publish").click();
           await expect(page.getByRole("dialog")).not.toContainText("Simulation");
           await button(flow === "popup" ? "Connect GitHub" : "Sign in in this tab").click();

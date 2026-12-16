@@ -13,7 +13,7 @@ import { checkLabels, runProjectChecks } from "../../packages/preview-data/proje
 import { useWorkspace } from "./workspace.tsx";
 import { note } from "./diagnostics.ts";
 import { useRemote } from "./remote.tsx";
-import { config } from "../config.ts";
+import { config, githubEnabled } from "../config.ts";
 import { taskTitle } from "./task-title.ts";
 import { taskLabels } from "./agent-run.tsx";
 import { names } from "../../packages/agent-handoff/request.ts";
@@ -42,8 +42,10 @@ const guidance = [
     "Before a test deployment, review the owner account, sign-in, runtime grants and network access. Use synthetic data only.",
   ],
   [
-    "Ship to a test environment",
-    "Save your changes to GitHub. Deployment has its own review step and requires a qualified Azure environment.",
+    githubEnabled ? "Ship to a test environment" : "Take your work with you",
+    githubEnabled
+      ? "Save your changes to GitHub. Deployment has its own review step and requires a qualified Azure environment."
+      : "Check the files and download a ZIP. Open it in VS Code or add the project to your own private repository.",
   ],
 ] as const;
 
@@ -112,7 +114,7 @@ export function Project({ children }: { children?: ReactNode }) {
           </button>
           <button onClick={() => navigate("changes")}>Changes</button>
           <button onClick={() => show("desktop")}>Continue in VS Code</button>
-          <button onClick={() => show("codespaces")}>Open in Codespaces</button>
+          {(githubEnabled || saved) && <button onClick={() => show("codespaces")}>Open in Codespaces</button>}
         </div>
         <p>Team task board · React, TypeScript and Data API builder</p>
         <div className="line status-line">
@@ -236,7 +238,11 @@ export function Project({ children }: { children?: ReactNode }) {
                 <Card
                   icon={<Sparkles />}
                   title="Ask for a new view"
-                  text="Prepare a reviewed request for a hosted coding agent."
+                  text={
+                    githubEnabled
+                      ? "Prepare a reviewed request for a hosted coding agent."
+                      : "Write a brief to copy to your own editor."
+                  }
                   label="Build with an agent"
                   action={() => show("agent")}
                 />
@@ -273,7 +279,7 @@ export function Project({ children }: { children?: ReactNode }) {
                 )}
                 {stage === 5 && (
                   <button className="primary" onClick={() => show("publish")}>
-                    Publish
+                    {githubEnabled ? "Publish" : "Export"}
                   </button>
                 )}
               </div>

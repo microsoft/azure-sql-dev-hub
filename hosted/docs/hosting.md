@@ -44,6 +44,10 @@ node --test tests/host/package.test.ts
 npm run test:stage
 ```
 
+The anonymous stage test builds `infra/preview.example.json` and serves its exact files and headers through Playwright interception. It exercises **Export**, local types, a brief, the desktop handoff and ZIP contents. Only GETs for expected static assets are allowed. The test fails on unexpected destinations, API calls, private request parameters or a popup. A second stage case pauses `agent` with GitHub configured. It tests the manual brief and desktop paths, then a private save with zero workflow runs before separate approval of verification.
+
+For a manual loopback check, set `SIMULATE_PROVIDERS=off` with GitHub, Azure and metrics settings unset. Use a fresh browser profile and run `npm start` from `hosted`. Confirm **Export** appears in the board and **Download ZIP** in a project brief. On a site with prior work, review pending and saved records before clearing any local storage.
+
 The package test compares two fresh builds, including one with unrelated shell settings. The stage suite intercepts HTTPS in three engines and exercises both interactive GitHub flows, private save, verification, Microsoft Entra sign-in and Azure inventory with synthetic responses. It does not change an external account.
 
 For the full suite use [Bicep CLI](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/install) and [Functions Core Tools v4](https://learn.microsoft.com/en-us/azure/azure-functions/functions-run-local) on PATH or set `BICEP_EXE` and `FUNC_EXE` to their respective absolute executables. Set `FUNC_NODE22` to the absolute **Node 22 executable** for Functions. Keep the parent on Node 24. Local validation used Bicep 0.49.2, Core Tools 4.17.0 and Node 22.23.5.

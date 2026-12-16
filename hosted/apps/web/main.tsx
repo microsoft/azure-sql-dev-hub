@@ -13,7 +13,7 @@ import {
   RotateCcw,
   Undo2,
 } from "lucide-react";
-import { config } from "../config.ts";
+import { config, githubEnabled } from "../config.ts";
 import { apply, cardPath, compile, editable, getModel, modelPath } from "../../packages/compiler/model.ts";
 import { archive, changedPaths } from "../../packages/contracts/integrity.ts";
 import type { Files, ModelOp } from "../../packages/contracts/index.ts";
@@ -343,7 +343,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
               <Menu />
             </button>
             <button className="primary publish" onClick={() => show("publish")}>
-              Publish
+              {githubEnabled ? "Publish" : "Export"}
             </button>
           </header>
           <nav className="phone" aria-label="Mobile workspace">
@@ -365,7 +365,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
             <button aria-current={tab === "data" ? "page" : undefined} onClick={() => navigate("data")}>
               Data
             </button>
-            <button onClick={() => show("publish")}>Publish</button>
+            <button onClick={() => show("publish")}>{githubEnabled ? "Publish" : "Export"}</button>
           </nav>
           <nav className="tabs" aria-label="Workspace">
             {Object.entries(tabs).map(([id, label]) => (
@@ -463,7 +463,10 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
                 </div>
                 <div className="canvas-note">
                   <span>
-                    Your design and code will publish. Changes to sample rows stay here.{" "}
+                    {githubEnabled
+                      ? "Your design and code will publish."
+                      : "The ZIP includes your design and code."}{" "}
+                    Changes to sample rows stay here.{" "}
                     <button className="link" onClick={() => navigate("changes")}>
                       See included files
                     </button>

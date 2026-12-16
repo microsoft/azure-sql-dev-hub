@@ -12,7 +12,7 @@ import {
   Pencil,
   ShieldCheck,
 } from "lucide-react";
-import { config } from "../../config.ts";
+import { config, githubEnabled } from "../../config.ts";
 import { choice } from "../../../packages/ideas/brief.ts";
 import { BriefEvents } from "../recent-events.tsx";
 import { shareMetrics, sharingMetrics, supportFile } from "../diagnostics.ts";
@@ -135,21 +135,34 @@ function Review({ session: s }: { session: BriefSession }) {
         These files describe the project and how to test it. The repository will still need code. Preview,
         automated checks and Azure deployment are unavailable for briefs.
       </p>
-      {s.volatile ? (
+      {s.volatile && (
         <p role="alert" className="brief-alert">
           This browser couldn’t store the reviewed files. Download them before leaving. You can try reviewing
           again after enabling storage.
         </p>
+      )}
+      {!githubEnabled ? (
+        <>
+          <p>
+            GitHub is unavailable on this site. Take the two files to an editor or private repository of your
+            choice.
+          </p>
+          <button className="primary" onClick={s.exportFiles}>
+            <Download /> Download ZIP
+          </button>
+        </>
       ) : (
-        <button
-          className="primary"
-          onClick={() => {
-            s.clear();
-            s.go(3);
-          }}
-        >
-          Continue to GitHub <ArrowRight />
-        </button>
+        !s.volatile && (
+          <button
+            className="primary"
+            onClick={() => {
+              s.clear();
+              s.go(3);
+            }}
+          >
+            Continue to GitHub <ArrowRight />
+          </button>
+        )
       )}
       <button
         onClick={() => {
@@ -188,8 +201,10 @@ function About({ book }: { book: BriefBook }) {
         <strong>AGENTS.md</strong> asks for a plan, tests and a draft pull request for you to review.
       </p>
       <p>
-        Download both without signing in or save them in a private repository. This creates a starting brief
-        only.
+        {githubEnabled
+          ? "Download both without signing in or save them in a private repository."
+          : "Download both files as a ZIP."}{" "}
+        This creates a starting brief only.
       </p>
       {entry.id === "task-board" && (
         <a href="/?template=task-board&variant=react-dab">
@@ -200,11 +215,11 @@ function About({ book }: { book: BriefBook }) {
   );
 }
 
-function Tools({ s }: { s: BriefSession }) {
+function Tools({ s, locked }: { s: BriefSession; locked: boolean }) {
   const [sharing, update] = useState(sharingMetrics);
   return (
     <div className="brief-tools">
-      {s.record && s.step !== 1 && (
+      {s.record && s.step !== 1 && (locked || s.step !== 2 || githubEnabled) && (
         <button onClick={s.exportFiles}>
           <Download /> Download ZIP
         </button>
@@ -250,6 +265,7 @@ function Tools({ s }: { s: BriefSession }) {
 export function BriefWorkspace({ start, callback }: { start: BriefBook; callback?: Callback }) {
   const s = useBrief(start, callback);
   const step = s.step;
+  const local = !githubEnabled && step <= 2;
   const heading = useRef<HTMLHeadingElement>(null);
   const prior = useRef(step);
   useEffect(() => {
@@ -272,7 +288,7 @@ export function BriefWorkspace({ start, callback }: { start: BriefBook; callback
       </header>
       <main>
         <h1 ref={heading} tabIndex={-1}>
-          Build on GitHub
+          {local ? "Create a project brief" : "Build on GitHub"}
         </h1>
         <p>
           {!start.locked && start.initial.template !== "custom" ? (
@@ -284,7 +300,10 @@ export function BriefWorkspace({ start, callback }: { start: BriefBook; callback
           )}
         </p>
         <ol className="brief-progress" aria-label="Project progress">
-          {["Describe", "Review", "Save privately", "Continue"].map((label, i) => (
+          {(local
+            ? ["Describe", "Review and download"]
+            : ["Describe", "Review", "Save privately", "Continue"]
+          ).map((label, i) => (
             <li key={label} aria-current={step === i + 1 ? "step" : undefined}>
               <span>{i + 1 < step ? <Check /> : i + 1}</span>
               {label}
@@ -342,7 +361,7 @@ export function BriefWorkspace({ start, callback }: { start: BriefBook; callback
                 </details>
               </div>
             )}
-            <Tools s={s} />
+            <Tools s={s} locked={!!start.locked} />
           </aside>
         </div>
       </main>
