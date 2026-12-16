@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AzureError } from "../../packages/azure/arm.ts";
 import { azureCause, azureFailure, useAzure } from "./azure-session.ts";
-import { currentRequest, initialOperation } from "../../packages/agent-handoff/request.ts";
+import { currentRequest, initialOperation, type Brief } from "../../packages/agent-handoff/request.ts";
 import { available, ControlError } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
 import { useWorkspace } from "./workspace.tsx";
@@ -188,6 +188,9 @@ export async function commitReviewed(
 function useConnection(callback?: Callback) {
   const { draft, base, flush } = useWorkspace();
   const id = draft.id;
+  // Preserve typing across dialog changes in this tab only. The existing
+  // recovery record is written separately when the user enters review.
+  const editing = useRef<{ id: string; brief: Brief }>();
   const [outdated, setOutdated] = useState<number>();
   const [entry, setEntry] = useState<Journal>();
   const [project, setProject] = useState<ProjectState>({});
@@ -386,6 +389,7 @@ function useConnection(callback?: Callback) {
   }, [callback, entry]);
   return {
     ...azureSession,
+    editing,
     ready: !!entry,
     outdated: outdated !== undefined,
     resetLocal,

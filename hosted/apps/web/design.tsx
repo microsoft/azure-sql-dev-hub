@@ -1,6 +1,6 @@
 import { Code2, MousePointer2, Plus, Hand, Sparkles } from "lucide-react";
 import { useWorkspace, Trace } from "./workspace.tsx";
-import { cardPath, uiRoot } from "../../packages/compiler/model.ts";
+import { components } from "./agent-context.ts";
 import type { AppModel } from "../../packages/contracts/index.ts";
 import type { View } from "./bridge.ts";
 
@@ -75,19 +75,8 @@ export function Inspector() {
           <option value="header">App header</option>
           <option value="editor">Task form</option>
         </select>
-        <button
-          className="link file-link"
-          onClick={() =>
-            code(
-              header
-                ? uiRoot + "screens/Board.tsx"
-                : p.slot === "editor"
-                  ? uiRoot + "components/TaskEditor.tsx"
-                  : cardPath,
-            )
-          }
-        >
-          <Code2 /> {header ? "Board.tsx" : p.slot === "editor" ? "TaskEditor.tsx" : "TaskCard.tsx"}
+        <button className="link file-link" onClick={() => code(components[p.slot].path)}>
+          <Code2 /> {components[p.slot].path.split("/").at(-1)}
         </button>
       </div>
       {modelError && (
@@ -164,7 +153,7 @@ export function Inspector() {
         )}
       </fieldset>
       {!header && <Trace field={m.fields.at(-1)?.id || "dueDate"} />}
-      <button className="ghost" onClick={() => show("agent")}>
+      <button className="ghost" onClick={() => show("agent", { kind: "design", slot: p.slot })}>
         <Sparkles />
         Ask an agent about this
       </button>

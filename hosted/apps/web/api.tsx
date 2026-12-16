@@ -88,7 +88,7 @@ export function Api() {
           <button className="link" onClick={() => code("dab/dab-config.json")}>
             Open dab/dab-config.json
           </button>
-          <button className="link" onClick={() => show("agent")}>
+          <button className="link" onClick={() => show("agent", { kind: "api", endpoint: entity })}>
             Ask an agent about this
           </button>
         </div>
@@ -126,7 +126,9 @@ export function Api() {
           Examples stay in your browser. Status codes illustrate client states. DAB can return a command error
           inside a successful HTTP response.
         </p>
-        <button onClick={() => show("agent")}>Ask an agent about this API</button>
+        <button onClick={() => show("agent", { kind: "api", endpoint: entity })}>
+          Ask an agent about this API
+        </button>
       </aside>
     </div>
   );

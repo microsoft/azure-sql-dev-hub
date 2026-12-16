@@ -4,25 +4,17 @@ import { apply, compile, fieldKinds, suggestId, type Field } from "../../package
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { useWorkspace } from "./workspace.tsx";
 
+import { tables, tableColumns } from "./tables.ts";
+
 export type Sample = {
   projects: { id: number; name: string }[];
   members: { id: number; name: string }[];
   tasks: Record<string, string | number | null>[];
 };
-const tables = { tasks: "Tasks", projects: "Projects", members: "Members" };
-const taskFields = [
-  ["title", "nvarchar(120)", "No", "Card and form"],
-  ["status", "varchar(8)", "No", "Board column"],
-  ["priority", "varchar(8)", "No", "Card and form"],
-  ["projectId", "int → Projects", "No", "Project filter"],
-  ["memberId", "int → Members", "Yes", "Card and form"],
-  ["dueDate", "date", "Yes", "Card and form"],
-  ["version", "int", "No", "Concurrency check"],
-];
-
 export function Data() {
   const { files, model, modelError, operation, navigate, code, toast, show } = useWorkspace();
   const [table, setTable] = useState<keyof typeof tables>("tasks");
+  const [focus, setFocus] = useState("");
   const [label, setLabel] = useState("");
   const [name, setName] = useState<string | null>(null);
   const [kind, setKind] = useState<Field["kind"]>("shortText");
@@ -45,20 +37,8 @@ export function Data() {
   };
   const { changes, error } = preview();
   const sample: Sample = JSON.parse(files["dab/ui/src/data/seed.json"]);
-  const columns = [
-    ["id", "int · key", "No", "Internal"],
-    ...(table === "tasks"
-      ? [
-          ...taskFields,
-          ...model.fields.map((f) => [
-            f.id,
-            fieldKinds[f.kind].sql,
-            "Yes",
-            f.card ? "Card and form" : "Form",
-          ]),
-        ]
-      : [["name", "nvarchar(80)", "No", "Board and filters"]]),
-  ];
+  const columns = tableColumns(table, model);
+  const selected = columns.some(([id]) => focus === id) ? focus : "";
   const keys =
     table === "tasks"
       ? ["id", "title", "status", "dueDate", ...model.fields.map((f) => f.id)]
@@ -70,7 +50,15 @@ export function Data() {
           <h2 className="overline">Tables</h2>
           <div className="vertical">
             {(Object.keys(tables) as Array<keyof typeof tables>).map((t) => (
-              <button key={t} className="nav-option" aria-pressed={table === t} onClick={() => setTable(t)}>
+              <button
+                key={t}
+                className="nav-option"
+                aria-pressed={table === t}
+                onClick={() => {
+                  setTable(t);
+                  setFocus("");
+                }}
+              >
                 <Table2 />
                 {tables[t]}
               </button>
@@ -191,16 +179,21 @@ export function Data() {
                 onChange={(e) => setLabel(e.target.value)}
               />
             </label>
-            <label>
-              Column name
-              <input
-                maxLength={60}
-                value={id}
-                placeholder="customerReference"
-                onChange={(e) => setName(e.target.value)}
-              />
-              <span className="hint">Keep this name after publishing. Labels can change.</span>
-            </label>
+            <div className="stack small">
+              <label>
+                Column name
+                <input
+                  maxLength={60}
+                  value={id}
+                  aria-describedby="column-help"
+                  placeholder="customerReference"
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <span id="column-help" className="hint">
+                Keep this name after publishing. Labels can change.
+              </span>
+            </div>
             <label>
               Type
               <select value={kind} onChange={(e) => setKind(e.target.value as Field["kind"])}>
@@ -259,12 +252,44 @@ export function Data() {
             <p>
               This version can add fields to Tasks. Project and member records supply the filters and names.
             </p>
-            <button onClick={() => setTable("tasks")}>Add a task field</button>
+            <button
+              onClick={() => {
+                setTable("tasks");
+                setFocus("");
+              }}
+            >
+              Add a task field
+            </button>
           </>
         )}
-        <button type="button" className="link" onClick={() => show("agent")}>
-          Ask about the task model
-        </button>
+        <div className="stack small">
+          <label>
+            Ask about {tables[table]}
+            <select
+              aria-label="Field for the agent"
+              value={selected}
+              onChange={(e) => setFocus(e.target.value)}
+            >
+              <option value="">All fields</option>
+              {columns.map(([key]) => (
+                <option key={key} value={key}>
+                  {key}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="link"
+            onClick={() => show("agent", { kind: "model", table, field: selected || undefined })}
+          >
+            {selected
+              ? "Ask an agent about this field"
+              : table === "tasks"
+                ? "Ask about the task model"
+                : "Ask an agent about this table"}
+          </button>
+        </div>
       </aside>
     </div>
   );

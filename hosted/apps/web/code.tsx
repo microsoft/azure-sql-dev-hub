@@ -45,7 +45,7 @@ export function FilesPane() {
   );
 }
 export function Editor() {
-  const { base, files, preview, path, navigate, edit, code } = useWorkspace();
+  const { base, files, preview, path, navigate, edit, code, show } = useWorkspace();
   const [plain, setPlain] = useState(() => innerWidth < 760);
   const [reset, setReset] = useState(false);
   const locked = !editable(path);
@@ -91,6 +91,11 @@ export function Editor() {
       <div className="problems">
         <div className="line">
           <h3>Problems {preview.problem ? 1 : 0}</h3>
+          {!locked && path.startsWith(uiRoot) && !preview.problem && (
+            <button className="link" onClick={() => show("agent", { kind: "file", path })}>
+              Ask about this file
+            </button>
+          )}
           <button className="link" onClick={() => navigate("changes")}>
             View changes
           </button>

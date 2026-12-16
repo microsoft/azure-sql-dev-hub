@@ -29,6 +29,7 @@ import { Data } from "./data.tsx";
 import { Changes, Editor, FilesPane } from "./code.tsx";
 import { Project } from "./project.tsx";
 import { Dialogs } from "./dialogs.tsx";
+import type { AgentTarget } from "./agent-context.ts";
 import { captureGitHub } from "../../packages/github/auth.ts";
 import { RemoteProvider } from "./remote.tsx";
 import "./style.css";
@@ -44,7 +45,12 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
   const [jump, setJump] = useState(0);
   const [full, setFull] = useState(false);
   const [properties, setProperties] = useState(false);
-  const [dialog, show] = useState<DialogName | null>(() =>
+  const [agentTarget, setTarget] = useState<AgentTarget>();
+  function show(name: DialogName | null, target?: AgentTarget) {
+    setTarget(name === "agent" ? target : undefined);
+    setDialog(name);
+  }
+  const [dialog, setDialog] = useState<DialogName | null>(() =>
     callback?.mode === "redirect" && callback.intent !== "brief"
       ? callback.intent
       : new URL(location.href).searchParams.get("intent") === "agent"
@@ -216,6 +222,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     replace,
     edit,
     download: downloadZip,
+    agentTarget,
     show,
     flush: writer.flush,
     toast,
@@ -385,7 +392,10 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
                       ) : (
                         <button onClick={preview.restart}>Restart preview</button>
                       )}
-                      <button className="link" onClick={() => show("agent")}>
+                      <button
+                        className="link"
+                        onClick={() => show("agent", { kind: "repair", path: p.file, line: p.line })}
+                      >
                         Ask agent to fix
                       </button>
                     </div>

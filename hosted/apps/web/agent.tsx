@@ -25,6 +25,7 @@ import {
 } from "../../packages/agent-handoff/request.ts";
 import { state } from "../../packages/agent-handoff/tasks.ts";
 import { active } from "../../packages/github/actions.ts";
+import { suggestion } from "./agent-context.ts";
 import "./agent.css";
 
 const hints: Record<Provider, string> = {
@@ -36,41 +37,28 @@ const hints: Record<Provider, string> = {
   codex: "Choose a cloud environment in ChatGPT and submit the task there.",
   manual: "Copy the request for your own editor. You can also download this project and open it in VS Code.",
 };
-function suggested(tab: string, broken: boolean, path: string): Brief {
-  if (broken)
-    return {
-      ...dueSoon,
-      goal: "Fix the build or rendering issue on the task board. Inspect the relevant components and tests.",
-      acceptance:
-        "Build the UI and verify the board renders. Keep the existing fields and filters working. Report the root cause and added test.",
-    };
-  if (tab === "api")
-    return {
-      ...dueSoon,
-      goal: "Improve how the board explains a failed task read or save. Use the existing typed task API.",
-      acceptance:
-        "Show accessible retry guidance and preserve unsaved edits without displaying provider error text. Keep the API, authentication and database contract unchanged.",
-    };
-  if (tab === "code" && /^dab\/ui\/src\/(?:screens|components)\/[\w-]+\.tsx?$/.test(path))
-    return {
-      ...dueSoon,
-      goal: "Improve keyboard navigation in " + path + " without changing the data contract.",
-      acceptance:
-        "Show visible focus, keep all actions accessible with a keyboard and add focused tests. Preserve filters and task editing.",
-    };
-  return { ...dueSoon };
-}
-
 function DraftTask({
   brief,
   set,
+  selection,
   review,
 }: {
   brief: Brief;
   set: (value: Brief) => void;
+  selection: ReturnType<typeof suggestion>;
   review: () => void;
 }) {
-  const { show, navigate, download } = useWorkspace();
+  const { show, navigate, download, preview, modelError } = useWorkspace();
+  const [previous, setPrevious] = useState<Brief>();
+  function chooseExample(example: Brief) {
+    setPrevious(brief);
+    set({ ...example, provider: brief.provider });
+  }
+  const matches =
+    selection &&
+    selection.brief.goal === brief.goal &&
+    selection.brief.acceptance === brief.acceptance &&
+    selection.brief.scope === brief.scope;
   const { busy, ready, project } = useRemote();
   const key = useMemo(operationId, []);
   let text = "";
@@ -89,6 +77,25 @@ function DraftTask({
             and credentials.
           </p>
         </div>
+        {selection && (
+          <div className="line context-note">
+            <span>
+              Selected · <bdi>{selection.title}</bdi>
+            </span>
+            {!matches && (
+              <button className="link" onClick={() => chooseExample(selection.brief)}>
+                Use this suggestion
+              </button>
+            )}
+          </div>
+        )}
+        {(preview.problem || modelError) && (
+          <p className="warning">
+            {modelError
+              ? "Fix the model in Code before saving. You can still download your draft."
+              : "The current draft has a preview problem. Saving will commit the current files, including errors, to the default branch. Download a copy to repair it locally."}
+          </p>
+        )}
         <label>
           Task for the agent
           <textarea
@@ -108,11 +115,11 @@ function DraftTask({
           />
         </label>
         <div className="line">
-          <button onClick={() => set({ ...dueSoon, provider: brief.provider })}>Use Due soon example</button>
+          <button onClick={() => chooseExample(dueSoon)}>Use Due soon example</button>
           <button
             className="link"
             onClick={() =>
-              set({
+              chooseExample({
                 ...brief,
                 scope: "add-field",
                 goal: "Add a nullable Reference field to tasks. Show it on the task card.",
@@ -123,6 +130,17 @@ function DraftTask({
           >
             Use field example
           </button>
+          {previous && (
+            <button
+              className="link"
+              onClick={() => {
+                set(previous);
+                setPrevious(undefined);
+              }}
+            >
+              Undo example
+            </button>
+          )}
         </div>
         <label>
           Allowed changes
@@ -130,14 +148,14 @@ function DraftTask({
             value={brief.scope}
             onChange={(e) => set({ ...brief, scope: e.target.value as Brief["scope"] })}
           >
-            <option value="ui">Screens, components, theme and new tests</option>
-            <option value="add-field">Also propose one nullable task field</option>
+            <option value="ui">UI and tests</option>
+            <option value="add-field">UI, tests and one new field</option>
           </select>
         </label>
         <p>
           {brief.scope === "ui"
-            ? "Existing fields and data client only. No database changes."
-            : "Review the generated migration, views, command and types before merging."}{" "}
+            ? "Edit screens, components and the theme. Keep the data client and existing fields."
+            : "Allow one nullable task field. Review the migration, views, command and types before merging."}{" "}
           <button
             className="link"
             onClick={() => {
@@ -182,6 +200,25 @@ function DraftTask({
       </section>
       <aside className="stack">
         <div className="steps-info stack small">
+          <h3>Team task board</h3>
+          <p>React · Data API builder</p>
+          <p>
+            {project.saved ? (
+              <>
+                <bdi>
+                  {project.saved.repo.owner.login}/{project.saved.repo.name}
+                </bdi>{" "}
+                · <code>{project.saved.head.slice(0, 10)}</code>
+              </>
+            ) : (
+              "Your draft is in this browser."
+            )}
+          </p>
+          <p>
+            Unsubmitted text stays in this tab until you reload. Review keeps a local copy for recovery.
+            Review the files and request record before committing them to GitHub. Sample edits and API
+            responses stay here.
+          </p>
           <h3>How this works</h3>
           <ol>
             <li>Review your app and save it to a private GitHub project.</li>
@@ -270,19 +307,31 @@ function ReviewBrief({ saved, brief, back }: { saved: Revision; brief: Brief; ba
 }
 
 export function Agent() {
-  const { files, preview, tab, path, show } = useWorkspace();
-  const { project, ready, run, busy, clear } = useRemote();
+  const { files, model, agentTarget, draft, show } = useWorkspace();
+  const { project, ready, run, busy, clear, editing } = useRemote();
   const { task, saved, pending } = project;
-  const [brief, set] = useState<Brief>(() => project.brief || suggested(tab, !!preview.problem, path));
+  const [selection] = useState(() => suggestion(agentTarget, model, files));
+  const [brief, set] = useState<Brief>(
+    () =>
+      (editing.current?.id === draft.id ? editing.current.brief : undefined) ||
+      project.brief ||
+      selection?.brief ||
+      dueSoon,
+  );
+  function edit(next: Brief) {
+    editing.current = { id: draft.id, brief: next };
+    set(next);
+  }
   const [step, go] = useState<"draft" | "save" | "review">("draft");
   const [request, setRequest] = useState<AgentRequest>();
   const [failed, problem] = useState(false);
   useEffect(() => {
-    if (project.brief && ready) {
+    if (project.brief && ready && editing.current?.id !== draft.id) {
       set(project.brief);
-      go("save");
+      if (!selection) go("save");
     }
-  }, [ready, project.brief]);
+    if (project.task) editing.current = undefined;
+  }, [ready, project.brief, project.task, draft.id, editing, selection]);
   useEffect(() => {
     let live = true;
     problem(false);
@@ -304,7 +353,10 @@ export function Agent() {
   const reviewing = saved && step !== "draft" && !github;
   async function prepareTask() {
     const ok = await run("agent", (book) => book.commit({ brief }));
-    if (ok) go(changed ? "save" : "review");
+    if (ok) {
+      editing.current = undefined;
+      go(changed ? "save" : "review");
+    }
   }
   const back = () => {
     clear();
@@ -368,7 +420,7 @@ export function Agent() {
             ) : reviewing ? (
               <ReviewBrief saved={saved!} brief={brief} back={back} />
             ) : (
-              <DraftTask brief={brief} set={set} review={() => void prepareTask()} />
+              <DraftTask brief={brief} set={edit} selection={selection} review={() => void prepareTask()} />
             )}
           </>
         )}

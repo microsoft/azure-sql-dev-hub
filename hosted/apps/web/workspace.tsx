@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import type { AppModel, Files, ModelOp } from "../../packages/contracts/index.ts";
 import type { Draft } from "./storage.ts";
 import type { Preview } from "./usePreview.tsx";
+import type { AgentTarget } from "./agent-context.ts";
 
 export const tabs = {
   design: "Design",
@@ -40,7 +41,8 @@ export interface Work {
   edit: (path: string, text: string) => void;
   operation: (op: ModelOp, key?: string) => void;
   replace: (value: Files, key?: string) => void;
-  show: (name: DialogName | null) => void;
+  agentTarget?: AgentTarget;
+  show: (name: DialogName | null, target?: AgentTarget) => void;
   download: () => void;
   flush: () => Promise<void>;
   toast: (message: string) => void;

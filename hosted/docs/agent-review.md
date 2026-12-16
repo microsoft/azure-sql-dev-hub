@@ -1,5 +1,13 @@
 # Delegate a task and review the result
 
+## Start with a selection
+
+In **Design**, select a task card, the header or a task form and choose **Ask an agent about this**. In **Data**, pick a table or column. **API** uses the selected endpoint. **Code** can suggest a task for the open UI file or a repair for a preview problem. Suggestions use known paths, identifiers and, when available, a line number. They omit sample values, queries and raw errors.
+
+Edit the task and its acceptance examples before review. Closing the dialog keeps your edits in this tab until reload. Choosing a different part offers **Use this suggestion** and **Undo example**. Review saves a recovery copy in this browser. Inspect the exact project files and brief before committing them to GitHub. A provider with repository access can read more than the selected file.
+
+A broken preview can still be committed to the default branch. To avoid that, download a copy and repair it first. Fix invalid model data in **Code** before saving.
+
 ## Local rehearsal
 
 Use `npm start` in `hosted/`. Open [Build with an agent](http://127.0.0.1:4173/?intent=agent) in a fresh browser context. All providers here are simulated. There are no AI calls, GitHub events or charges.
