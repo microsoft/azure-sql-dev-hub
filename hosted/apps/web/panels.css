@@ -599,6 +599,28 @@ textarea.text-editor {
   margin-bottom: 8px;
 }
 
+.draft-picker {
+  overflow-wrap: anywhere;
+}
+.draft-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.draft-items li > div {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.draft-picker a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+}
+.draft-picker a svg {
+  width: 16px;
+  height: 16px;
+}
 .type-errors {
   padding: 0;
   list-style: none;

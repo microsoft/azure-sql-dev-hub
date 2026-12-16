@@ -30,6 +30,8 @@ export type DialogName =
   | "codespaces"
   | "diagnostics"
   | "new"
+  | "copy"
+  | "drafts"
   | "manage"
   | "tools";
 export interface Work {
@@ -55,7 +57,7 @@ export interface Work {
   agentTarget?: AgentTarget;
   show: (name: DialogName | null, target?: AgentTarget) => void;
   download: () => void;
-  flush: () => Promise<void>;
+  flush: () => Promise<Draft>;
   toast: (message: string) => void;
 }
 export const Workspace = createContext<Work | null>(null);

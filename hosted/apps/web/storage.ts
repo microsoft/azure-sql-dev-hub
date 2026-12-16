@@ -3,7 +3,10 @@ import { checkFiles } from "../../packages/contracts/integrity.ts";
 import { edits, rebuildDraft } from "../../packages/compiler/draft.ts";
 import { note } from "./diagnostics.ts";
 import { config } from "../config.ts";
-import { modelPath, editable } from "../../packages/compiler/model.ts";
+import { projectExists } from "./journal.ts";
+import { keyPage } from "./local-keys.ts";
+import type { LocalItem } from "./draft-list.ts";
+import { getModel, modelPath, editable } from "../../packages/compiler/model.ts";
 
 export interface Draft {
   id: string;
@@ -13,6 +16,7 @@ export interface Draft {
   status: "saved" | "memory" | "conflict";
 }
 interface Stored {
+  savedAt?: number;
   release: string;
   revision: number;
   edits: Files;
@@ -31,9 +35,42 @@ function open(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result);
   });
 }
+export const sourceIds = (after: string) => keyPage(open, store, "", after);
+
+export async function sourceSummary(id: string): Promise<LocalItem | undefined> {
+  const db = await open();
+  try {
+    const data = await new Promise<Stored | undefined>((resolve, reject) => {
+      const req = db.transaction(store).objectStore(store).get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!data || data.cleared === true) return;
+    if (data.release !== release || !Number.isSafeInteger(data.revision) || data.revision < 1)
+      return { id, kind: "unavailable" };
+    const savedAt =
+      typeof data.savedAt === "number" &&
+      Number.isSafeInteger(data.savedAt) &&
+      data.savedAt > 0 &&
+      data.savedAt < 8640000000000000
+        ? data.savedAt
+        : undefined;
+    try {
+      const raw = data.edits?.[modelPath];
+      if (typeof raw !== "string" || raw.length > 524288) throw Error();
+      return { id, kind: "edited", name: getModel({ [modelPath]: raw }).businessName, savedAt };
+    } catch {
+      return { id, kind: "model", savedAt };
+    }
+  } finally {
+    db.close();
+  }
+}
+
+export const validDraftId = (id: string) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
 export function draftId() {
   const value = new URL(location.href).searchParams.get("draft");
-  return value && /^[a-f0-9-]{36}$/.test(value) ? value : "task-board";
+  return value && validDraftId(value) ? value : "task-board";
 }
 export function setDraftId(id: string) {
   const url = new URL(location.href);
@@ -58,7 +95,8 @@ function restore(base: Files, raw: Files): Files {
 export async function addDraft(files: Files) {
   checkFiles(files);
   const id = crypto.randomUUID();
-  const record: Stored = { release, revision: 1, edits: edits(files) };
+  if (id === draftId() || (await projectExists(id))) throw Error("Draft ID already in use");
+  const record: Stored = { release, revision: 1, edits: edits(files), savedAt: Date.now() };
   const db = await open();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -166,7 +204,7 @@ async function write(draft: Draft): Promise<Draft> {
         const fork = (previous?.revision ?? 0) !== draft.revision;
         const id = fork ? crypto.randomUUID() : draft.id;
         const revision = fork ? 1 : draft.revision + 1;
-        const record: Stored = { release, revision, edits: edits(draft.files) };
+        const record: Stored = { release, revision, edits: edits(draft.files), savedAt: Date.now() };
         if (draft.recovery && draft.recovery !== draft.files)
           record.recovery = { starterHash: config.starterHash, edits: edits(draft.recovery) };
         try {

@@ -30,6 +30,14 @@ For a deployable package, isolated API checks and cutover instructions, follow t
 
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
 
+### Find or copy a local draft
+
+Choose **Drafts** in the footer or **Browse local drafts** in Project or Workspace tools. Open another draft in a new tab. Use **Refresh drafts** after a save in a different tab. Each page checks up to ten local keys, including earlier projects saved to GitHub before making any source edits. Older drafts may have no saved time. Listing them runs no app code and makes no GitHub or Azure request.
+
+**Duplicate draft** copies the model, editable files and tests using the current starter. **New local draft** starts from the original template. Neither copies a GitHub connection, task history, deployment record, sample changes or undo history. The workspace switches to the new draft after saving. With unsaved work or a pending action, keep the current tab open and use the separate link if offered. If storage fails, download your work before leaving.
+
+A draft link identifies local data in this browser profile. A different device needs the project ZIP or access to the saved repository. If the browser has no copy of a linked draft, it shows the starter and offers to open a ZIP. To remove a draft, open it first and choose **Project** → **Manage resources** → **Remove local copy**. This leaves real repositories, jobs and Azure resources in place.
+
 ### Check the current app source
 
 Choose **Check types** in Code or **Run checks** in Project. In Project, the first row checks your edited React app. The other three checks exercise the starter's sample client. You can keep editing while types are checked. An edit cancels the old check and clears its results.

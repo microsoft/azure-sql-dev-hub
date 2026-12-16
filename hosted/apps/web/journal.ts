@@ -1,3 +1,4 @@
+import { keyPage } from "./local-keys.ts";
 import type { Brief } from "../../packages/agent-handoff/request.ts";
 import {
   type AgentOperation,
@@ -117,6 +118,33 @@ export async function write<T>(key: string, previous: number, data: T): Promise<
 }
 export const projectKey = (draft: string) =>
   (config.simulation ? "demo:" : "github:") + release + ":" + draft;
+export const projectIds = (after: string) => keyPage(open, store, projectKey(""), after);
+// A historical draft can have a project record before it has a source
+// record. Never attach a separate local copy to an existing project.
+export async function projectExists(id: string) {
+  const db = await open();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const req = db.transaction(store).objectStore(store).getKey(projectKey(id));
+      req.onsuccess = () => resolve(req.result !== undefined);
+      req.onerror = () => reject(req.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+export async function hasProject(id: string) {
+  const { data } = await read<ProjectState>(projectKey(id), {});
+  return !!(
+    data?.saved ||
+    data?.pending ||
+    data?.task ||
+    data?.deployment ||
+    data?.environment ||
+    data?.brief ||
+    data?.interrupted
+  );
+}
 function validateRepo(repo: Repo) {
   identifier(repo.id);
   identifier(repo.owner.id);

@@ -19,7 +19,7 @@ import { archive, changedPaths, verifyPackage } from "../../packages/contracts/i
 import type { Files, ModelOp } from "../../packages/contracts/index.ts";
 import { available, ControlError } from "../../packages/checks/controls.ts";
 import { edits } from "../../packages/compiler/draft.ts";
-import { clearRecovery, draftWriter, loadDraft, type Draft } from "./storage.ts";
+import { clearRecovery, draftWriter, loadDraft, validDraftId, type Draft } from "./storage.ts";
 import { useTypes } from "./useTypes.ts";
 import { useBindings } from "./useBindings.ts";
 import { usePreview } from "./usePreview.tsx";
@@ -31,6 +31,7 @@ import { Api } from "./api.tsx";
 import { Data } from "./data.tsx";
 import { Changes, Editor, FilesPane } from "./code.tsx";
 import { Project } from "./project.tsx";
+import { MissingDraft } from "./drafts.tsx";
 import { Dialogs } from "./dialogs.tsx";
 import type { AgentTarget } from "./agent-context.ts";
 import { captureGitHub } from "../../packages/github/auth.ts";
@@ -105,7 +106,9 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
         ? "Saving…"
         : draft.status === "conflict"
           ? "Saved as a separate copy"
-          : "Saved in this browser";
+          : !draft.revision && draft.id !== "task-board"
+            ? "No local edits"
+            : "Saved in this browser";
 
   useEffect(() => {
     setName(model.businessName);
@@ -247,7 +250,10 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
     download: downloadZip,
     agentTarget,
     show,
-    flush: writer.flush,
+    async flush() {
+      await writer.flush();
+      return writer.read();
+    },
     toast,
   };
   const p = preview.problem;
@@ -388,6 +394,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
               )}
             </div>
           )}
+          {draft.status === "saved" && !problemText && <MissingDraft />}
           <main className="workarea">
             <div className={"preview-grid " + tab} hidden={!group}>
               {tab === "code" ? <FilesPane /> : <Screens />}
@@ -462,6 +469,9 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
             <button className="link" onClick={downloadZip}>
               <Download />
               Download project
+            </button>
+            <button className="link" onClick={() => show("drafts")}>
+              Drafts
             </button>
             <button className="link" onClick={() => show("restore")}>
               Open ZIP
@@ -560,6 +570,7 @@ async function start() {
   }
   if (
     location.origin !== config.workspace ||
+    (query.has("draft") && (query.getAll("draft").length !== 1 || !validDraftId(query.get("draft")!))) ||
     (query.has("template") && query.get("template") !== "task-board") ||
     (query.has("variant") && query.get("variant") !== "react-dab")
   ) {
