@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  readFileSync,
   lstatSync,
   writeFileSync,
   mkdirSync,
@@ -13,6 +14,7 @@ import { temp } from "./temp.ts";
 import { join, dirname } from "node:path";
 import { checksum, inventory, verifyHost } from "../scripts/platform/inventory.ts";
 import { publicSettings, readSettings } from "../scripts/platform/settings.ts";
+import { copyText } from "../scripts/platform/text.ts";
 import { runtimeFiles } from "../scripts/platform/runtime.ts";
 
 const example = readSettings("infra/preview.example.json") as Record<string, string>;
@@ -23,6 +25,22 @@ const clients = {
   AZURE_TENANT: "93fec3de-99f4-422c-82ce-8bb2a59f1913",
 };
 const digest = checksum("board");
+
+test("archive line endings cannot change public HTML or API JSON bytes", () => {
+  const { root, dispose } = temp();
+  try {
+    const source = join(root, "site.html");
+    const out = join(root, "output.html");
+    writeFileSync(source, "\uFEFFHello Δ\r\nNext\r\n");
+    copyText(source, out);
+    assert.equal(readFileSync(out, "utf8"), "Hello Δ\nNext\n");
+    assert.throws(() => copyText(source, out));
+    writeFileSync(source, Buffer.from([0xff, 0xff]));
+    assert.throws(() => copyText(source, join(root, "bad.txt")));
+  } finally {
+    dispose();
+  }
+});
 test("public host settings keep secrets and loopback behavior outside the package", () => {
   const a = publicSettings(example, digest);
   assert.equal(a.deployment.simulation, false);

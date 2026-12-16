@@ -1,13 +1,6 @@
-import {
-  readFileSync,
-  writeFileSync,
-  lstatSync,
-  mkdirSync,
-  copyFileSync,
-  renameSync,
-  realpathSync,
-} from "node:fs";
+import { readFileSync, writeFileSync, lstatSync, mkdirSync, renameSync, realpathSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
+import { copyText } from "./text.ts";
 import { createHash } from "node:crypto";
 
 // Byte-for-byte compared to an isolated npm ci --omit=dev --ignore-scripts
@@ -57,8 +50,7 @@ export function stageFunction(api: string) {
   }
   for (const name of ["host.json", "package.json"]) {
     const source = resolve("services/auth", name);
-    ordinary(source);
-    copyFileSync(source, join(api, name));
+    copyText(source, join(api, name));
   }
   const lib = runtimeFiles(resolve("node_modules"));
   for (const [name, bytes] of lib) {

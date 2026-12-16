@@ -1,3 +1,4 @@
+import { copyText } from "./platform/text.ts";
 import { build } from "esbuild";
 import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { headers } from "./hosting.ts";
@@ -27,7 +28,7 @@ export async function compileSites(
   for (const app of ["web", "preview"]) {
     const out = target + "/" + app;
     mkdirSync(out, { recursive: true });
-    copyFileSync("apps/" + app + "/index.html", out + "/index.html");
+    copyText("apps/" + app + "/index.html", out + "/index.html");
     writeFileSync(
       out + "/staticwebapp.config.json",
       JSON.stringify(
@@ -47,8 +48,8 @@ export async function compileSites(
       ),
     );
   }
-  copyFileSync("apps/web/index.html", target + "/web/github.html");
-  copyFileSync("apps/web/azure.html", target + "/web/azure.html");
+  copyText("apps/web/index.html", target + "/web/github.html");
+  copyText("apps/web/azure.html", target + "/web/azure.html");
   writeFileSync(target + "/web/starter.json", JSON.stringify({ manifest, files }));
   writeFileSync(target + "/web/controls.json", JSON.stringify(controls(hash, config.build, paused)));
   copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", target + "/web/esbuild.wasm");
