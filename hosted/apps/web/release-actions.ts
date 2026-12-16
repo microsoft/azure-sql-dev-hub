@@ -14,6 +14,7 @@ import { type Environment, type Journal } from "./journal.ts";
 import { jobResult, milestone, note } from "./diagnostics.ts";
 import { available } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
+import { carryReview } from "./review-date.ts";
 
 export interface Accounts {
   base: Files;
@@ -135,7 +136,11 @@ export async function act(
   }
   const release = await job.settle();
   if (!release) return;
-  const environment = { release, confirmedAt: new Date().toISOString() };
+  const environment = {
+    release,
+    review: carryReview(book.current(), release),
+    confirmedAt: new Date().toISOString(),
+  };
   await book.commit({ deployment: undefined, environment, interrupted: undefined, inventory: undefined });
   milestone("activeRelease", Date.now() - Date.parse(release.plan.createdAt));
   return environment;

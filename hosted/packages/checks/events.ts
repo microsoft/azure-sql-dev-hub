@@ -33,6 +33,7 @@ const actions = [
   "deploymentJob",
   "activeRelease",
   "visitorCheck",
+  "reviewEvent",
   "resourceRemoved",
   "environmentClosed",
   "consent",

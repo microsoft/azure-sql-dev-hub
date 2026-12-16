@@ -1,7 +1,7 @@
 import { CheckCircle2, Cloud, Database, History } from "lucide-react";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { withTaskDocuments } from "../../packages/github/source.ts";
-import { reviewBy } from "../../packages/azure/inventory.ts";
+import { overdue, reviewDate } from "./review-date.ts";
 import { config } from "../config.ts";
 import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
@@ -33,6 +33,7 @@ export function ProjectRelease() {
   const open = () => show("manage");
   const release = environment?.release;
   const state = inventory?.state;
+  const review = release && reviewDate(project, release.plan);
   const currentApp =
     !state ||
     (state.group &&
@@ -183,7 +184,18 @@ export function ProjectRelease() {
                     ? "Updated schema"
                     : "Published app"}
               </p>
-              {state?.group !== false && <p>Review by {state?.review || reviewBy(release.plan)}</p>}
+              {state?.group !== false && (
+                <p>
+                  {review ? (
+                    <>
+                      {overdue(review) ? "Review overdue since" : "Review by"}{" "}
+                      <time dateTime={review}>{review}</time>
+                    </>
+                  ) : (
+                    "Refresh inventory for the review date."
+                  )}
+                </p>
+              )}
             </article>
             <article>
               <h3>

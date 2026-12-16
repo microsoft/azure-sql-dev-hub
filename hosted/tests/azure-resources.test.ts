@@ -191,3 +191,31 @@ test("an active app can be rechecked after deploy identity removal only when no 
   await assert.rejects(verify(), issue("cleanup"));
   await assert.rejects(read(), issue("cleanup"));
 });
+
+test("a later release cannot reset the group review and stale scans cannot supply another environment's date", async () => {
+  const { target, read } = await environment();
+  const { carryReview, reviewDate } = await import("../apps/web/review-date.ts");
+  const first = target.release!;
+  const project = { environment: { release: first, confirmedAt: first.receipt.observedAt } };
+  const expected = reviewDate(project, first.plan);
+  assert.ok(expected);
+  const next = structuredClone(first);
+  next.plan.createdAt = "2034-03-01T12:00:00.000Z";
+  next.plan.operationId = "c".repeat(32);
+  next.plan.mode = "update";
+  const review = carryReview(project, next);
+  assert.equal(review, expected);
+  const updated = { environment: { release: next, confirmedAt: next.plan.createdAt, review } };
+  assert.equal(reviewDate(updated, next.plan), expected);
+  const scan = await read();
+  scan.state.review = "2050-01-26";
+  assert.equal(reviewDate({ ...updated, inventory: scan }, next.plan), expected);
+  assert.equal(reviewDate({ ...project, inventory: scan }, first.plan), "2050-01-26");
+  assert.equal(carryReview({ ...project, inventory: scan }, next), "2050-01-26");
+  scan.state.review = "2034-02-31";
+  assert.equal(reviewDate({ ...project, inventory: scan }, first.plan), expected);
+  scan.state.group = false;
+  assert.equal(reviewDate({ ...project, inventory: scan }, first.plan), undefined);
+  next.evidence.setup = "other";
+  assert.equal(carryReview(project, next), undefined);
+});

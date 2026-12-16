@@ -163,6 +163,18 @@ test("recover protected approval after reload and download a version receipt wit
   const record = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   expect(record).toEqual(result.receipt);
   expect(record).toMatchObject({ environment: "simulation", sha: state.head });
+  const event = page.waitForEvent("download");
+  await button(page, "Download calendar event").click();
+  const calendar = await event;
+  expect(calendar.suggestedFilename()).toBe("sql-test-review.ics");
+  const text = readFileSync(await calendar.path(), "utf8");
+  expect(text).toContain("SUMMARY:Simulation - Review SQL test resources");
+  const day = await dialog(page).locator("time").getAttribute("datetime");
+  expect(day).toMatch(/^\d{4}-\d\d-\d\d$/);
+  expect(text).toContain("DTSTART;VALUE=DATE:" + day!.replaceAll("-", ""));
+  expect(text).not.toContain(state.head);
+  expect(text).not.toMatch(/demo-owner|rg-board|https?:|@/);
+  await expect(dialog(page)).toContainText("Import the .ics file once");
   await button(page, "Simulate app check").click();
   await expect(dialog(page)).toContainText("Simulated check ·");
   expect((await proof(page)).manual).toBeTruthy();
@@ -174,11 +186,11 @@ test("recover protected approval after reload and download a version receipt wit
   expect(data).not.toContain(state.head);
   expect(data).not.toContain("demo-owner");
   const events = JSON.parse(data).events;
-  for (const name of ["deploymentJob", "activeRelease"]) {
+  for (const name of ["deploymentJob", "activeRelease", "reviewEvent"]) {
     const records = events.filter((e: { action: string }) => e.action === name);
     expect(records).toHaveLength(1);
     expect(records[0].result).toBe("simulated");
-    expect(records[0].durationMs).toBeGreaterThan(0);
+    if (name !== "reviewEvent") expect(records[0].durationMs).toBeGreaterThan(0);
   }
 });
 test("cancel before approval, confirm the grant was removed and keep the saved revision", async ({
@@ -205,6 +217,7 @@ test("an additive migration retains newer columns when the previous app is resto
   await authorize(page);
   await approve(page);
   const before = await proof(page);
+  const originalReview = await dialog(page).locator("time").innerText();
   await button(page, "Simulate app check").click();
   await expect(dialog(page)).toContainText("Simulated check ·");
   await button(page, "Back to workspace").click();
@@ -221,6 +234,7 @@ test("an additive migration retains newer columns when the previous app is resto
   await authorize(page, "Apply migration and deploy");
   await approve(page);
   const after = await proof(page);
+  await expect(dialog(page).locator("time")).toHaveText(originalReview);
   expect(after).toMatchObject({
     mode: "migrate",
     columnCount: before.columnCount + 1,
@@ -237,6 +251,7 @@ test("an additive migration retains newer columns when the previous app is resto
   await authorize(page, "Restore previous app");
   await approve(page);
   const restored = await proof(page);
+  await expect(dialog(page).locator("time")).toHaveText(originalReview);
   expect(restored).toMatchObject({
     head: after.head,
     mode: "rollback",
@@ -288,6 +303,7 @@ test("manage a test app on a phone, recheck its inventory and require individual
   await button(page, "Back to resources").click();
   await page.setViewportSize({ width: 360, height: 780 });
   await fit(page);
+  await expect(button(page, "Download calendar event")).toBeVisible();
   await expect(button(page, "Remove empty group")).toBeDisabled();
   await expect(button(page, "Delete database")).toBeDisabled();
   await resource(page, "Stop app");
@@ -306,6 +322,7 @@ test("manage a test app on a phone, recheck its inventory and require individual
   await resource(page, "Remove deploy identity", true);
   await resource(page, "Remove empty group", true);
   await expect(dialog(page)).toContainText("dedicated group is absent");
+  await expect(button(page, "Download calendar event")).toHaveCount(0);
   await button(page, "Back to workspace").click();
   await expect(page.locator("section.project")).toContainText("Group removed");
   await expect(button(page, "Publish update")).toBeDisabled();

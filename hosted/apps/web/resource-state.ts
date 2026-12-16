@@ -1,4 +1,5 @@
 import { config } from "../config.ts";
+import { carryReview } from "./review-date.ts";
 import { milestone } from "./diagnostics.ts";
 import { available } from "../../packages/checks/controls.ts";
 import type { Files } from "../../packages/contracts/index.ts";
@@ -89,6 +90,7 @@ export async function verifyRelease(
   await checkRelease(setup.azure.arm, connection, target.repo, target.policy, target.release);
   const observed: Environment = {
     release: target.release,
+    review: carryReview(book.current(), target.release),
     confirmedAt: new Date().toISOString(),
     manualAt: environment.manualAt,
     visitor: environment.visitor,
@@ -114,6 +116,7 @@ export async function adoptRecord(book: Journal, setup: Setup, connection: Conne
     await book.commit({
       environment: {
         release,
+        review: carryReview(book.current(), release),
         confirmedAt: release.receipt.observedAt,
         imported: true,
         ...(known ? { manualAt: environment?.manualAt, visitor: environment?.visitor } : {}),

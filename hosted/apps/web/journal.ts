@@ -28,6 +28,7 @@ import { type VisitorReport, validReport } from "./check-issue.ts";
 export interface Environment {
   release: Published;
   confirmedAt: string;
+  review?: string;
   manualAt?: string;
   visitor?: VisitorReport;
   imported?: true;

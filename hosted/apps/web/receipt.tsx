@@ -6,7 +6,8 @@ import { download, note } from "./diagnostics.ts";
 import { ProviderMessage } from "./github.tsx";
 import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
-import { reviewBy } from "../../packages/azure/inventory.ts";
+import { ReviewEvent } from "./review-event.tsx";
+import { reviewDate } from "./review-date.ts";
 import { ensure } from "../../packages/azure/arm.ts";
 import { Detail } from "./azure.tsx";
 import { CheckHelp } from "./check-help.tsx";
@@ -30,12 +31,8 @@ export function DownloadReceipt({ environment }: { environment: Environment }) {
 // Mount only with a live observation from a connected Azure session.
 // Never turn a URL loaded from IndexedDB or a GitHub file into an app link.
 export function Receipt({ observed }: { observed: Environment }) {
-  const {
-    project: { environment },
-    azure,
-    run,
-    busy,
-  } = useRemote();
+  const { project, azure, run, busy } = useRemote();
+  const { environment } = project;
   const { show, navigate } = useWorkspace();
   const [checked, setChecked] = useState(false);
   const [expired, setExpired] = useState(false);
@@ -165,7 +162,8 @@ export function Receipt({ observed }: { observed: Environment }) {
         </div>
       </section>
       <aside className="steps-info stack small">
-        <h3>Review by {reviewBy(plan)}</h3>
+        <h3>Resource review</h3>
+        <ReviewEvent date={reviewDate(project, plan)} />
         <p>
           Resources stay in your subscription until you remove them. Review usage and costs even if the app is
           stopped.

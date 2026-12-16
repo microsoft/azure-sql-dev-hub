@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { operatorOf, selectedOwner, sameOwner, repoUrl } from "../../packages/github/api.ts";
-import { reviewBy, portal } from "../../packages/azure/inventory.ts";
+import { portal } from "../../packages/azure/inventory.ts";
+import { ReviewEvent } from "./review-event.tsx";
+import { reviewDate } from "./review-date.ts";
 import { pending, type Ledger } from "../../packages/azure/history.ts";
 import type { ResourceAction } from "../../packages/azure/resources.ts";
 import { config } from "../config.ts";
@@ -294,11 +296,8 @@ export function Manage() {
                       The test profile permits only the approved directory member. Database access is
                       separate. Recheck sign-in before opening the app.
                     </p>
-                    <p>
-                      Review by{" "}
-                      {current?.scan.state.review || project.inventory?.state.review || reviewBy(plan)}. No
-                      automatic deletion or reminders. Verify costs in your subscription.
-                    </p>
+                    <ReviewEvent date={reviewDate(project, plan)} />
+                    <p>Nothing is deleted automatically. Verify costs in your subscription.</p>
                   </div>
                 )}
                 {saved && (

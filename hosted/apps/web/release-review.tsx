@@ -191,7 +191,11 @@ export function ReleaseReview({ choice, back }: { choice: ReviewedTarget; back: 
         </p>
         <p>
           Keep this tab open until access is ready. Return to confirm removal of the temporary role and trust.
-          Review remaining resources within {reviewDays} days.
+          {current ? (
+            "This doesn’t extend the resource group’s review date."
+          ) : (
+            <>Review remaining resources within {reviewDays} days.</>
+          )}
         </p>
       </aside>
     </div>
