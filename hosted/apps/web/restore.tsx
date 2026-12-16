@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { projectName } from "./project-name.ts";
 import { ExternalLink, FolderArchive } from "lucide-react";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { editable, getModel, modelPath } from "../../packages/compiler/model.ts";
@@ -41,7 +42,7 @@ function SourceReview({ review }: { review: ImportReview }) {
         <div className="line" role="status">
           <FolderArchive />
           <h3>
-            <bdi>{model.businessName}</bdi>
+            <bdi>{projectName(model.businessName)}</bdi>
           </h3>
         </div>
         <p>

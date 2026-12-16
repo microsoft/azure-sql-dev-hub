@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { operatorOf } from "../../packages/github/api.ts";
+import { possibleCredential } from "../../packages/checks/private-text.ts";
 import { githubEnabled } from "../config.ts";
 import { ArrowRight } from "lucide-react";
 import { Modal, useWorkspace } from "./workspace.tsx";
@@ -71,6 +72,8 @@ function DraftTask({
     selection.brief.scope === brief.scope;
   const { busy, ready, project } = useRemote();
   const key = useMemo(operationId, []);
+  const goalIssue = possibleCredential(brief.goal, "prose");
+  const acceptanceIssue = possibleCredential(brief.acceptance, "prose");
   let text = "";
   try {
     text = renderBrief(brief, "rq_" + key);
@@ -116,6 +119,7 @@ function DraftTask({
           <textarea
             maxLength={2000}
             rows={4}
+            aria-invalid={!!goalIssue}
             value={brief.goal}
             onChange={(e) => set({ ...brief, goal: e.target.value })}
           />
@@ -125,6 +129,7 @@ function DraftTask({
           <textarea
             rows={5}
             maxLength={2000}
+            aria-invalid={!!acceptanceIssue}
             value={brief.acceptance}
             onChange={(e) => set({ ...brief, acceptance: e.target.value })}
           />
@@ -206,8 +211,13 @@ function DraftTask({
         )}
         {!text && (
           <p className="warning" role="alert">
-            Enter at least five visible characters in both fields. Remove sensitive values and control
-            characters before continuing.
+            {goalIssue || acceptanceIssue
+              ? "Remove a possible credential from " +
+                (goalIssue ? "Task for the agent" : "Acceptance examples") +
+                ", line " +
+                (goalIssue || acceptanceIssue)?.line +
+                ". Use a fictional example."
+              : "Enter at least five visible characters in both fields. Remove sensitive values and control characters before continuing."}
           </p>
         )}
         <div className="line">

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
+import { documentDigest } from "../../packages/github/repository.ts";
 import { documents, defaults } from "../../packages/ideas/brief.ts";
 
 const crm = "/?intent=brief&template=crm-lite";
@@ -49,6 +50,20 @@ test("review, download and edit a private idea without any provider traffic", as
   await title.fill("forgotten password=notreal");
   await button(page, "Review files").click();
   await expect(page.getByRole("alert")).toContainText("Remove any passwords");
+  await expect(title).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("alert")).toContainText("Goal, line 1");
+  await expect(page.getByRole("alert")).not.toContainText("notreal");
+  const examples = page.getByLabel("How will you know it works?");
+  const initial = await examples.inputValue();
+  await title.fill("Build a roster");
+  await examples.fill("Roster\nBearer fictional-test-value");
+  await button(page, "Review files").click();
+  await expect(page.getByRole("alert")).toContainText("Examples, line 2");
+  await expect(page.getByRole("alert")).not.toContainText("fictional-test-value");
+  await expect(examples).toHaveAttribute("aria-invalid", "true");
+  await expect(title).toHaveAttribute("aria-invalid", "false");
+  await examples.fill(initial);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   const goal = "Create a roster for the PrivateTestMarker crew.";
   await title.fill(goal);
   await button(page, "Review files").press("Enter");
@@ -68,6 +83,47 @@ test("review, download and edit a private idea without any provider traffic", as
   expect(report).toContain("project-brief");
   expect(report).not.toMatch(/PrivateTestMarker|forgotten|notreal|a different local idea|draft=/);
   expect(urls.join(",")).not.toMatch(/PrivateTestMarker|notreal|starter\.json|github\.com|\/api\//);
+});
+
+test("an earlier brief with flagged text stays readable and cannot be shared", async ({ page }) => {
+  const before = { ...defaults("custom"), goal: "Build a roster" };
+  await page.goto(custom);
+  await page.getByLabel("What should it do?").fill(before.goal);
+  await button(page, "Review files").click();
+  await expect(page.locator("pre:visible")).toContainText(before.goal);
+  const idea = { ...before, goal: "Bearer fictional-test-value" };
+  const files = { ...documents(before) };
+  files["BRIEF.md"] = files["BRIEF.md"].replace(before.goal, idea.goal);
+  const digest = await documentDigest(files);
+  await page.evaluate(
+    async (data) => {
+      const id = new URL(location.href).searchParams.get("draft");
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const open = indexedDB.open("azure-sql-work-v1", 1);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction("projects", "readwrite");
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error);
+          tx.objectStore("projects").put({ counter: 2, data }, "project-brief:1:demo:" + id);
+        });
+      } finally {
+        db.close();
+      }
+    },
+    { schema: 1, idea, files, digest },
+  );
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("Possible credential in BRIEF.md");
+  await expect(page.getByRole("alert")).not.toContainText("fictional-test-value");
+  await expect(page.locator("pre:visible")).toContainText(idea.goal);
+  await expect(button(page, "Continue to GitHub")).toHaveCount(0);
+  await expect(button(page, "Connect demo account")).toHaveCount(0);
+  const zip = unzipSync(await download(page, "Download ZIP"));
+  expect(strFromU8(zip["BRIEF.md"])).toBe(files["BRIEF.md"]);
 });
 
 test("phone brief requires approval, stores one private commit and can remove its own copy", async ({

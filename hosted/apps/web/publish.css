@@ -1,5 +1,8 @@
-.save-source-status:empty {
-  display: none;
+.credential-warning {
+  overflow-wrap: anywhere;
+}
+.credential-warning p {
+  margin: 0;
 }
 .save-source-status p {
   margin: 0;

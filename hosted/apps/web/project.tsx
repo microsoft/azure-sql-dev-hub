@@ -13,6 +13,7 @@ import { checkLabels, runProjectChecks } from "../../packages/preview-data/proje
 import { useWorkspace } from "./workspace.tsx";
 import { note } from "./diagnostics.ts";
 import { useRemote } from "./remote.tsx";
+import { projectName } from "./project-name.ts";
 import { config, githubEnabled } from "../config.ts";
 import { taskTitle } from "./task-title.ts";
 import { taskLabels } from "./agent-run.tsx";
@@ -108,7 +109,7 @@ export function Project({ children }: { children?: ReactNode }) {
     <section className="project content">
       <div className="project-inner stack">
         <div className="line">
-          <h1>{model.businessName} task board</h1>
+          <h1>{projectName(model.businessName)} task board</h1>
           <button className="push" onClick={() => navigate("design")}>
             Open preview
           </button>
@@ -210,7 +211,11 @@ export function Project({ children }: { children?: ReactNode }) {
                 <Card
                   icon={<Pencil />}
                   title="Rename the business"
-                  text={"Now " + model.businessName + " on every screen."}
+                  text={
+                    projectName(model.businessName) === model.businessName
+                      ? "Now " + model.businessName + " on every screen."
+                      : "Review the business name in Design before sharing."
+                  }
                   label="Edit name"
                   action={() => document.getElementById("business")?.focus()}
                 />

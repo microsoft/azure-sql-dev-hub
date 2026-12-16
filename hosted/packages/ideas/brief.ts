@@ -37,12 +37,6 @@ export function defaults(id: string): Idea {
 function quote(input: string) {
   requireThat(typeof input === "string", "invalid");
   const clean = cleanText(input);
-  requireThat(
-    !/\b(?:bearer[ \t]+[a-z0-9._~-]{12,}|(?:secret|token|api[_-]?key|client[_-]?secret)\s*[:=]\s*\S{6,})/i.test(
-      clean,
-    ),
-    "policy",
-  );
   return clean
     .split("\n")
     .map((line) => "    " + line)

@@ -17,6 +17,34 @@ import { withTaskDocuments } from "../../packages/github/source.ts";
 
 const base = starter();
 const prior = Object.keys(previousStarters);
+
+test("inspect and repair an older board with a newly flagged value without weakening the release checks", async () => {
+  const { connection, world, saved } = await historyFixture(prior[0]);
+  const repo = world.repos[0];
+  const path = "dab/ui/src/theme.css";
+  const issue = "/* Bearer fictional-test-value */\n";
+  const files = { ...saved.files, [path]: issue + saved.files[path] };
+  repo.head = await commitFiles(repo, files);
+  const original = await remoteRevision(connection, base, saved.repo.name);
+  await verifyImport(connection, original, base);
+  await assert.rejects(verifyRevision(connection, original, base));
+  const current = currentDraft(base, original.files);
+  assert.ok(current[path].includes(issue));
+  await assert.rejects(prepareSave(base, current, connection.owner, saved.repo.name, original), /policy/);
+  await assert.rejects(validateSaved(base, { ...files, [path]: "password=private-value" }), /policy/);
+  await assert.rejects(validateSaved(base, { ...files, "package.json": "{}" }));
+  const intent = await prepareSave(
+    base,
+    { ...current, [path]: saved.files[path] },
+    connection.owner,
+    saved.repo.name,
+    original,
+  );
+  const cleaned = await save(connection, base, original, intent, async () => {});
+  assert.equal(repo.commits[cleaned.head].parents[0].sha, original.head);
+  assert.equal(contents(repo)[path], saved.files[path]);
+  assert.equal(repo.runs.length, 0);
+});
 for (const commit of prior) {
   test(
     "preserve owner edits while moving the reviewed " +

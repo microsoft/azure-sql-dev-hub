@@ -25,10 +25,18 @@ Keep the original if you see a failure. Try a compatible browser, free storage, 
 
 A waiting release using an older managed workflow keeps its status, cancellation and access removal controls. Do not attempt to approve it from an old tab. Check GitHub for completion, confirm the temporary identity grants are gone, then close the operation. If account, policy, fingerprint or ownership checks fail, leave the resources intact and ask the original owner to verify the workflow and assignments independently. See the [operations guide](operations.md).
 
+## Review a warning in an earlier project
+
+An older saved board can contain a value newly recognized by the editor. In **Publish**, check the file and line. Repair editable source, then review the starter update again. A new save applies the current checks to the exact files going to GitHub. For a pending save, check what reached the repository before clearing the record. Edits to your draft cannot change previously approved files.
+
+If the warning points to a saved `BRIEF.md`, choose **Drafts** and **Duplicate draft** to keep the editable board and its model in a separate local draft. Review that copy independently. The old agent brief, GitHub connection and release history stay with the original. A stand-alone project brief from an earlier version stays readable and downloadable if the current rules prevent sharing it. Start a fresh brief with reviewed text.
+
+A ZIP can contain the flagged value. Review the [response steps](operations.md) if it may have been exposed.
+
 ## How compatibility is established
 
 - The trusted static site loads a pinned starter. The small closed list in `packages/contracts/previous.ts` maps reviewed Git commits to a SHA-256 fingerprint of fixed files and the precise immutable caller pin. A release label or file supplied by the application cannot extend this list.
-- `validateSaved` recognizes a listed source for comparison, recovery and validation of an existing save parent only. It verifies every fixed path and byte digest, then runs model, generated files, task records and allowed edits through the source validator. The server-side workflow reconstructs expected input from its own trusted checkout.
+- `validateSaved` recognizes a listed source for comparison, recovery and validation of an existing save parent only. It verifies every fixed path and byte digest, then runs model, generated files, task records and allowed edits through the source validator. A recognized earlier snapshot retains the original content checks on read. Every new save, verification, agent launch and release requires the current checks. The server-side workflow reconstructs expected input from its own trusted checkout.
 - Saved bytes stay separate from the current draft. The draft takes the current protected code, editable surface and regenerated outputs. A new save preserves prior immutable task records. Verification, agent starts and deployment require current protected bytes. A manual dependency or workflow change leaves this managed path.
 - For a recorded Azure operation, the release policy must recompute under the current qualification using the exact historical workflow from the closed list. The repository, owner, human operator, reviewer, tenant, subscription, role definitions and service settings still have to match. A historical grant cannot be started or renewed by the new workspace. Removal checks the actual subject and scope. An incompatible policy needs controlled owner recovery.
 

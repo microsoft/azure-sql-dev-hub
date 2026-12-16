@@ -48,7 +48,7 @@ export function cleanText(input: string) {
       !/[\p{Cf}\u0000-\u0009\u000b-\u001f]/u.test(text),
     "invalid",
   );
-  reviewText(text);
+  reviewText(text, "prose");
   return text;
 }
 export const requestFile = (id: string) => ".azuresql/requests/" + id + ".json";

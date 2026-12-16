@@ -84,6 +84,17 @@ test("the packaged anonymous board can be edited, checked and handed off with no
   const auditHere = page.context().browser()?.browserType().name() === "chromium";
   await expect(page.locator("footer")).toContainText("Running on sample data");
   const name = page.getByLabel("Business name");
+  await name.fill("Bearer fictional-test-value");
+  await name.press("Enter");
+  await expect(original(page).getByText("Bearer fictional-test-value")).toBeVisible();
+  await expect(page).toHaveTitle(/^Team task board/);
+  await button(page, "Export").click();
+  await expect(dialog(page)).toContainText("Possible credential");
+  await expect(dialog(page)).toContainText("model/app.json");
+  await expect(dialog(page)).not.toContainText("fictional-test-value");
+  await expect(dialog(page).getByRole("button", { name: "Download project", exact: true })).toBeEnabled();
+  if (auditHere) await audit(page);
+  await page.keyboard.press("Escape");
   await name.fill("Local board");
   await name.press("Enter");
   await expect(original(page).getByText("Local board")).toBeVisible();
@@ -97,6 +108,7 @@ test("the packaged anonymous board can be edited, checked and handed off with no
   await expect(page.getByLabel("Copy this text")).toHaveValue(/Private task detail/);
   await page.keyboard.press("Escape");
   await button(page, "Export").click();
+  await expect(dialog(page)).not.toContainText("Possible credential");
   await expect(dialog(page)).toContainText("GitHub is unavailable on this host");
   await expect(dialog(page)).not.toContainText("Deploy to Azure");
   await expect(dialog(page).getByRole("link")).toHaveCount(0);
@@ -128,7 +140,7 @@ test("the packaged anonymous board can be edited, checked and handed off with no
   const report = page.waitForEvent("download");
   await button(page, "Download diagnostics").click();
   const json = readFileSync(await (await report).path(), "utf8");
-  expect(json).not.toMatch(/Private task detail|Local board/);
+  expect(json).not.toMatch(/Private task detail|Local board|fictional-test-value/);
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(original(page).getByText("Local board")).toBeVisible();

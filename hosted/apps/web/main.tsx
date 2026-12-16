@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Undo2,
 } from "lucide-react";
+import { projectName } from "./project-name.ts";
 import { config, githubEnabled } from "../config.ts";
 import { apply, cardPath, compile, editable, getModel, modelPath } from "../../packages/compiler/model.ts";
 import { archive, changedPaths } from "../../packages/contracts/integrity.ts";
@@ -122,7 +123,7 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
 
   useEffect(() => {
     setName(model.businessName);
-    document.title = model.businessName + " task board | SQL Developer Hub";
+    document.title = projectName(model.businessName) + " task board | SQL Developer Hub";
   }, [model.businessName]);
   const lastPreview = preview.lastRendered ?? initial.recovery;
   const recovery = lastPreview && lastPreview !== files ? lastPreview : undefined;

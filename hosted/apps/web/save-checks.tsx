@@ -44,7 +44,10 @@ export function SaveChecks({ busy, changed }: { busy: boolean; changed: boolean 
               </p>
             )}
             {preview.paused && <p>The preview is paused. Changes may be untested.</p>}
-            {preview.loading && <p>The preview is updating.</p>}
+            {/* Keep the status line in place while someone clicks the controls below it. */}
+            {(preview.loading || preview.healthy) && (
+              <p>{preview.loading ? "The preview is updating." : "Sample preview ready."}</p>
+            )}
             {errors && <p>The browser found type errors in this draft.</p>}
             {problem && !changed && (
               <p>

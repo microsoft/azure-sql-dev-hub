@@ -93,6 +93,14 @@ In **Recover source**, download the current draft before replacing files. Check 
 
 Only the latest draft goes into the ordinary project download. A separate copy of previously rendered editable source may be present in this browser while the new preview is pending, paused or broken. It can be unavailable after a starter update, a storage failure or an edit before the first render. With an unsaved warning, keep the tab open and download the current code before closing or clearing storage. **Remove local copy** removes both from that draft. A different tab with unsaved edits can create a separate draft when it saves. Never collect the browser database for support.
 
+## When the editor warns about a credential
+
+Check the file and line shown in **Publish** or **Export**. The browser checks editable text, model labels and briefs locally for common pastes such as private key headers, bearer tokens, credential assignments and signed URL parameters. A warning blocks a new save of those files. Agent text must pass review before copying or submitting a task. The checks do not prove a project is safe to share. Inspect the actual files, private history and pending changes separately.
+
+- Help the owner replace the value with a reference. Never ask them to paste the flagged line into a ticket. The warning contains a position and the diagnostics omit the value, file name and line. A downloaded project can contain the original value.
+- Check which files were approved. An interrupted save has its own snapshot even after a later draft edit. A saved task brief can be read-only. See [earlier projects and pending saves](starter-updates.md) before clearing a record.
+- If a real value may already have left the browser, follow incident response with the owner. Revoke or replace exposed credentials and review access. Editing the latest files leaves old commits, other tabs, previous downloads and any earlier shared copies in place.
+
 ## If startup fails
 
 The initial page checks the starter before enabling any preview. If a failure page offers **Download diagnostics**, review the file locally. It includes the public build, simulation status, step, result, category and timing. The failure page offers no telemetry opt-in. An error that stops the workspace JavaScript itself can leave the opening message and no report. Check the static site separately in that case.

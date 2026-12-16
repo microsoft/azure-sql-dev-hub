@@ -4,23 +4,44 @@ import { historyFixture } from "./fixtures.ts";
 import { rotatingRelease } from "./rotating-release.ts";
 import { previousStarters } from "../../packages/contracts/previous.ts";
 import { prepareSave } from "../../packages/github/repository.ts";
-import { release } from "../../packages/contracts/index.ts";
+import { prepare, dueSoon } from "../../packages/agent-handoff/request.ts";
+import { sha256, release } from "../../packages/contracts/index.ts";
 import { archive } from "../../packages/contracts/integrity.ts";
+import { snapshotDigest } from "../../packages/github/source.ts";
 import { starter } from "../../scripts/starter.ts";
 import { editable, compile, getModel } from "../../packages/compiler/model.ts";
 import { downloadBoard } from "../browser/desktop.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-async function seed(page: Page, mode: "pending" | "normal" | "tamper" | "remote" | "rotate") {
+async function seed(
+  page: Page,
+  mode: "pending" | "flagged" | "flaggedBrief" | "normal" | "tamper" | "remote" | "rotate",
+) {
   const rotated = mode === "rotate" ? await rotatingRelease() : undefined;
   const { previous, world, saved, connection } =
     rotated || (await historyFixture(Object.keys(previousStarters)[0]));
   const cloud = rotated?.cloud;
   const deployment = rotated?.first.job.current();
   const pending =
-    mode === "pending"
+    mode === "pending" || mode === "flagged"
       ? await prepareSave(previous, saved.files, connection.owner, saved.repo.name, saved)
       : undefined;
+  if (mode === "flagged" && pending) {
+    const path = "dab/ui/src/theme.css";
+    pending.files = { ...pending.files, [path]: "/* Bearer fictional-test-value */\n" + pending.files[path] };
+    pending.digest = await snapshotDigest(pending.files);
+  }
+  if (mode === "flaggedBrief") {
+    const approved = await prepare(saved, dueSoon);
+    const brief = approved.text.replace(dueSoon.goal, "Bearer fictional-test-value");
+    const request = { ...approved.request, briefDigest: await sha256(brief) };
+    saved.files = {
+      ...approved.files,
+      "BRIEF.md": brief,
+      [approved.path]: JSON.stringify(request, null, 2) + "\n",
+    };
+    saved.digest = await snapshotDigest(saved.files);
+  }
   const files = compile(saved.files, { ...getModel(saved.files), businessName: "Unsaved local edits" });
   const edits = Object.fromEntries(Object.entries(files).filter(([path]) => editable(path)));
   await page.goto("/");
@@ -112,6 +133,48 @@ test("moving to a current starter preserves a draft and requires explicit review
   expect(zip["dab/ui/src/theme.css"]).toContain("Preserved edit");
   expect(zip["scripts/dev-server.ts"]).toContain("developmentServer");
 });
+test("an earlier flagged immutable brief points to a separate editable copy", async ({ page }) => {
+  await seed(page, "flaggedBrief");
+  await button(page, "Publish").click();
+  const warning = page.getByRole("dialog").locator(".credential-warning");
+  await expect(warning).toContainText("BRIEF.md");
+  await expect(warning).toContainText("Duplicate draft");
+  await expect(warning).not.toContainText("fictional-test-value");
+  await expect(warning.getByRole("button", { name: /Review line/ })).toHaveCount(0);
+  await button(page, "Connect demo account").click();
+  await page.getByLabel(/I reviewed the starter update/).check();
+  await expect(button(page, "Save changes to GitHub")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await button(page, "Drafts").click();
+  await button(page, "Duplicate draft").click();
+  await button(page, "Create copy").click();
+  await expect(page).toHaveURL(/\?draft=[a-f0-9-]{36}$/);
+  await expect(page.getByLabel("Business name")).toHaveValue("Unsaved local edits");
+  await button(page, "Publish").click();
+  await expect(page.getByRole("dialog")).not.toContainText("Possible credential");
+  await button(page, "Connect demo account").click();
+  await expect(button(page, "Save to GitHub only")).toBeEnabled();
+});
+
+test("an earlier flagged pending save stays readable while local edits stay separate", async ({ page }) => {
+  const saved = await seed(page, "flagged");
+  await button(page, "Publish").click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toContainText("Possible credential in the pending save");
+  await expect(panel).toContainText("dab/ui/src/theme.css");
+  await expect(panel).not.toContainText("fictional-test-value");
+  await expect(panel.getByRole("button", { name: /Review line/ })).toHaveCount(0);
+  await button(page, "Connect demo account").click();
+  await expect(panel).toContainText(saved.head.slice(0, 12));
+  await expect(button(page, "Resume save")).toHaveCount(0);
+  await button(page, "Stop tracking this save").click();
+  await button(page, "Clear pending save").click();
+  await expect(panel).not.toContainText("Possible credential");
+  await expect(panel).toContainText("Update from the starter");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Business name")).toHaveValue("Unsaved local edits");
+});
+
 test("an earlier pending save stays visible for recovery and cannot send its scripts", async ({ page }) => {
   await seed(page, "pending");
   await button(page, "Publish").click();

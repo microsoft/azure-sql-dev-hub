@@ -258,6 +258,7 @@ test("resume only the reviewed files after an interrupted receipt, even when the
   await expect(dialog(page)).toContainText("A durable record could not be saved");
   await expect(action(page, "Resume save")).toBeEnabled();
   await page.keyboard.press("Escape");
+  await text(page).fill(approved + "\n// " + syntheticToken);
   await page.getByLabel("Project file").selectOption("model/app.json");
   const model = await text(page).inputValue();
   await text(page).fill("{");
@@ -267,9 +268,11 @@ test("resume only the reviewed files after an interrupted receipt, even when the
   await action(page, "Connect demo account").click();
   await expect(dialog(page)).toContainText("Finish the previous save");
   await expect(checks(page)).toHaveCount(0);
+  await expect(credential(page)).toHaveCount(0);
   await expect(action(page, "Resume save")).toBeEnabled({ timeout: 5000 });
   await action(page, "Resume save").click();
   await expect(dialog(page)).toContainText("Simulated private save");
+  await expect(credential(page)).toContainText(cardPath);
   await expect(checks(page)).toContainText("Fix the model before saving.");
   await expect(action(page, "Save changes to GitHub")).toBeDisabled();
   await page.keyboard.press("Escape");
@@ -284,6 +287,149 @@ test("resume only the reviewed files after an interrupted receipt, even when the
   await button(page, "Text editor").click();
   await expect(text(page)).toHaveValue("{");
   expect(sent).toEqual([]);
+});
+
+const syntheticToken = "Bearer secretDraftTestValue";
+const credential = (page: Page) => dialog(page).locator(".credential-warning");
+
+test("catch a possible credential before save and jump to the exact source on a phone", async ({
+  page,
+  browserName,
+}) => {
+  const { source, sent } = await editor(page);
+  const before = "// Synthetic example\n// 🟢 ";
+  const updated = before + syntheticToken + "\n" + source;
+  await text(page).fill(updated);
+  await button(page, "Publish").click();
+  await expect(credential(page)).toContainText(cardPath);
+  await expect(dialog(page)).not.toContainText(syntheticToken);
+  await action(page, "Connect demo account").click();
+  await expect(action(page, "Save to GitHub only")).toBeDisabled();
+  await page.getByLabel("Run verification after saving").check();
+  await expect(action(page, "Save only")).toBeDisabled();
+  await expect(action(page, "Save and verify")).toBeDisabled();
+  const zip = await downloadBoard(page, "Download a ZIP instead");
+  expect(zip[cardPath]).toEqual(updated);
+  await page.setViewportSize({ width: 320, height: 690 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  const jump = action(page, "Review line 2");
+  await jump.scrollIntoViewIfNeeded();
+  await fit(page);
+  if (browserName === "chromium") {
+    const result = await new AxeBuilder({ page })
+      .setLegacyMode()
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(result.violations.map((v) => [v.id, v.nodes[0]?.target])).toEqual([]);
+  }
+  await jump.focus();
+  await jump.press("Enter");
+  await expect(text(page)).toBeFocused();
+  await expect(page.getByLabel("Project file")).toHaveValue(cardPath);
+  expect(await text(page).evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(before.length);
+  await text(page).fill(source);
+  await button(page, "Publish").click();
+  await expect(credential(page)).toHaveCount(0);
+  await expect(action(page, "Save to GitHub only")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1300, height: 860 });
+  expect(await recent(page)).toEqual([]);
+  expect(sent).toEqual([]);
+});
+
+test("never turn a flagged model label into a browser history title or repository suggestion", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(original(page).getByText("Sketch the launch page")).toBeVisible();
+  const name = page.getByLabel("Business name");
+  await name.fill(syntheticToken);
+  await name.press("Enter");
+  await expect(original(page).getByText(syntheticToken)).toBeVisible();
+  await expect(page).toHaveTitle(/^Team task board/);
+  await button(page, "Publish").click();
+  await expect(credential(page)).toContainText("model/app.json");
+  await action(page, "Connect demo account").click();
+  await expect(dialog(page)).not.toContainText("secretDraftTestValue");
+  await expect(dialog(page).getByLabel("Repository name")).toHaveValue("team-tasks");
+  await expect(action(page, "Save to GitHub only")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await button(page, "Drafts").click();
+  await expect(dialog(page)).not.toContainText(syntheticToken);
+  await page.keyboard.press("Escape");
+  await name.fill("Sample team");
+  await name.press("Enter");
+  await expect(page).toHaveTitle(/^Sample team task board/);
+  await button(page, "Publish").click();
+  await expect(dialog(page).getByLabel("Repository name")).toHaveValue("sample-team-tasks");
+  await expect(action(page, "Save to GitHub only")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  expect(await recent(page)).toEqual([]);
+});
+
+test("warn in the affected agent field, omit the value from guidance and recover without submitting", async ({
+  page,
+}) => {
+  await page.goto("/?intent=agent");
+  const goal = page.getByLabel("Task for the agent");
+  const accept = page.getByLabel("Acceptance examples");
+  const typed = await goal.inputValue();
+  await goal.fill("A task\n" + syntheticToken);
+  await expect(goal).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog(page).getByRole("alert")).toContainText("Task for the agent, line 2");
+  await expect(dialog(page).getByRole("alert")).not.toContainText(syntheticToken);
+  await expect(action(page, "Copy brief")).toHaveCount(0);
+  await expect(action(page, "Review GitHub save")).toBeDisabled();
+  await goal.fill(typed);
+  await accept.fill('Use a fixture with client_secret="secretDraftTestValue"');
+  await expect(accept).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog(page).getByRole("alert")).toContainText("Acceptance examples, line 1");
+  await expect(action(page, "Copy brief")).toHaveCount(0);
+  await accept.fill("Use fictional data and read the configuration from the environment.");
+  await expect(action(page, "Copy brief")).toBeEnabled();
+  await expect(action(page, "Review GitHub save")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  expect(await recent(page)).toEqual([]);
+});
+
+test("the local type check stays under the pointer while the preview finishes", async ({ page }) => {
+  const { source, sent } = await editor(page);
+  const gate = Promise.withResolvers<void>();
+  const waiting = page.waitForRequest("**/esbuild.wasm");
+  await page.route(
+    "**/esbuild.wasm",
+    async (route) => {
+      await gate.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await text(page).fill(source.replace("{task.title}", "{model.secretSetting}"));
+    await button(page, "Publish").click();
+    await waiting;
+    await expect(checks(page)).toContainText("preview is updating");
+    const check = action(page, "Check types locally");
+    await check.scrollIntoViewIfNeeded();
+    const box = await check.boundingBox();
+    expect(box).toBeTruthy();
+    const point = { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    gate.resolve();
+    await expect(page.locator("footer")).toContainText("Running on sample data");
+    await expect(checks(page)).not.toContainText("preview is updating");
+    const same = await check.evaluate(
+      (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+      point,
+    );
+    await page.mouse.up();
+    expect(same).toBe(true);
+    await expect(checks(page)).toContainText("type errors", wait);
+    expect(sent).toEqual([]);
+  } finally {
+    gate.resolve();
+  }
 });
 
 test("a deliberate private save keeps the local warning separate from GitHub verification", async ({

@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { ExternalLink, GitCommitHorizontal } from "lucide-react";
 import { config, githubEnabled } from "../config.ts";
 import { milestone } from "./diagnostics.ts";
@@ -6,7 +6,9 @@ import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { type Intent } from "../../packages/github/auth.ts";
 import { repoUrl, sameOwner, operatorOf, selectedOwner } from "../../packages/github/api.ts";
 import { guidedTarget, prepareSave, type Target, type Revision } from "../../packages/github/repository.ts";
-import { withTaskDocuments } from "../../packages/github/source.ts";
+import { projectName } from "./project-name.ts";
+import { CredentialWarning } from "./credential-warning.tsx";
+import { firstCredential, withTaskDocuments } from "../../packages/github/source.ts";
 import { starterChanges } from "../../packages/github/upgrade.ts";
 import { SaveChecks } from "./save-checks.tsx";
 import { FileDiff } from "./code.tsx";
@@ -66,7 +68,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
     () =>
       saved?.repo.name ||
       pending?.name ||
-      (model.businessName
+      (projectName(model.businessName)
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .slice(0, 57)
@@ -78,7 +80,8 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
   const [terms, setTerms] = useState(false);
   const [forget, setForget] = useState(false);
   const [showImport, setShowImport] = useState(false);
-  const source = withTaskDocuments(files, saved?.files);
+  const source = useMemo(() => withTaskDocuments(files, saved?.files), [files, saved]);
+  const finding = useMemo(() => firstCredential(pending?.files ?? source), [pending, source]);
   const changes = saved ? changedPaths(saved.files, source) : [];
   const changed = !saved || !!changes.length;
   const upgrades = saved ? starterChanges(base, saved.files) : [];
@@ -98,7 +101,12 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
   // Recovery resubmits the journal’s validated intent. A later invalid model
   // must block new saves without preventing reconciliation of that intent.
   const blocked =
-    !!busy || !ok || draft.status === "memory" || (!pending && modelError) || draft.files !== files;
+    !!finding ||
+    !!busy ||
+    !ok ||
+    draft.status === "memory" ||
+    (!pending && modelError) ||
+    draft.files !== files;
   const valid = allowed(name);
   const reviewVisible = ok && changed && !project.task && !showImport && !compare;
   useEffect(() => {
@@ -176,6 +184,7 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
           Sample edits stay here. This browser keeps a copy of the saved files and repository details for
           recovery.
         </div>
+        <CredentialWarning finding={finding} pending={!!pending} busy={!!busy} />
         <Account intent={intent} />
         <ProviderMessage />
         {draft.status === "memory" && (
@@ -484,8 +493,9 @@ export function GitHubStage({ intent, onNext }: { intent: Intent; onNext: () => 
 
 function LocalExport() {
   const { files, model, download, show } = useWorkspace();
+  const finding = useMemo(() => firstCredential(files), [files]);
   return (
-    <Modal title={"Export " + model.businessName + " task board"} close={() => show(null)}>
+    <Modal title={"Export " + projectName(model.businessName) + " task board"} close={() => show(null)}>
       <div className="stack publish-flow">
         <div className="panel stack small">
           <h3>GitHub is unavailable on this host</h3>
@@ -494,6 +504,7 @@ function LocalExport() {
             SQL scripts and setup instructions. It excludes changes to sample rows.
           </p>
         </div>
+        <CredentialWarning finding={finding} local />
         <SourceList files={files} />
         <SaveChecks busy={false} changed />
         <div className="line">
@@ -536,7 +547,7 @@ export function Publish() {
   // Leave existing records accessible even if a newer build removes sign-in.
   if (!githubEnabled && !deployment && !saved && !pending && !task) return <LocalExport />;
   return (
-    <Modal title={"Publish " + model.businessName + " task board"} close={() => show(null)} wide>
+    <Modal title={"Publish " + projectName(model.businessName) + " task board"} close={() => show(null)} wide>
       <div className="stack publish-flow" role="region" aria-label="Publish details">
         <ProviderInfo />
         <ol className="publish-steps" ref={stage} tabIndex={-1} aria-label="Publish steps">

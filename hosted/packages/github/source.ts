@@ -2,6 +2,7 @@ import { compile, editable, getModel, modelPath, validateModel } from "../compil
 import { canonical, digest, parse, release, sha256, type Files } from "../contracts/index.ts";
 import { checkFiles, fileIndex } from "../contracts/integrity.ts";
 import { requireThat } from "./api.ts";
+import { originalContentAllowed, possibleCredential, type TextKind } from "../checks/private-text.ts";
 
 // Git object IDs are for comparing the provider's tree. The approval boundary
 // uses SHA-256 over every file name, mode, length and byte digest independently.
@@ -31,35 +32,56 @@ export function withTaskDocuments(files: Files, saved?: Files): Files {
   if (!saved) return files;
   return { ...files, ...Object.fromEntries(Object.entries(saved).filter(([path]) => taskDocument(path))) };
 }
-export function reviewText(text: string) {
-  // An extra guard for common accidental pastes. Users still review every file.
-  requireThat(
-    !/(?:\bgh[pousr]_[a-z0-9]{20,}|\bgithub_pat_[a-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:;|\b)(?:password|pwd|accountkey|sharedaccesssignature)\s*=\s*[^;\s]{4,}|[?&]sig=[^&\s]{10,})/i.test(
-      text,
-    ),
-    "policy",
-  );
+export function reviewText(text: string, kind: TextKind = "source") {
+  requireThat(!possibleCredential(text, kind), "policy");
+}
+
+// Use the same test when displaying a local warning and validating a saved
+// revision. Protected paths must match the release separately.
+export function firstCredential(files: Files) {
+  for (const path of Object.keys(files).sort()) {
+    if (!editable(path) && path !== "BRIEF.md") continue;
+    const location = possibleCredential(
+      files[path],
+      path === modelPath || path === "BRIEF.md" ? "prose" : "source",
+    );
+    if (location) return { path, ...location };
+  }
 }
 
 // Regenerate protected bytes from a known release, even when reopening a project
 // from a private repository. Never run package scripts to determine eligibility.
-export async function validateSource(base: Files, files: Files, previous?: Files) {
+export function validateSource(base: Files, files: Files, previous?: Files) {
+  return validate(base, files, previous, "current");
+}
+
+// Only called after the archived protected bytes match the local registry in
+// upgrade.ts. New commits, task starts and releases always use validateSource.
+export function validateArchivedSource(base: Files, files: Files, previous?: Files) {
+  return validate(base, files, previous, "archived");
+}
+
+async function validate(
+  base: Files,
+  files: Files,
+  previous: Files | undefined,
+  policy: "current" | "archived",
+) {
   checkFiles(files);
+  if (policy === "current") requireThat(!firstCredential(files), "policy");
   const model = validateModel(getModel(files), previous ? getModel(previous) : undefined);
   const expected = compile(base, model);
   const briefs = new Set<string>();
   for (const path of Object.keys(expected)) requireThat(Object.hasOwn(files, path));
   for (const [path, text] of Object.entries(files)) {
-    if (editable(path)) {
-      if (path !== modelPath) requireThat(!/\r/.test(text), "invalid");
-      reviewText(text);
+    if (editable(path) || path === "BRIEF.md") {
+      if (policy === "archived") requireThat(originalContentAllowed(text), "policy");
+      if (path !== modelPath && path !== "BRIEF.md") requireThat(!/\r/.test(text), "invalid");
     } else if (requestPath.test(path)) {
       const request = parse("AgentRequest", JSON.parse(text));
       requireThat(path === ".azuresql/requests/" + request.requestId + ".json");
       if (previous?.[path]) requireThat(text === previous[path]);
       briefs.add(request.briefDigest);
-    } else if (path === "BRIEF.md") {
-      reviewText(text);
     } else {
       requireThat(Object.hasOwn(expected, path) && text === expected[path], "integrity");
     }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { projectName } from "./project-name.ts";
 import { ExternalLink } from "lucide-react";
 import { Modal, useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
@@ -89,7 +90,7 @@ export function Drafts() {
         <section className="panel stack small">
           <p className="caption">Open now · {localLabel(draft.id)}</p>
           <h3>
-            <bdi>{modelError ? "Model needs repair" : model.businessName}</bdi>
+            <bdi>{modelError ? "Model needs repair" : projectName(model.businessName)}</bdi>
           </h3>
           {draft.status === "memory" && (
             <p className="warning">This draft has unsaved changes. Keep this tab open and download a copy.</p>

@@ -306,7 +306,7 @@ export async function saveDocuments(connection: Connection, start: SaveIntent, r
   requireThat(Object.keys(start.files).sort().join(",") === "AGENTS.md,BRIEF.md", "policy");
   for (const text of Object.values(start.files)) {
     requireThat(text.length > 0 && text.length <= 24000 && !/\r/.test(text), "policy");
-    reviewText(text);
+    reviewText(text, "prose");
   }
   requireThat((await documentDigest(start.files)) === start.digest);
   return commitFiles(connection, undefined, start, remember, "documents");

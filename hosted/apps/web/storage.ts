@@ -1,3 +1,4 @@
+import { projectName } from "./project-name.ts";
 import { release, type Files } from "../../packages/contracts/index.ts";
 import { checkFiles } from "../../packages/contracts/integrity.ts";
 import { edits, rebuildDraft } from "../../packages/compiler/draft.ts";
@@ -58,7 +59,7 @@ export async function sourceSummary(id: string): Promise<LocalItem | undefined> 
     try {
       const raw = data.edits?.[modelPath];
       if (typeof raw !== "string" || raw.length > 524288) throw Error();
-      return { id, kind: "edited", name: getModel({ [modelPath]: raw }).businessName, savedAt };
+      return { id, kind: "edited", name: projectName(getModel({ [modelPath]: raw }).businessName), savedAt };
     } catch {
       return { id, kind: "model", savedAt };
     }

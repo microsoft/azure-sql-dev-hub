@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { config, githubEnabled } from "../../config.ts";
+import { possibleCredential } from "../../../packages/checks/private-text.ts";
 import { choice } from "../../../packages/ideas/brief.ts";
 import { BriefEvents } from "../recent-events.tsx";
 import { shareMetrics, sharingMetrics, supportFile } from "../diagnostics.ts";
@@ -26,6 +27,8 @@ export { openBrief } from "./record.ts";
 function Editor({ session: s, book }: { session: BriefSession; book: BriefBook }) {
   const [idea, set] = useState(s.record?.idea ?? book.initial);
   const sample = choice(idea.template);
+  const goal = possibleCredential(idea.goal, "prose");
+  const examples = possibleCredential(idea.acceptance, "prose");
   return (
     <form
       className="brief-card"
@@ -44,6 +47,8 @@ function Editor({ session: s, book }: { session: BriefSession; book: BriefBook }
         What should it do?
         <textarea
           rows={3}
+          aria-invalid={!!goal}
+          aria-describedby={s.error && goal ? "idea-review-error" : undefined}
           value={idea.goal}
           disabled={!!s.busy}
           maxLength={2000}
@@ -60,6 +65,8 @@ function Editor({ session: s, book }: { session: BriefSession; book: BriefBook }
         How will you know it works?
         <textarea
           rows={6}
+          aria-invalid={!!examples}
+          aria-describedby={s.error && examples ? "idea-review-error" : undefined}
           value={idea.acceptance}
           disabled={!!s.busy}
           maxLength={2000}
@@ -71,6 +78,12 @@ function Editor({ session: s, book }: { session: BriefSession; book: BriefBook }
           }}
         />
       </label>
+      {s.error && (
+        <p role="alert" className="brief-alert" id="idea-review-error">
+          {goal ? "Goal, line " + goal.line + ". " : examples ? "Examples, line " + examples.line + ". " : ""}
+          {s.error}
+        </p>
+      )}
       <p className="brief-hint">
         Use fictional examples and leave out private data, passwords and connection strings. Up to 2,000
         characters per field.
@@ -312,11 +325,17 @@ export function BriefWorkspace({ start, callback }: { start: BriefBook; callback
         </ol>
         {start.locked && (
           <p className="brief-alert" role="alert">
-            This brief was reviewed with a different version of the template. Download the original files or{" "}
+            {start.finding
+              ? "Possible credential in " +
+                start.finding.path +
+                " on line " +
+                start.finding.line +
+                ". The ZIP includes the original files. Remove any private values before sharing or "
+              : "This brief was reviewed with a different version of the template. Download the original files or "}
             <a href={config.hub + "templates/"}>start a fresh brief</a>.
           </p>
         )}
-        {s.error && (
+        {s.error && (step !== 1 || start.locked) && (
           <p className="brief-alert" role="alert">
             {s.error}
           </p>
