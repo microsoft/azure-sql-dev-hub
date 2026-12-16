@@ -32,7 +32,7 @@ node scripts/validate.ts checks browser gallery export
 | `browser` | Vite and preview parity in Chromium, editor, recovery and starter changes in Chromium, Firefox and WebKit, then intercepted HTTPS sign-in and private project flows |
 | `gallery` | Chromium checks for the staged gallery, including JavaScript fallback, project briefs, browser entry, keyboard and phone layouts |
 | `export` | Clean dependency install, compilation, tests, UI and DAB packaging of a customized ZIP |
-| `host` | [Additional local tools](hosting.md#exercise-the-release-locally) for two separate static sites, a compiled Bicep template and a Node 22 Functions process with synthetic requests |
+| `host` | [Additional local tools](hosting.md#exercise-the-release-locally) for two separate static sites, a compiled Bicep template and a Node 22 Functions process with denial, synthetic exchange, private save, guided handoff and merge verification |
 
 The `host` group can be added to the same command. When combined with `checks` it includes the package test once. For a performance sample run `npm start` and `npm run test:performance` in separate terminals after other tests finish.
 

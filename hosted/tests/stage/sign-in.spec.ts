@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { resolve, extname, sep } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { gateway } from "../../services/auth/src/gateway.ts";
-import { initRepo, contents, simulation, simulatedGrant } from "../../packages/rehearsal/github.ts";
-import { apiVersion } from "../../packages/github/api.ts";
+import { initRepo, contents, simulation } from "../../packages/rehearsal/github.ts";
+import { gitHubRoute } from "../github-route.ts";
 
 const web = "https://studio.example.org";
 const preview = "https://preview.example.net";
@@ -88,34 +88,8 @@ for (const project of ["board", "brief"])
             failures.push(why);
             return route.abort();
           };
-          if (url.origin === "https://api.github.com") {
-            const cors = {
-              "Access-Control-Allow-Origin": web,
-              "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, OPTIONS",
-              "Access-Control-Allow-Headers": "Content-Type, Authorization, X-GitHub-Api-Version",
-            };
-            if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-            if (
-              headers.authorization !== "Bearer " + token ||
-              headers["x-github-api-version"] !== apiVersion ||
-              headers.cookie ||
-              headers.referer
-            )
-              return reject("API headers");
-            const result = await app.send(r.url(), {
-              method: r.method(),
-              headers: { ...headers, authorization: "Bearer " + simulatedGrant().token },
-              credentials: "omit",
-              redirect: "error",
-              body: r.postData(),
-            });
-            return route.fulfill({
-              status: result.status,
-              body: await result.text(),
-              headers: cors,
-              contentType: "application/json",
-            });
-          }
+          if (url.origin === "https://api.github.com")
+            return gitHubRoute(route, web, token, app.send, reject);
           if (headers.authorization || r.url().includes(token) || r.url().includes(secret))
             return reject("unexpected credential");
           if (url.origin === "https://github.com" && url.pathname === "/login/oauth/authorize") {

@@ -59,7 +59,10 @@ test(
       assert.equal(json("api/package.json").main, "dist/index.js");
       for (const { path } of [...manifest.files, { path: "manifest.json" }]) {
         assert.doesNotMatch(path, /\.(map|ts|tsx|env)$|local.settings.json|package-lock.json|\/tests\//);
-        assert.equal(readFileSync(join(b.root, path)).includes(marker), false);
+        const data = readFileSync(join(b.root, path));
+        for (const value of [marker, "SQL_WORKSPACE_TEST_VALUE", "loopback-grant/", "github-transport.cjs"]) {
+          assert.equal(data.includes(value), false);
+        }
       }
       assert.equal(verifyHost(b.root, a.checksum).files, manifest.files.length);
       const cli = (...args: string[]) =>

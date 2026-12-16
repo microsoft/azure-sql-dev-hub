@@ -6,6 +6,8 @@ The workspace uses a GitHub App with expiring user access tokens. The Node 22 Az
 
 Use Node 24 to run `npm ci` then `npm run build` from `hosted/`. The browser bundles contain only public configuration. The Function bundle under `services/auth/dist/` uses `@azure/functions` from the pinned service dependency. Run `npm test` and `npm run test:browser` for synthetic authorization, cancellation and redirect coverage. With Azure Functions Core Tools 4 on PATH (or FUNC_EXE set to its absolute executable) and Node 22 first on PATH, run `npm run test:function`. This exercises the actual HTTP host with synthetic settings and makes no requests to GitHub. Do not add an application secret to local browser builds.
 
+The [isolated host test](../../docs/hosting.md#exercise-the-release-locally) also exercises successful sign-in through the packaged Function, checks the exact token response and tests a save, agent handoff and merged revision. It uses an in-memory provider transport limited to the disposable test worker. It does not contact a provider. Leave test preloads out of application settings.
+
 ## Staging setup
 
 1. Use a separate GitHub App for each environment. Set one callback at the exact workspace origin plus `/github.html`. Require expiring user tokens and the web application flow. An installation and user authorization are separate steps. Use selected private repositories for the personal account test. Request only the permissions needed for the enabled operations. See [GitHub App user authorization](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app).

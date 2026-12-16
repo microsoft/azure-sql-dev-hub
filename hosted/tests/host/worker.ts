@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:net";
 import { once } from "node:events";
+import { fileURLToPath } from "node:url";
 import { dirname, delimiter } from "node:path";
 
 export const trialSettings = {
@@ -15,7 +16,10 @@ export const trialSettings = {
   BUILD_VERSION: "loopback",
 };
 
-export async function exerciseWorker(api: string, exercise?: (address: string) => Promise<void>) {
+export async function exerciseWorker(
+  api: string,
+  exercise?: (address: string, watch: (...markers: string[]) => void) => Promise<void>,
+) {
   const node = process.env.FUNC_NODE22 || process.execPath;
   assert.equal(
     execFileSync(node, ["-p", "process.versions.node.split('.')[0]"], {
@@ -58,6 +62,7 @@ export async function exerciseWorker(api: string, exercise?: (address: string) =
   await once(lease, "close");
   const origin = trialSettings.WORKSPACE_ORIGIN;
   const marker = randomBytes(32).toString("base64url");
+  const transport = fileURLToPath(new URL("./github-transport.cjs", import.meta.url)).replaceAll("\\", "/");
   const env = {
     ...baseline,
     PATH: dirname(node) + delimiter + process.env.PATH,
@@ -66,7 +71,9 @@ export async function exerciseWorker(api: string, exercise?: (address: string) =
     DOTNET_CLI_TELEMETRY_OPTOUT: "1",
     AzureWebJobsSecretStorageType: "files",
     ...trialSettings,
-    GITHUB_APP_CLIENT_SECRET: marker,
+    ...(exercise
+      ? { NODE_OPTIONS: '--require="' + transport + '"', SQL_WORKSPACE_TEST_VALUE: marker }
+      : { GITHUB_APP_CLIENT_SECRET: marker }),
   };
   const job = spawn(
     process.env.FUNC_EXE || "func",
@@ -79,10 +86,22 @@ export async function exerciseWorker(api: string, exercise?: (address: string) =
     },
   );
   let output = "";
-  for (const stream of [job.stdout, job.stderr])
+  const values = new Set([marker, "fake_code_1234", "excluded-from-exchange", "private-provider-data"]);
+  let leaked = false;
+  let exchanged = false;
+  const watch = (...markers: string[]) => {
+    for (const value of markers) if (value) values.add(value);
+  };
+  for (const stream of [job.stdout, job.stderr]) {
+    let tail = "";
     stream.on("data", (chunk) => {
+      const recent = tail + chunk;
+      if ([...values].some((value) => recent.includes(value))) leaked = true;
+      if (recent.includes('"action":"github_exchange","status":200')) exchanged = true;
+      tail = recent.slice(-512);
       output = (output + chunk).slice(-16000);
     });
+  }
   let failed = false;
   job.on("error", () => {
     failed = true;
@@ -100,6 +119,7 @@ export async function exerciseWorker(api: string, exercise?: (address: string) =
       challenge: randomBytes(32).toString("base64url"),
       random: randomBytes(32).toString("base64url"),
     };
+    watch(pair.random, pair.challenge);
     let ready: Response | undefined;
     for (let i = 0; i < 120 && job.exitCode === null && !failed; i++) {
       ready = await post("auth/github/begin", pair).catch(() => undefined);
@@ -111,7 +131,7 @@ export async function exerciseWorker(api: string, exercise?: (address: string) =
         "Function unavailable (" +
           (ready?.status || job.exitCode || "start") +
           ") " +
-          output.replaceAll(marker, "[test]").slice(-2000),
+          [...values].reduce((log, value) => log.replaceAll(value, "[test]"), output).slice(-2000),
       );
     assert.match(ready.headers.get("cache-control") || "", /no-store/);
     assert.equal(ready.headers.get("referrer-policy"), "no-referrer");
@@ -120,14 +140,17 @@ export async function exerciseWorker(api: string, exercise?: (address: string) =
     assert(!ready.headers.has("set-cookie"));
     assert(!ready.headers.has("access-control-allow-origin"));
     const { state } = await ready.json();
+    watch(state);
     assert.equal(state.split(".")[1], pair.random);
     assert.equal((await post("auth/github/begin", pair, "https://different.example.org")).status, 403);
+    const invalidVerifier = randomBytes(32).toString("base64url");
+    watch(invalidVerifier);
     assert.equal(
       (
         await post("auth/github/exchange", {
           code: "fake_code_1234",
           state,
-          verifier: randomBytes(32).toString("base64url"),
+          verifier: invalidVerifier,
         })
       ).status,
       403,
@@ -144,14 +167,18 @@ export async function exerciseWorker(api: string, exercise?: (address: string) =
       messages.find((m) => m.action === "open"),
       metric,
     );
-    await exercise?.("http://127.0.0.1:" + port);
-    for (const value of [marker, pair.random, pair.challenge, state, "fake_code_1234", "personal"])
-      assert(!output.includes(value));
+    await exercise?.("http://127.0.0.1:" + port, watch);
+    if (exercise) {
+      for (let i = 0; i < 60 && !exchanged; i++) await delay(50);
+      assert.ok(exchanged, "Missing exchange metric");
+    }
+    assert(!output.includes("personal"));
   } finally {
     if (job.exitCode === null && !failed) {
       const closed = once(job, "exit");
       job.kill();
       await closed;
     }
+    assert(!leaked, "Sensitive test value appeared in worker output");
   }
 }

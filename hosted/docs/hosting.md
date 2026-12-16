@@ -52,7 +52,9 @@ For the full suite use [Bicep CLI](https://learn.microsoft.com/en-us/azure/azure
 node --test --test-concurrency=1 "tests/host/*.test.ts"
 ```
 
-This compiles the infrastructure without deploying it. It also starts a loopback Functions process using synthetic settings, builds the whole package outside the repository and repeats checks there. Each browser opens both packaged sites with locally intercepted HTTPS, starts a signed attempt, receives an explicit denial and tests metrics consent against the actual worker. No authorization code is redeemed by the worker. The API's logs are checked for unexpected private values. The bundle must still verify after the process exits.
+This compiles the infrastructure without deploying it. It also starts a loopback Functions process using synthetic settings, builds the whole package outside the repository and repeats checks there. Each browser opens both packaged sites with locally intercepted HTTPS, starts a signed attempt, receives an explicit denial, reconnects and saves to a synthetic private repository. Sign-in and consented metrics use the actual Node 22 worker. The isolated worker test replaces its outbound token transport before supplying the temporary test secret. The transport checks the request, PKCE verifier and one-time code in memory. It cannot forward a request to GitHub. No preload or test setting belongs in a deployment.
+
+The packaged workflow then exercises a guided GitHub, Codex or Claude choice. It checks the destination without opening a provider session, uses a synthetic pull request, shows review and workflow status, tries the change on samples, records a human review and requests verification on the merged commit. Playwright intercepts all GitHub API calls. The tests inspect browser storage, committed source and worker output for private test values. The bundle must still verify after the process exits.
 
 ## Public input for a later staging review
 

@@ -1,9 +1,13 @@
 // Bundle outside the checkout so the worker cannot fall back to the root install.
-// Every browser request is intercepted. Only two API routes reach the real
-// loopback Functions process. A refusal never needs a redeemable OAuth code.
+// Every browser request is intercepted. Only the three reviewed API routes
+// reach a loopback Functions worker with a synthetic, network-free transport.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { gitHubRoute } from "../github-route.ts";
+import { contents } from "../../packages/rehearsal/github.ts";
+import { privateProject, guidedReview, slug } from "./guided.ts";
 import { join, extname } from "node:path";
 import { chromium, firefox, webkit, expect } from "@playwright/test";
 import { temp } from "../temp.ts";
@@ -14,6 +18,7 @@ import { isMetric } from "../../packages/checks/events.ts";
 
 const web = trialSettings.WORKSPACE_ORIGIN;
 const preview = "https://preview.example.net";
+const hash = (value: string) => createHash("sha256").update(value).digest("base64url");
 const types: Record<string, string> = {
   ".js": "text/javascript",
   ".css": "text/css",
@@ -34,7 +39,7 @@ test(
           ...trialSettings,
           PREVIEW_ORIGIN: preview,
           HUB_URL: "https://hub.example.com/",
-          GITHUB_APP_SLUG: "sql-workspace-example",
+          GITHUB_APP_SLUG: slug,
         },
         root,
       );
@@ -44,7 +49,7 @@ test(
       assert.deepEqual(manifest.api, trialSettings);
       assert.equal(manifest.needsGitHubSecret, true);
       const files = new Set(manifest.files.map((f: { path: string }) => f.path));
-      await exerciseWorker(join(bundle.root, "api"), async (address) => {
+      await exerciseWorker(join(bundle.root, "api"), async (address, watch) => {
         for (const engine of [chromium, firefox, webkit]) {
           await t.test(engine.name(), async () => {
             const browser = await engine.launch();
@@ -54,9 +59,18 @@ test(
               page.setDefaultTimeout(10000);
               const failures: string[] = [];
               const metrics: string[] = [];
+              const app = privateProject();
               let begins = 0,
+                exchanges = 0,
                 denied = 0,
                 consented = false;
+              let code = "",
+                token = "";
+              const hidden = new Set<string>(["private-provider-data", "excluded-from-exchange"]);
+              const omit = (...items: string[]) => {
+                for (const item of items) hidden.add(item);
+                watch(...items);
+              };
               await context.route("**/*", async (route) => {
                 const r = route.request();
                 const url = new URL(r.url());
@@ -66,6 +80,9 @@ test(
                   failures.push(reason);
                   return route.abort();
                 };
+                if (url.origin === "https://api.github.com")
+                  return gitHubRoute(route, web, token, app.send, block);
+                if (token && r.url().includes(token)) return block("grant in URL");
                 // A provider may set its own origin as the callback referrer.
                 const returning =
                   url.origin === web &&
@@ -75,15 +92,21 @@ test(
                   return block("credentials");
                 if (url.origin === web && url.pathname.startsWith("/api/")) {
                   const begin = url.pathname === "/api/auth/github/begin";
+                  const exchange = url.pathname === "/api/auth/github/exchange";
                   if (
-                    (!begin && url.pathname !== "/api/metrics") ||
+                    (!begin && !exchange && url.pathname !== "/api/metrics") ||
                     r.method() !== "POST" ||
                     url.search ||
                     headers.origin !== web
                   )
                     return block("unknown API call");
                   const event = r.postDataJSON();
-                  if (!begin && (!consented || !isMetric(event))) return block("metrics");
+                  if (begin) omit(event.random, event.challenge);
+                  else if (exchange) {
+                    if (!code || !token || event.code !== code || !event.verifier || exchanges !== 0)
+                      return block("exchange inputs");
+                    omit(event.verifier);
+                  } else if (!consented || !isMetric(event)) return block("metrics");
                   const requestHeaders = new Headers();
                   for (const key of ["origin", "content-type", "sec-fetch-site"])
                     if (headers[key]) requestHeaders.set(key, headers[key]);
@@ -95,17 +118,26 @@ test(
                     signal: AbortSignal.timeout(3000),
                   });
                   if (
-                    response.status !== (begin ? 200 : 204) ||
+                    response.status !== (begin || exchange ? 200 : 204) ||
                     !response.headers.get("cache-control")?.includes("no-store")
                   )
                     return block("Function status " + response.status);
+                  const body = await response.text();
                   if (begin) begins++;
-                  else metrics.push(event.action);
-                  return route.fulfill({
-                    status: response.status,
-                    contentType: "application/json",
-                    body: await response.text(),
-                  });
+                  else if (exchange) {
+                    const grant = JSON.parse(body);
+                    if (
+                      grant.token !== token ||
+                      grant.expiresIn !== 28800 ||
+                      Object.keys(grant).length !== 2 ||
+                      response.headers.has("set-cookie") ||
+                      response.headers.has("access-control-allow-origin") ||
+                      response.headers.get("referrer-policy") !== "no-referrer"
+                    )
+                      return block("exchange response");
+                    exchanges++;
+                  } else metrics.push(event.action);
+                  return route.fulfill({ status: response.status, contentType: "application/json", body });
                 }
                 if (url.origin === "https://github.com" && url.pathname === "/login/oauth/authorize") {
                   const state = url.searchParams.get("state");
@@ -116,8 +148,23 @@ test(
                     url.searchParams.get("client_id") !== trialSettings.GITHUB_APP_CLIENT_ID
                   )
                     return block("OAuth parameters");
-                  denied++;
-                  const target = web + "/github.html?state=" + state + "&error=access_denied";
+                  const challenge = url.searchParams.get("code_challenge") || "";
+                  if (
+                    url.searchParams.get("code_challenge_method") !== "S256" ||
+                    !/^[A-Za-z0-9_-]{43}$/.test(challenge)
+                  )
+                    return block("PKCE");
+                  omit(state, challenge);
+                  let target = web + "/github.html?state=" + state;
+                  if (!denied) {
+                    denied++;
+                    target += "&error=access_denied";
+                  } else {
+                    code = hash("loopback-code/" + challenge);
+                    token = hash("loopback-grant/" + code);
+                    omit(code, token);
+                    target += "&code=" + code;
+                  }
                   return route.fulfill({
                     contentType: "text/html",
                     body: "<script>location.replace(" + JSON.stringify(target) + ")</script>",
@@ -147,7 +194,59 @@ test(
                   { timeout: 10000 },
                 )
                 .toBe(true);
-              assert.deepEqual([begins, denied, metrics.length], [1, 1, 0]);
+              assert.deepEqual([begins, denied, exchanges, metrics.length], [1, 1, 0, 0]);
+              await button(engine.name() === "firefox" ? "Sign in in this tab" : "Connect GitHub").click();
+              await expect
+                .poll(
+                  async () =>
+                    failures.length
+                      ? failures.join(",")
+                      : (await page.getByRole("dialog").textContent())?.includes("Connected as demo-owner"),
+                  { timeout: 12000 },
+                )
+                .toBe(true);
+              assert.deepEqual([begins, denied, exchanges, metrics.length], [2, 1, 1, 0]);
+              assert.doesNotMatch(page.url(), /[?&](code|state)=/);
+              await button("Save to GitHub only").click();
+              await expect(page.getByRole("dialog")).toContainText("Saved on GitHub");
+              assert.equal(app.world.repos.length, 1);
+              const repo = app.world.repos[0];
+              assert.equal(repo.meta.private, true);
+              assert.equal(repo.runs.length, 0);
+              assert.equal(repo.tasks.length, 0);
+              omit("private review text", "private-reviewer");
+              await guidedReview(
+                page,
+                app,
+                engine === chromium ? "github" : engine === firefox ? "codex" : "claude",
+              );
+              const project = contents(repo);
+              assert.ok(project["db/migrations/0001_init.sql"]);
+              await button("Disconnect").click();
+              await expect(button("Connect GitHub")).toBeVisible();
+              const persisted = await page.evaluate(async () => {
+                const db = await new Promise<IDBDatabase>((resolve, reject) => {
+                  const req = indexedDB.open("azure-sql-work-v1");
+                  req.onsuccess = () => resolve(req.result);
+                  req.onerror = () => reject(req.error);
+                });
+                const records = await new Promise((resolve, reject) => {
+                  const req = db.transaction("projects").objectStore("projects").getAll();
+                  req.onsuccess = () => resolve(req.result);
+                  req.onerror = () => reject(req.error);
+                });
+                db.close();
+                return JSON.stringify([
+                  records,
+                  localStorage,
+                  sessionStorage,
+                  document.cookie,
+                  location.href,
+                ]);
+              });
+              const source = JSON.stringify(project);
+              assert.ok(![...hidden].some((item) => persisted.includes(item) || source.includes(item)));
+              assert.equal(metrics.length, 0);
               await button("Back to workspace").click();
               await button("Diagnostics").click();
               consented = true;
