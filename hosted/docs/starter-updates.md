@@ -2,6 +2,19 @@
 
 Browser edits live in a draft. A private save records an exact GitHub commit. A deployment has a separate release record and may still serve an earlier version. Updating the workspace does not change either remote record.
 
+## Restore a workspace ZIP
+
+1. Start the Team task board in a browser and choose **Open ZIP** in the footer or **Workspace tools**. **Project** also offers **Open a project ZIP**. You need access to the workspace site and local browser storage. You can do this without signing in.
+2. Select the original ZIP from **Download project** or **Download saved revision**. Keep only trusted source. Inspect the project name and custom fields. Expand **Compare files with the starter** to review UI, tests, model and generated changes. For a known older version, review which protected files will come from today's starter.
+3. Choose **Create separate draft**. This writes a new browser record without changing the current draft. Choose **Open restored draft** to start its isolated preview in another tab. Bookmark the new address on this device. The address alone cannot move the draft to another browser.
+4. Review **Changes**, try the app with fresh sample rows, and download another copy before clearing site data. For a private save or a deployment, reconnect to the provider and check the exact active project separately.
+
+The workspace checks the ZIP locally in a dedicated worker. It accepts the workspace's deterministic format with up to 200 text entries, 512 KiB per file, 5 MiB uncompressed and 6 MiB on disk. It bounds the stream, checks the encoded bytes against the workspace writer, validates a current or previously reviewed starter, and rebuilds the editable draft from current protected files. A saved ZIP with a receipt must match its source digest. A match cannot prove the receipt's origin or the state of a live app.
+
+A restored draft contains the editable model, components, styles and supported tests. It excludes account connections, saved brief, agent requests, deployment records and GitHub history. Preview data starts over. Never send ZIP files or unfiltered source in public support messages.
+
+Keep the original if you see a failure. Try a compatible browser, free storage, or download the project again. Edited workflows, invalid models, repacked archives, a repository ZIP from GitHub and partial emergency exports of editable files require manual review in a text editor. Do not run unfamiliar code. A credential warning calls for review and replacement of exposed credentials.
+
 ## Upgrade as the project owner
 
 1. Download the current draft for safekeeping. Open **Publish** and connect the GitHub account that owns the save. On another device, use the exact private repository name and **Inspect existing project**. Verify its owner, branch, previous commit and contents. If available, **Compare with GitHub** checks the current head again.

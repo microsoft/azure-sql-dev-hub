@@ -5,6 +5,8 @@ import { rotatingRelease } from "./rotating-release.ts";
 import { previousStarters } from "../../packages/contracts/previous.ts";
 import { prepareSave } from "../../packages/github/repository.ts";
 import { release } from "../../packages/contracts/index.ts";
+import { archive } from "../../packages/contracts/integrity.ts";
+import { starter } from "../../scripts/starter.ts";
 import { editable, compile, getModel } from "../../packages/compiler/model.ts";
 import { downloadBoard } from "../browser/desktop.ts";
 
@@ -171,4 +173,33 @@ test("an owner can still cancel a waiting deployment after rotating the workflow
   await button(page, "Close deployment").click();
   await button(page, "Confirm close").click();
   await expect(dialog).toContainText("Update from the starter");
+});
+
+test("opening a ZIP from an earlier starter keeps editable files and replaces protected tooling", async ({
+  page,
+}) => {
+  const { saved } = await historyFixture(Object.keys(previousStarters)[0]);
+  await page.goto("/");
+  await button(page, "Open ZIP").click();
+  const panel = page.getByRole("dialog");
+  await panel.getByLabel("Project ZIP", { exact: true }).setInputFiles({
+    name: "earlier-board.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(archive(saved.files)),
+  });
+  await expect(panel).toContainText("Earlier board");
+  await expect(panel).toContainText("Campaign");
+  await panel.getByText(/current starter files/).click();
+  await expect(panel.getByText(".github/workflows/deploy.yml", { exact: true })).toBeVisible();
+  await button(page, "Create separate draft").click();
+  const path = await panel.getByRole("link", { name: "Open restored draft" }).getAttribute("href");
+  await page.goto(path!);
+  await expect(page.getByLabel("Business name")).toHaveValue("Earlier board");
+  await button(page, "Project").click();
+  await button(page, "Continue in VS Code").click();
+  const files = await downloadBoard(page, "Download project");
+  const base = starter();
+  expect(files[".github/workflows/deploy.yml"]).toBe(base[".github/workflows/deploy.yml"]);
+  expect(files["dab/ui/src/theme.css"]).toBe(saved.files["dab/ui/src/theme.css"]);
+  expect(files["db/migrations/0002_campaign.sql"]).toBe(saved.files["db/migrations/0002_campaign.sql"]);
 });

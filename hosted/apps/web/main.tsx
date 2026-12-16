@@ -18,7 +18,8 @@ import { apply, cardPath, compile, editable, getModel, modelPath } from "../../p
 import { archive, changedPaths, verifyPackage } from "../../packages/contracts/integrity.ts";
 import type { Files, ModelOp } from "../../packages/contracts/index.ts";
 import { available, ControlError } from "../../packages/checks/controls.ts";
-import { draftWriter, edits, loadDraft, type Draft } from "./storage.ts";
+import { edits } from "../../packages/compiler/draft.ts";
+import { draftWriter, loadDraft, type Draft } from "./storage.ts";
 import { usePreview } from "./usePreview.tsx";
 import { update } from "./history.ts";
 import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
@@ -443,6 +444,9 @@ function App({ base, initial }: { base: Files; initial: Draft }) {
             <button className="link" onClick={downloadZip}>
               <Download />
               Download project
+            </button>
+            <button className="link" onClick={() => show("restore")}>
+              Open ZIP
             </button>
             <button className="link push" onClick={() => show("diagnostics")}>
               Diagnostics

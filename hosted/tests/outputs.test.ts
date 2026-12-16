@@ -31,6 +31,7 @@ const fake = (content: string) => async (stage: string) => {
     "web/azure.html",
     "web/staticwebapp.config.json",
     "web/workers/compile.js",
+    "web/workers/restore.js",
     "preview/boot.js",
     "preview/runtime.js",
     "preview/index.html",

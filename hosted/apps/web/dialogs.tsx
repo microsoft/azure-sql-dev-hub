@@ -4,6 +4,7 @@ import { config } from "../config.ts";
 import { diagnostics, shareMetrics, sharingMetrics, supportFile } from "./diagnostics.ts";
 import { setDraftId } from "./storage.ts";
 import { Examples } from "./examples.tsx";
+import { RestoreProject } from "./restore.tsx";
 import { Agent } from "./agent.tsx";
 import { ContinueProject } from "./desktop.tsx";
 import { Manage } from "./manage.tsx";
@@ -14,6 +15,7 @@ export function Dialogs({ name }: { name: DialogName }) {
   const [consent, setConsent] = useState(sharingMetrics);
   const close = () => show(null);
   if (name === "examples") return <Examples />;
+  if (name === "restore") return <RestoreProject />;
   if (name === "tools")
     return (
       <Modal title="Workspace tools" close={close}>
@@ -43,6 +45,7 @@ export function Dialogs({ name }: { name: DialogName }) {
             Reset sample data
           </button>
           <button onClick={download}>Download project</button>
+          <button onClick={() => show("restore")}>Open ZIP</button>
           <button onClick={() => show("diagnostics")}>Diagnostics and privacy</button>
           <p>Clearing site data removes the draft on this device.</p>
         </div>

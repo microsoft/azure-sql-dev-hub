@@ -18,6 +18,7 @@ export type DialogName =
   | "publish"
   | "agent"
   | "examples"
+  | "restore"
   | "discard"
   | "reset"
   | "desktop"

@@ -15,6 +15,8 @@ import { exerciseWorker, trialSettings } from "./worker.ts";
 import { packageHost } from "../../scripts/platform/package.ts";
 import { verifyHost } from "../../scripts/platform/inventory.ts";
 import { isMetric } from "../../packages/checks/events.ts";
+import { inspectProject } from "../../packages/github/restore.ts";
+import { starter } from "../../scripts/starter.ts";
 
 const web = trialSettings.WORKSPACE_ORIGIN;
 const preview = "https://preview.example.net";
@@ -88,8 +90,24 @@ test(
                   url.origin === web &&
                   url.pathname === "/github.html" &&
                   headers.referer === "https://github.com/";
-                if (headers.cookie || headers.authorization || (headers.referer && !returning))
-                  return block("credentials");
+                if (headers.cookie) return block("cookie");
+                if (headers.authorization) return block("authorization");
+                // WebKit surfaces File.arrayBuffer() in the ZIP worker as an
+                // XHR to a local Blob with the worker script as its referrer.
+                // Require a credential-free, same-origin Blob with only a UUID.
+                if (
+                  engine === webkit &&
+                  headers.referer === web + "/workers/restore.js" &&
+                  r.resourceType() === "xhr" &&
+                  r.method() === "GET" &&
+                  url.protocol === "blob:" &&
+                  url.origin === web &&
+                  !url.search &&
+                  !url.hash &&
+                  /^\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(url.pathname.slice(web.length))
+                )
+                  return route.continue();
+                if (headers.referer && !returning) return block("referrer");
                 if (url.origin === web && url.pathname.startsWith("/api/")) {
                   const begin = url.pathname === "/api/auth/github/begin";
                   const exchange = url.pathname === "/api/auth/github/exchange";
@@ -252,6 +270,59 @@ test(
               consented = true;
               await page.getByLabel("Share these measurements").check();
               await expect.poll(() => metrics).toContain("consent");
+              await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+              // Exercise the actual packaged ZIP reader and both consented
+              // outcomes. Keep the active editor and merged tree intact.
+              const download = page.waitForEvent("download");
+              await page.locator("footer").getByRole("button", { name: "Download project" }).click();
+              const archive = readFileSync(await (await download).path());
+              const inspection = await inspectProject(starter(), archive);
+              if ("problem" in inspection)
+                assert.fail("Downloaded ZIP failed the independent reader, " + inspection.problem);
+              assert.ok(inspection.review.files["tests/agent-due-soon.test.ts"]);
+              let workerRequested = false,
+                workerStarted = false;
+              page.on("request", (r) => {
+                if (r.url() === web + "/workers/restore.js") workerRequested = true;
+              });
+              page.on("worker", (worker) => {
+                if (worker.url() === web + "/workers/restore.js") workerStarted = true;
+              });
+              await button("Open ZIP").click();
+              await page.getByLabel("Project ZIP", { exact: true }).setInputFiles({
+                name: "private-review-copy.zip",
+                mimeType: "application/zip",
+                buffer: archive,
+              });
+              await expect
+                .poll(
+                  async () => {
+                    if (failures.length) throw new Error(failures.join(","));
+                    if (await button("Create separate draft").isVisible()) return "ready";
+                    const warning = page.getByRole("dialog").getByRole("alert");
+                    const state = (await warning.isVisible()) ? await warning.innerText() : "pending";
+                    return { state, workerRequested, workerStarted, metrics };
+                  },
+                  { timeout: 18000 },
+                )
+                .toBe("ready");
+              await button("Create separate draft").click();
+              const recovered = page.getByRole("link", { name: "Open restored draft" });
+              await expect(recovered).toBeVisible();
+              await expect.poll(() => metrics).toContain("zipReview");
+              await expect.poll(() => metrics).toContain("draftRestored");
+              const draftPath = await recovered.getAttribute("href");
+              assert.match(draftPath || "", /^\/\?draft=[a-f0-9-]{36}$/);
+              await page.goto(web + draftPath);
+              await expect(page.locator("footer")).toContainText("Running on sample data");
+              await expect(
+                page.frameLocator("iframe").getByText("Due soon", { exact: true }).first(),
+              ).toBeVisible();
+              await button("Publish").click();
+              await expect(button("Connect GitHub")).toBeVisible();
+              assert.deepEqual([begins, denied, exchanges], [2, 1, 1]);
+              assert.deepEqual(contents(repo), project);
+              assert.equal(repo.runs.length, 1);
               assert.deepEqual(failures, []);
               await context.close();
             } finally {

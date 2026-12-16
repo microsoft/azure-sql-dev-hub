@@ -543,3 +543,35 @@ textarea.text-editor {
     forced-color-adjust: none;
   }
 }
+
+.restore-project {
+  overflow-wrap: anywhere;
+}
+.restore-project .diff pre {
+  max-height: min(35dvh, 320px);
+}
+.restore-project input[type="file"]::file-selector-button {
+  padding: 6px 10px;
+  margin-right: 10px;
+  color: var(--link);
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.restore-project summary {
+  color: var(--link);
+  font-weight: 600;
+  cursor: pointer;
+}
+.restore-project details[open] > :not(summary) {
+  margin-top: 12px;
+}
+.restored-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 6px;
+}

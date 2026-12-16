@@ -324,6 +324,9 @@ export function Project({ children }: { children?: ReactNode }) {
               <button className="link" onClick={() => show("diagnostics")}>
                 Diagnostics and privacy
               </button>
+              <button className="link" onClick={() => show("restore")}>
+                Open a project ZIP
+              </button>
               <button className="link" onClick={() => show("new")}>
                 New local draft
               </button>

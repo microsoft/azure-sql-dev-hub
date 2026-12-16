@@ -1,6 +1,6 @@
 import { release, type Files } from "../../packages/contracts/index.ts";
 import { checkFiles } from "../../packages/contracts/integrity.ts";
-import { editable, compile, getModel, modelPath } from "../../packages/compiler/model.ts";
+import { edits, rebuildDraft } from "../../packages/compiler/draft.ts";
 import { note } from "./diagnostics.ts";
 
 export interface Draft {
@@ -37,22 +37,36 @@ export function setDraftId(id: string) {
   history.replaceState(null, "", url);
 }
 
-export function edits(files: Files) {
-  return Object.fromEntries(Object.entries(files).filter(([path]) => editable(path)));
-}
-
-export function restore(base: Files, raw: Files): Files {
-  checkFiles(raw);
-  const files = { ...base, ...edits(raw) };
-  let result = files;
+function restore(base: Files, raw: Files): Files {
   try {
-    result = { ...compile(files, getModel(files)) };
+    return rebuildDraft(base, raw);
   } catch {
     // Keep the actual broken model in Code so it can be repaired or exported.
-    result[modelPath] = files[modelPath];
+    checkFiles(raw);
+    const files = { ...base, ...edits(raw) };
+    checkFiles(files);
+    return files;
   }
-  checkFiles(result);
-  return result;
+}
+
+// Add rather than replace. A key collision or denied transaction must leave
+// both the open draft and any other tab's project record alone.
+export async function addDraft(files: Files) {
+  checkFiles(files);
+  const id = crypto.randomUUID();
+  const record: Stored = { release, revision: 1, edits: edits(files) };
+  const db = await open();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(store, "readwrite", { durability: "strict" });
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      tx.objectStore(store).add(record, id);
+    });
+    return id;
+  } finally {
+    db.close();
+  }
 }
 
 export async function loadDraft(base: Files): Promise<Draft> {

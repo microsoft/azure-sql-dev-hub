@@ -73,6 +73,7 @@ export async function compileSites(
       ...common,
       entryPoints: {
         compile: "apps/web/compile.worker.ts",
+        restore: "apps/web/restore.worker.ts",
         typescript: vendor + "/language/typescript/ts.worker.js",
         editor: vendor + "/editor/editor.worker.js",
         json: vendor + "/language/json/json.worker.js",

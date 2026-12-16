@@ -116,6 +116,13 @@ export function ContinueProject({ hosted }: { hosted: boolean }) {
                     run IDs for comparison in VS Code
                   </label>
                 )}
+                {same && include && (
+                  <p>
+                    Before installing packages, use <strong>Compare extracted files</strong> on the SQL app
+                    project page in the matching MS SQL preview. Check the commit against the trusted release
+                    separately.
+                  </p>
+                )}
                 {receipt && !same && (
                   <p>The deployment receipt belongs to another revision and will stay out of this ZIP.</p>
                 )}

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { starter } from "../../scripts/starter.ts";
 import { historyFixture } from "./fixtures.ts";
 import { previousStarters } from "../../packages/contracts/previous.ts";
+import { archive } from "../../packages/contracts/integrity.ts";
+import { inspectProject } from "../../packages/github/restore.ts";
 import { currentDraft, starterChanges, validateSaved } from "../../packages/github/upgrade.ts";
 import { prepareSave, save, verifyImport, verifyRevision } from "../../packages/github/repository.ts";
 import { combine, remoteRevision } from "../../packages/github/compare.ts";
@@ -34,6 +36,9 @@ for (const commit of prior) {
       assert.equal(next["scripts/dev.ts"], base["scripts/dev.ts"]);
       const updated = compile(next, { ...getModel(next), businessName: "Updated board" });
       const old = starterChanges(base, actual.files);
+      assert.deepEqual(await inspectProject(base, archive(saved.files)), {
+        review: { files: next, updated: old, hasRequest: false, hasReceipt: false },
+      });
       if (old.length) {
         await assert.rejects(verifyRevision(connection, saved, base));
         await assert.rejects(dispatch(connection, base, saved, async () => {}));

@@ -20,6 +20,8 @@ const actions = [
   "starterReviewed",
   "starterUpdated",
   "desktopExport",
+  "zipReview",
+  "draftRestored",
   "codespaces",
   "saved",
   "checksPassed",
