@@ -2,6 +2,14 @@ import type { Field } from "./model.ts";
 
 // All identifiers have passed the ASCII AppModel grammar. No label, user SQL,
 // fixture value or provider input becomes executable SQL.
+function projection({ id, kind }: Field) {
+  if (kind === "date") return `, CONVERT(char(10), [${id}], 23) AS [${id}]`;
+  // The sign, 16 digits, point and two fractional digits fit in 20 bytes.
+  // DAB must keep the exact text even beyond JavaScript's safe integer range.
+  if (kind === "decimal") return `, CONVERT(varchar(20), [${id}]) AS [${id}]`;
+  return `, [${id}]`;
+}
+
 export function buildViews(fields: Field[]) {
   return `CREATE OR ALTER VIEW app.caller AS
 SELECT actorId, tenantId FROM app.Owners
@@ -14,7 +22,7 @@ WHERE DATALENGTH(actor) = 72 AND DATALENGTH(tenant) = 72
   AND tenantId = TRY_CONVERT(uniqueidentifier, tenant);
 GO
 CREATE OR ALTER VIEW app.v_tasks AS
-SELECT id, title, status, priority, projectId, memberId, CONVERT(char(10), dueDate, 23) AS dueDate, version${fields.map((f) => (f.kind === "date" ? `, CONVERT(char(10), [${f.id}], 23) AS [${f.id}]` : `, [${f.id}]`)).join("")}
+SELECT id, title, status, priority, projectId, memberId, CONVERT(char(10), dueDate, 23) AS dueDate, version${fields.map(projection).join("")}
 FROM dbo.Tasks WHERE EXISTS (SELECT 1 FROM app.caller);
 GO
 CREATE OR ALTER VIEW app.v_projects AS
@@ -30,6 +38,10 @@ function invalid({ id, kind }: Field) {
     shortText: "[type] <> 1 OR DATALENGTH([value]) > 160",
     integer: "[type] <> 2 OR TRY_CONVERT(int, [value]) IS NULL",
     date: "[type] <> 1 OR DATALENGTH([value]) <> 20 OR TRY_CONVERT(date, [value], 23) IS NULL OR CONVERT(char(10), TRY_CONVERT(date, [value], 23), 23) <> [value]",
+    // TRY_CONVERT alone rounds excess fractional digits. Require an exact
+    // canonical string including the scale, sign and absence of padding.
+    decimal:
+      "[type] <> 1 OR DATALENGTH([value]) NOT BETWEEN 8 AND 40 OR TRY_CONVERT(decimal(18,2), [value]) IS NULL OR DATALENGTH([value]) <> DATALENGTH(CONVERT(nvarchar(20), TRY_CONVERT(decimal(18,2), [value]))) OR [value] COLLATE Latin1_General_100_BIN2 <> CONVERT(nvarchar(20), TRY_CONVERT(decimal(18,2), [value]))",
     boolean: "[type] <> 3",
   }[kind];
   return `([key] = N'${id}' AND [type] <> 0 AND (${predicate}))`;

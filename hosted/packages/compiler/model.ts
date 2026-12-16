@@ -7,6 +7,7 @@ export const fieldKinds = {
   shortText: { sql: "nvarchar(80)", label: "Text (80 characters)", ts: "string" },
   date: { sql: "date", label: "Date", ts: "string" },
   integer: { sql: "int", label: "Whole number", ts: "number" },
+  decimal: { sql: "decimal(18,2)", label: "Decimal (2 places)", ts: "string" },
   boolean: { sql: "bit", label: "Yes or no", ts: "boolean" },
 };
 

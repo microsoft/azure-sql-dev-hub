@@ -1,4 +1,5 @@
 import {
+  decimalHint,
   priorities,
   stages,
   type Board,
@@ -43,17 +44,26 @@ function Column({
             value={text}
             aria-invalid={invalid}
             aria-describedby={invalid ? help : undefined}
+            inputMode={kind === "decimal" ? "decimal" : undefined}
             placeholder={
-              kind === "date" ? "YYYY-MM-DD" : kind === "integer" ? "Whole number" : "Optional text"
+              kind === "decimal"
+                ? "12.50"
+                : kind === "date"
+                  ? "YYYY-MM-DD"
+                  : kind === "integer"
+                    ? "Whole number"
+                    : "Optional text"
             }
-            maxLength={kind === "shortText" ? 80 : kind === "integer" ? 12 : 10}
+            maxLength={
+              kind === "decimal" ? undefined : kind === "shortText" ? 80 : kind === "integer" ? 12 : 10
+            }
             onChange={(e) => set(id, e.target.value)}
           />
         )}
       </label>
       {invalid && (
         <p id={help} className="caption error">
-          {hints[kind]}
+          {kind === "decimal" ? decimalHint(text) : hints[kind]}
         </p>
       )}
     </div>

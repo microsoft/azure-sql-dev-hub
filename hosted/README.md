@@ -52,13 +52,21 @@ In **Data**, select a custom field and choose **Edit display**. Enter a unique l
 
 The two display files are `model/app.json` and `dab/ui/src/generated/model.ts`. The SQL name, type, prior migrations and stored values stay the same. If regeneration would change another file, the editor stops. Inspect the model and generated files first. Check your preview if you customized a component or hard-coded a label.
 
+### Keep every digit in a decimal amount
+
+1. In **Data**, label a new field **Estimate**, choose **Decimal (2 places)** and select **Apply field**. Check the generated change to `dbo.Tasks`. Existing tasks start with an empty estimate.
+2. In **Design**, open a task. Try `6.109` and check that you cannot save it. Enter `6.1` and save. The card shows `6.10`. Reopen it, then clear the amount to store null.
+3. In **API**, build a sample command and enter `9007199254740993.01`. Expand **Request headers and body**. Both the payload and the resulting row use a string so every digit survives.
+
+SQL uses `decimal(18,2)`. Enter up to 16 whole digits, an optional leading minus sign and up to two decimal places. Use a period and omit grouping separators. The API accepts a canonical two-place string such as `"12.50"` or null. A retained app that omits this field leaves its value unchanged on update.
+
 ### Build a query on sample data
 
 1. Open **API**, select **GET /api/tasks** and choose **Build a sample query**. Set **Filter field** to **Due date** and **Equals** to **Empty (null)**.
 2. Order by ID, choose **Descending** and use two rows per page. Clear the selection and check **ID**, **Title** and **Due date**. Review the path and first row.
 3. Select **Use query**. Check for tasks 30 and 20. Move to the next page for 10 and 6. Edit **Path and query** to start from page one. Canceling a new query keeps your earlier path.
 
-Try members, projects or your own task fields. Read examples use the original synthetic rows, separately from edits inside the preview. The path runs in this browser only. The small parser supports one equality filter, one sort field, selected columns and 1 to 100 rows per page. Use single quotes for text or dates, double an apostrophe inside a string and use unquoted numbers, Booleans and `null`.
+Try members, projects or your own task fields. Read examples use the original synthetic rows, separately from edits inside the preview. The path runs in this browser only. The small parser supports one equality filter, one sort field, selected columns and 1 to 100 rows per page. Use single quotes for text, dates and exact amounts, double an apostrophe inside a string and use unquoted integers, Booleans and `null`. Try `$filter=estimate eq '12.50'`. The view sends decimal fields as text, so the sample editor excludes them from ordering.
 
 Local pages use the sample rows in memory. SQL comparison rules and DAB continuation links can differ. For complete pages, use ID or another required sort field. A hand-written sort on a field with empty values can skip rows on the server. See the [SQL checks](docs/validation.md#optional-sql-checks).
 

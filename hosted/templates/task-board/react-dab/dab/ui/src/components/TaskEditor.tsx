@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { fields, priorities, stages, validTask, type Board, type Task, type Value } from "../data/board.ts";
+import {
+  decimalHint,
+  fields,
+  priorities,
+  stages,
+  validField,
+  validTask,
+  type Board,
+  type Task,
+  type Value,
+} from "../data/board.ts";
 
 interface Props {
   initial: Task;
@@ -32,7 +42,7 @@ export function TaskEditor({ initial, board, close, save, busy, error, retry }: 
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy && !retry) void save(task, removing);
+          if (!busy && !retry && (removing || validTask(task, board))) void save(task, removing);
         }}
       >
         <div className="row">
@@ -107,39 +117,59 @@ export function TaskEditor({ initial, board, close, save, busy, error, retry }: 
                 onChange={(e) => set("dueDate", e.target.value || null)}
               />
             </label>
-            {fields.map((f) => (
-              <label key={f.id}>
-                {f.label}
-                {f.kind === "boolean" ? (
-                  <select
-                    value={String(task[f.id] ?? "")}
-                    onChange={(e) => set(f.id, e.target.value === "" ? null : e.target.value === "true")}
-                  >
-                    <option value="">Not set</option>
-                    <option value="true">Yes</option>
-                    <option value="false">No</option>
-                  </select>
-                ) : (
-                  <input
-                    type={f.kind === "date" ? "date" : f.kind === "integer" ? "number" : "text"}
-                    maxLength={80}
-                    min={f.kind === "integer" ? -2147483648 : undefined}
-                    max={f.kind === "integer" ? 2147483647 : undefined}
-                    value={String(task[f.id] ?? "")}
-                    onChange={(e) =>
-                      set(
-                        f.id,
-                        e.target.value === ""
-                          ? null
-                          : f.kind === "integer"
-                            ? Number(e.target.value)
-                            : e.target.value,
-                      )
-                    }
-                  />
-                )}
-              </label>
-            ))}
+            {fields.map((f) =>
+              f.kind === "decimal" ? (
+                <div key={f.id}>
+                  <label>
+                    {f.label}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="12.50"
+                      value={String(task[f.id] ?? "")}
+                      aria-invalid={!validField(f.kind, task[f.id])}
+                      aria-describedby={"amount-" + f.id}
+                      onChange={(e) => set(f.id, e.target.value || null)}
+                    />
+                  </label>
+                  <small className="decimal-hint" id={"amount-" + f.id} aria-live="polite">
+                    {validField(f.kind, task[f.id]) ? "Up to 2 decimal places." : decimalHint(task[f.id])}
+                  </small>
+                </div>
+              ) : (
+                <label key={f.id}>
+                  {f.label}
+                  {f.kind === "boolean" ? (
+                    <select
+                      value={String(task[f.id] ?? "")}
+                      onChange={(e) => set(f.id, e.target.value === "" ? null : e.target.value === "true")}
+                    >
+                      <option value="">Not set</option>
+                      <option value="true">Yes</option>
+                      <option value="false">No</option>
+                    </select>
+                  ) : (
+                    <input
+                      type={f.kind === "date" ? "date" : f.kind === "integer" ? "number" : "text"}
+                      maxLength={80}
+                      min={f.kind === "integer" ? -2147483648 : undefined}
+                      max={f.kind === "integer" ? 2147483647 : undefined}
+                      value={String(task[f.id] ?? "")}
+                      onChange={(e) =>
+                        set(
+                          f.id,
+                          e.target.value === ""
+                            ? null
+                            : f.kind === "integer"
+                              ? Number(e.target.value)
+                              : e.target.value,
+                        )
+                      }
+                    />
+                  )}
+                </label>
+              ),
+            )}
           </fieldset>
         )}
         {error && (

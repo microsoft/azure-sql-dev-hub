@@ -40,10 +40,13 @@ export async function validateSaved(base: Files, files: Files, previous?: Files)
   checkFiles(files);
   if (!starterChanges(base, files).length) return validateSource(base, files, previous);
   const source = await fingerprint(files);
-  requireThat(
-    Object.values(previousStarters).some((item) => item.source === source),
-    "integrity",
-  );
+  const release = Object.values(previousStarters).find((item) => item.source === source);
+  requireThat(release, "integrity");
+  // An older runtime cannot read decimal fields. Only accept new field
+  // kinds in releases that actually shipped their validator and serializer.
+  if (!release.supportsDecimal) {
+    requireThat(!getModel(files).fields.some((field) => field.kind === "decimal"), "integrity");
+  }
   // Do not adopt changes between old releases or a downgrade from current.
   if (previous) requireThat(!starterChanges(previous, files).length, "integrity");
   const priorBase = {

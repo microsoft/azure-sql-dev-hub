@@ -17,7 +17,7 @@ export async function downloadBoard(page: Page, button: string) {
 export async function verifyDesktopProject(
   files: Record<string, string>,
   directory: string,
-  variant: "loans" | "soon" | "restored" = "loans",
+  variant: "loans" | "soon" | "restored" | "migration" = "loans",
 ) {
   checkFiles(files);
   const { [".azuresql/receipt.json"]: raw, ...source } = files;
@@ -30,6 +30,14 @@ export async function verifyDesktopProject(
     expect(source["db/migrations/0002_equipment.sql"]).toContain("ADD [equipment] nvarchar(80) NULL");
     expect(source["dab/ui/src/components/LoanDesk.tsx"]).toContain("LoanEditor");
     expect(source["tests/agent-loans.test.ts"]).toContain("stale edits fail");
+  } else if (variant === "migration") {
+    expect(JSON.parse(source["model/app.json"])).toMatchObject({
+      businessName: "Northwind Launch",
+      fields: [{ kind: "shortText" }, { kind: "date" }, { kind: "decimal" }],
+    });
+    expect(source["db/migrations/0004_estimate.sql"]).toContain("ADD [estimate] decimal(18,2) NULL");
+    expect(source["dab/ui/src/generated/model.ts"]).toContain("estimate: string | null;");
+    expect(record.previousAppVersionId).toBeTruthy();
   } else {
     expect(JSON.parse(source["model/app.json"])).toMatchObject({
       businessName: "Cedar workshop",

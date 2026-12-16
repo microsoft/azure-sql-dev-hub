@@ -2,7 +2,7 @@ import seed from "./seed.json" with { type: "json" };
 import {
   emptyTask,
   fields,
-  validTask,
+  validStoredTask,
   type Board,
   type Client,
   type Command,
@@ -78,7 +78,7 @@ export function fixture(
         if (
           !Object.hasOwn(data, "status") ||
           !Object.hasOwn(data, "priority") ||
-          !validTask(row, board, schema)
+          !validStoredTask(row, board, schema)
         )
           return rejected("invalid_request");
       }

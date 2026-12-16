@@ -14,7 +14,13 @@ export const checkLabels = [
   "Reject a stale update",
   "Keep and clear optional fields",
 ] as const;
-const examples = { shortText: "Café 🌿", date: "2028-02-29", integer: 0, boolean: false };
+const examples = {
+  shortText: "Café 🌿",
+  date: "2028-02-29",
+  integer: 0,
+  decimal: "-9999999999999999.99",
+  boolean: false,
+};
 
 // Run separately from the editable preview. Validate the actual field list
 // with synthetic values, including zero and false, then simulate an older UI.
@@ -34,7 +40,7 @@ export async function runProjectChecks(schema: readonly Field[]) {
     memberId: 1,
     ...extra,
   };
-  const create = command(values);
+  const create = command(values, false, schema);
   const receipt = await api.write(create);
   const repeat = await api.write(create);
   const after = await api.read();

@@ -1,4 +1,5 @@
 import type { Files, AppModel } from "../contracts/index.ts";
+import { decimalText } from "../../templates/task-board/react-dab/dab/ui/src/data/board.ts";
 import { columns, type Column, type Table } from "./columns.ts";
 
 export type Value = string | number | boolean | null;
@@ -27,6 +28,10 @@ function literal(raw: string, column: Column): Value | undefined {
       if (!/^-?\d+$/.test(raw)) return;
       const num = Number(raw);
       return Number.isSafeInteger(num) ? num : undefined;
+    }
+    case "decimal": {
+      const amount = decimalText(raw.slice(1, -1));
+      return amount !== undefined && raw === "'" + amount + "'" ? amount : undefined;
     }
     case "boolean":
       return raw === "true" ? true : raw === "false" ? false : undefined;
@@ -60,6 +65,8 @@ export function parseRead(model: AppModel, table: Table, query: string): ReadPla
     if (!match || !column)
       return { error: "Use one equality filter on a listed field. For example, id eq 1." };
     const value = literal(match[2], column);
+    if (value === undefined && column.kind === "decimal")
+      return { error: "Use single quotes and two decimal places, such as '12.50', or null." };
     if (value === undefined)
       return {
         error:
@@ -75,6 +82,8 @@ export function parseRead(model: AppModel, table: Table, query: string): ReadPla
   if (sort !== null) {
     const order = /^(\w+)(?: +(asc|desc))?$/.exec(sort.trim());
     if (!order || !find(order[1])) return { error: "Order by one listed field. Optionally add asc or desc." };
+    if (find(order[1])?.kind === "decimal")
+      return { error: "Decimal amounts travel as text. Choose another field for ordering." };
     plan.sort = { key: order[1], desc: order[2] === "desc" };
   }
   const select = params.get("$select");

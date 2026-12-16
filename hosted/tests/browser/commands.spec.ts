@@ -49,6 +49,7 @@ test("send a local write through the typed client twice, inspect the real payloa
   await add(page, "Verified", "boolean");
   await add(page, "Score", "integer");
   await add(page, "Renewal", "date");
+  await add(page, "Estimate", "decimal");
   await expect(page.locator("footer")).toContainText("Running on sample data");
   await tab(page, "API");
   await expect(activity(page)).toHaveCount(3);
@@ -62,6 +63,10 @@ test("send a local write through the typed client twice, inspect the real payloa
   await choice(page, "Verified").selectOption("false");
   await field(page, "Score").fill("0");
   await field(page, "Renewal").fill("2028-02-29");
+  await field(page, "Estimate").fill("9007199254740993.019");
+  await expect(field(page, "Estimate")).toHaveAttribute("aria-invalid", "true");
+  await expect(btn(page, "Run sample")).toBeDisabled();
+  await field(page, "Estimate").fill("9007199254740993.1");
   await modal(page).getByText("Project, member and due date").click();
   await choice(page, "Project").selectOption("3");
   await choice(page, "Assigned to").selectOption("");
@@ -93,6 +98,7 @@ test("send a local write through the typed client twice, inspect the real payloa
     verified: false,
     score: 0,
     renewal: "2028-02-29",
+    estimate: "9007199254740993.10",
   });
   await btn(page, "Run sample").click();
   await expect(summary(page)).toHaveText("Two requests · One change");
@@ -133,7 +139,9 @@ test("send a local write through the typed client twice, inspect the real payloa
   const download = page.waitForEvent("download");
   await btn(page, "Download diagnostics").click();
   const raw = readFileSync(await (await download).path(), "utf8");
-  expect(raw).not.toMatch(/sentinel|requestId|customerReference|2028-02-29|payload|X-Board-Command/i);
+  expect(raw).not.toMatch(
+    /sentinel|9007199254740993|requestId|customerReference|2028-02-29|payload|X-Board-Command/i,
+  );
   expect(raw).not.toContain(first.requestId);
   expect(
     JSON.parse(raw).events.filter((e: { action: string }) => e.action === "sampleCommand"),

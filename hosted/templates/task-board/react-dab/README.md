@@ -12,7 +12,9 @@ npm run setup
 npm run dev
 ```
 
-Open the local URL from Vite. In development the sample client keeps task changes in memory. Reload to reset. UI changes live under `dab/ui/src/components`, `screens` and `theme.css`. The browser workspace applies model changes to `model/app.json` and regenerates the field types, views, command and numbered migrations. Adding a nullable field keeps previous rows. Preserve migration history and the generated files together. Keep the template release and runtime dependencies pinned for managed deployment.
+Open the local URL from Vite. In development the sample client keeps task changes in memory. Reload to reset. UI changes live under `dab/ui/src/components`, `screens` and `theme.css`. The browser workspace applies model changes to `model/app.json` and regenerates the field types, views, command and numbered migrations. Adding a nullable field keeps previous rows. Preserve migration history and the generated files together.
+
+For `decimal` fields the SQL column is `decimal(18,2)`. Pass a string such as `"9007199254740993.01"` or null. The form accepts plain signed values with up to 16 whole digits and 2 fractional digits. The typed command pads shorter fractions. The SQL command rejects numbers, excess precision and noncanonical strings. Read the view as text and use the underlying column for numeric calculations in SQL. An older app can omit the new field on update to preserve its value. Keep the template release and runtime dependencies pinned for managed deployment.
 
 ## Run the board with a disposable SQL database
 

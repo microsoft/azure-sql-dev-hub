@@ -67,21 +67,37 @@ export async function compareCommands(
     renewal: "2028-02-29",
     approved: false,
     score: 0,
+    estimate: "9999999999999999.99",
   };
-  const create = command(initial);
+  const create = command(initial, false, schema);
   await compare(create, "applied");
   await compare({ ...create, requestId: create.requestId.toUpperCase() }, "applied");
   await compare({ ...create, payload: create.payload + " " }, "request_id_conflict");
   await compare({ ...create, payload: "{}" }, "invalid_request");
   const created = (await current())!;
   assert.equal(created.id, nextId);
-  const update = command({ ...created, title: "Review", approved: true, score: -2147483648 });
+  assert.equal(created.estimate, "9999999999999999.99");
+  const match = await fetch(
+    origin + "/api/tasks?$filter=estimate%20eq%20'9999999999999999.99'&$select=id,estimate",
+    { headers: principal },
+  );
+  assert.equal(match.status, 200);
+  assert.deepEqual((await match.json()).value, [{ id: nextId, estimate: created.estimate }]);
+  const update = command(
+    { ...created, title: "Review", approved: true, score: -2147483648, estimate: "-0.1" },
+    false,
+    schema,
+  );
   for (const patch of [
     { status: undefined },
     { priority: undefined },
     { version: 0 },
     { dueDate: "2027-02-29" },
     { score: 2147483648 },
+    { estimate: 1.25 },
+    { estimate: "7.001" },
+    { estimate: "10000000000000000.00" },
+    { estimate: "00.01" },
     { approved: "true" },
     { memberId: 500 },
   ]) {
@@ -103,10 +119,16 @@ export async function compareCommands(
   const kept = (await current())!;
   assert.equal(kept.customerRef, "Référence");
   assert.equal(kept.approved, true);
+  assert.equal(kept.estimate, "-0.10");
   await compare(
-    command({ ...kept, customerRef: null, renewal: null, approved: null, score: null }),
+    command(
+      { ...kept, customerRef: null, renewal: null, approved: null, score: null, estimate: null },
+      false,
+      schema,
+    ),
     "applied",
   );
+  assert.equal((await current())!.estimate, null);
   await compare(command(kept, true), "version_conflict");
   const remove = command((await current())!, true);
   await compare(remove, "applied");
@@ -127,6 +149,7 @@ export async function compareCommands(
       memberId: "",
       dueDate: "",
       score: "0",
+      estimate: "9007199254740993.01",
       renewal: "2028-02-29",
       approved: "false",
       customerRef: "Réf. 5",

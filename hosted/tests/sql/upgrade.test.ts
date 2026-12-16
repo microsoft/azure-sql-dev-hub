@@ -35,10 +35,11 @@ test(
         { id: "renewal", label: "Renewal date", kind: "date", card: true },
         { id: "approved", label: "Approved", kind: "boolean", card: true },
         { id: "score", label: "Score", kind: "integer", card: true },
+        { id: "estimate", label: "Estimate", kind: "decimal", card: true },
       ];
       const model = fields.reduce((m, field) => apply(m, { op: "addField", field }), getModel(starter()));
       const added = { ...base, ...generate(model) };
-      assert.equal(await migrate(db, owner, added), 4);
+      assert.equal(await migrate(db, owner, added), 5);
       assert.equal(await migrate(db, owner, added), 0);
       await assert.rejects(migrate(db, owner, base), /missing/);
       await assert.rejects(grantRuntime(db, randomUUID(), base["db/grants.sql"]), /mismatch/);
@@ -51,14 +52,20 @@ test(
         const columns = tableColumns(table, model);
         const actual = await db.request().input("table", tables[table]).query(`
           SELECT COLUMN_NAME AS [name], DATA_TYPE AS [type],
-                 CHARACTER_MAXIMUM_LENGTH AS [size], IS_NULLABLE AS [nullable]
+                 CHARACTER_MAXIMUM_LENGTH AS [size], IS_NULLABLE AS [nullable],
+                 NUMERIC_PRECISION AS [precision], NUMERIC_SCALE AS [scale]
             FROM INFORMATION_SCHEMA.COLUMNS
            WHERE TABLE_SCHEMA='dbo' AND TABLE_NAME=@table
         ORDER BY ORDINAL_POSITION`);
         assert.deepEqual(
           actual.recordset.map((row) => [
             row.name,
-            row.type + (row.size === null ? "" : "(" + row.size + ")"),
+            row.type +
+              (row.type === "decimal"
+                ? "(" + row.precision + "," + row.scale + ")"
+                : row.size === null
+                  ? ""
+                  : "(" + row.size + ")"),
             row.nullable,
           ]),
           columns.map(([key, type, empty]) => [key, type.split(" ")[0], empty.toUpperCase()]),
@@ -85,7 +92,13 @@ test(
         ],
       );
       for (const f of fields) assert.equal(first[f.id], null);
-      const changes = { customerRef: "Café 🌲", renewal: "2027-03-31", approved: true, score: 12 };
+      const changes = {
+        customerRef: "Café 🌲",
+        renewal: "2027-03-31",
+        approved: true,
+        score: 12,
+        estimate: "-9999999999999999.99",
+      };
       const write = async (patch: Record<string, unknown>) =>
         (
           await asCaller(db)
@@ -97,6 +110,24 @@ test(
       for (const patch of [
         { renewal: "2027-02-29" },
         { score: 12.5 },
+        ...[
+          1.23,
+          "1",
+          "0.0",
+          "-0.00",
+          "1.230",
+          "1.234",
+          "0.001",
+          " 0.01",
+          "0.01 ",
+          "0.01\n",
+          "1e2",
+          "1,23",
+          "00.12",
+          "+0.12",
+          "10000000000000000.00",
+          "0".repeat(4500),
+        ].map((estimate) => ({ estimate })),
         { approved: "true" },
         { customerRef: "x".repeat(81) },
       ]) {
@@ -122,7 +153,7 @@ test(
         (await db.request().query("SELECT COUNT(*) n FROM dbo.Tasks WHERE equipment IS NULL")).recordset[0].n,
         30,
       );
-      // A PR and a concurrent browser edit both propose migration 0007.
+      // A PR and a concurrent browser edit both propose migration 0008.
       // Publish the PR first, then the explicitly combined draft. The new
       // local migration must follow the deployed column and preserve its data.
       const proposed = localExample(source, loans, "reference");
@@ -136,9 +167,9 @@ test(
       assert.equal(await migrate(db, owner, proposed), 1);
       await db.request().query("UPDATE dbo.Tasks SET reference=N'Reviewed' WHERE id=1");
       const all = await combine(source, loans, draft, proposed, { [modelPath]: "combined" });
-      assert.equal(all["db/migrations/0007_reference.sql"], proposed["db/migrations/0007_reference.sql"]);
-      assert.match(all["db/migrations/0008_inventoryTag.sql"], /ADD \[inventoryTag\]/);
-      assert.equal(all["db/migrations/0007_inventoryTag.sql"], undefined);
+      assert.equal(all["db/migrations/0008_reference.sql"], proposed["db/migrations/0008_reference.sql"]);
+      assert.match(all["db/migrations/0009_inventoryTag.sql"], /ADD \[inventoryTag\]/);
+      assert.equal(all["db/migrations/0008_inventoryTag.sql"], undefined);
       assert.equal(await migrate(db, owner, all), 1);
       assert.equal(await migrate(db, owner, all), 0);
       const preserved = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1"))

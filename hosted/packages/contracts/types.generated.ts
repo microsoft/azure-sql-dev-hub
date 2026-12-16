@@ -54,7 +54,7 @@ export interface AppModel {
   fields: {
     id: string;
     label: string;
-    kind: "shortText" | "date" | "integer" | "boolean";
+    kind: "shortText" | "date" | "integer" | "decimal" | "boolean";
     card: boolean;
   }[];
   showMember: boolean;
@@ -122,7 +122,7 @@ export type ModelOp =
       field: {
         id: string;
         label: string;
-        kind: "shortText" | "date" | "integer" | "boolean";
+        kind: "shortText" | "date" | "integer" | "decimal" | "boolean";
         card: boolean;
       };
     }

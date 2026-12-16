@@ -7,7 +7,7 @@ export type Priority = keyof typeof priorities;
 export type Field = {
   id: string;
   label: string;
-  kind: "shortText" | "date" | "integer" | "boolean";
+  kind: "shortText" | "date" | "integer" | "decimal" | "boolean";
   card: boolean;
 };
 export const fields: readonly Field[] = model.fields;
@@ -100,6 +100,24 @@ export function emptyTask(projectId: number, schema: readonly Field[] = fields) 
   ) as Task;
 }
 
+// Keep decimal(18,2) as text at every JavaScript boundary. The form
+// accepts whole units or tenths and pads to the exact SQL wire format.
+export function decimalText(value: unknown): string | undefined {
+  if (typeof value !== "string" || !/^-?(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/.test(value)) return;
+  const [units, fraction = ""] = value.split(".");
+  const amount = units + "." + fraction.padEnd(2, "0");
+  return amount === "-0.00" ? "0.00" : amount;
+}
+
+export function decimalHint(value: unknown) {
+  const text = String(value);
+  if (/^-?\d{17}/.test(text)) return "Use at most 16 digits before the point.";
+  if (/^-?\d+\.\d{3}/.test(text)) return "Use at most 2 decimal places. Extra digits cannot be saved.";
+  if (/^-?0\d/.test(text)) return "Remove leading zeros, for example 1.50.";
+  if (/^-?\./.test(text)) return "Enter a zero before the point, for example 0.50.";
+  return "Use digits and a period, for example -12.50.";
+}
+
 export function validField(kind: Field["kind"], value: Value) {
   if (value === null) return true;
   switch (kind) {
@@ -111,6 +129,8 @@ export function validField(kind: Field["kind"], value: Value) {
       return (
         typeof value === "number" && Number.isInteger(value) && value >= -2147483648 && value <= 2147483647
       );
+    case "decimal":
+      return decimalText(value) !== undefined;
     case "boolean":
       return typeof value === "boolean";
   }
@@ -134,11 +154,29 @@ export function validTask(task: Task, board: Board, schema: readonly Field[] = f
   );
 }
 
-export function command(task: Task, remove = false): Command {
+export function validStoredTask(task: Task, board: Board, schema: readonly Field[] = fields) {
+  return (
+    validTask(task, board, schema) &&
+    schema.every(
+      ({ id, kind }) => kind !== "decimal" || task[id] === null || task[id] === decimalText(task[id]),
+    )
+  );
+}
+
+export function command(task: Task, remove = false, schema: readonly Field[] = fields): Command {
   const { id, version, ...values } = task;
+  const payload: Record<string, Value> = remove ? { id, version } : id ? { ...task } : values;
+  if (!remove) {
+    for (const field of schema) {
+      if (field.kind !== "decimal" || task[field.id] == null) continue;
+      const amount = decimalText(task[field.id]);
+      if (amount === undefined) throw Error(decimalHint(task[field.id]));
+      payload[field.id] = amount;
+    }
+  }
   return {
     requestId: crypto.randomUUID(),
     action: remove ? "delete" : id ? "update" : "create",
-    payload: JSON.stringify(remove ? { id, version } : id ? task : values),
+    payload: JSON.stringify(payload),
   };
 }

@@ -147,6 +147,11 @@ export function ReadBuilder({
                   </select>
                 </label>
               </div>
+              {active?.kind === "decimal" && (
+                <p className="hint">
+                  Filter exact decimal text with two places, such as '12.50'. New fields start empty.
+                </p>
+              )}
               <div className="read-pair">
                 <label>
                   Order by

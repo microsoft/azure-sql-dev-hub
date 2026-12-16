@@ -1,5 +1,6 @@
 import {
   command,
+  decimalText,
   emptyTask,
   validTask,
   validField,
@@ -47,6 +48,7 @@ export function startEditing(row: Task): Input {
 
 export function fieldValue(kind: Field["kind"], text: string): Value | undefined {
   if (text === "") return null;
+  if (kind === "decimal") return decimalText(text);
   let value: Value = text;
   if (kind === "integer") {
     if (!/^-?\d{1,10}$/.test(text)) return undefined;
@@ -89,13 +91,13 @@ export function prepare(
     task.dueDate = values.dueDate || null;
     if (!validTask(task, board, schema)) return;
   }
-  const input = command(task, remove);
+  const input = command(task, remove, schema);
   const steps: Step[] = [{ label: "Your request", input }];
   if (scenario === "replay") steps.push({ label: "Identical retry", input: { ...input } });
   if (scenario === "stale")
     steps.unshift({
       label: "Another edit arrives first",
-      input: command({ ...original, title: "Changed by another editor" }),
+      input: command({ ...original, title: "Changed by another editor" }, false, schema),
     });
   if (scenario === "reuse") {
     const changed: Task = remove
@@ -103,7 +105,7 @@ export function prepare(
       : { ...task, priority: task.priority === "high" ? "normal" : "high" };
     steps.push({
       label: "Changed request with the same ID",
-      input: { ...command(changed, remove), requestId: input.requestId },
+      input: { ...command(changed, remove, schema), requestId: input.requestId },
     });
   }
   if (scenario === "invalid") {

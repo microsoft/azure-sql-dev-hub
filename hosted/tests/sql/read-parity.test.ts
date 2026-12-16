@@ -15,6 +15,7 @@ const fields: Field[] = [
   { id: "renewal", label: "Renewal", kind: "date", card: true },
   { id: "score", label: "Score", kind: "integer", card: true },
   { id: "approved", label: "Approved", kind: "boolean", card: true },
+  { id: "estimate", label: "Estimate", kind: "decimal", card: true },
 ];
 const base = starter();
 const model = { ...getModel(base), fields };
@@ -25,7 +26,7 @@ test(
   { timeout: 240000 },
   async () => {
     await withLocalSql(async (db, login) => {
-      assert.equal(await migrate(db, owner, files), 5);
+      assert.equal(await migrate(db, owner, files), 6);
       await db.request().batch(files["db/grants.sql"]);
       await withDab(login, join(template, ".artifacts/dab"), async (origin, headers) => {
         assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
@@ -79,6 +80,8 @@ test(
           "$filter=approved eq null&$select=id,approved&$first=5",
           "$filter=approved eq false",
           "$filter=score eq -1",
+          "$filter=estimate eq null&$select=estimate,id&$first=7",
+          "$filter=estimate eq '-9999999999999999.99'&$select=estimate",
           "$filter=title eq 'Sketch the launch page   '",
           "$select=id,customerRef,renewal&$first=3",
           "$select=dueDate&$first=010",

@@ -243,7 +243,11 @@ export function Data({ initial, inspect }: { initial: Table; inspect?: string })
             </div>
             <label>
               Type
-              <select value={kind} onChange={(e) => setKind(e.target.value as Field["kind"])}>
+              <select
+                value={kind}
+                aria-describedby={kind === "decimal" ? "decimal-help" : undefined}
+                onChange={(e) => setKind(e.target.value as Field["kind"])}
+              >
                 {Object.entries(fieldKinds).map(([key, type]) => (
                   <option key={key} value={key}>
                     {type.label}
@@ -251,6 +255,12 @@ export function Data({ initial, inspect }: { initial: Table; inspect?: string })
                 ))}
               </select>
             </label>
+            {kind === "decimal" && (
+              <p id="decimal-help" className="hint">
+                SQL stores <code>decimal(18,2)</code>. Enter up to 16 digits before the point and 2 after it.
+                The API sends a string like <code>"12.50"</code> to preserve every digit.
+              </p>
+            )}
             <label className="check">
               <input type="checkbox" checked disabled readOnly />
               Allow empty values

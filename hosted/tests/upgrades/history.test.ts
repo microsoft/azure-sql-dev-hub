@@ -18,6 +18,20 @@ import { withTaskDocuments } from "../../packages/github/source.ts";
 const base = starter();
 const prior = Object.keys(previousStarters);
 
+test("reject a newer field type paired with an older runtime while allowing it after upgrade", async () => {
+  const { saved } = await historyFixture(prior[0]);
+  const previous = getModel(saved.files);
+  const propose = {
+    ...previous,
+    fields: [...previous.fields, { id: "estimate", label: "Estimate", kind: "decimal" as const, card: true }],
+  };
+  const mixed = compile(saved.files, propose);
+  await assert.rejects(validateSaved(base, mixed), /integrity/);
+  const updated = compile(currentDraft(base, saved.files), propose);
+  await validateSaved(base, updated, saved.files);
+  assert.equal(updated["db/migrations/0002_campaign.sql"], saved.files["db/migrations/0002_campaign.sql"]);
+});
+
 test("inspect and repair an older board with a newly flagged value without weakening the release checks", async () => {
   const { connection, world, saved } = await historyFixture(prior[0]);
   const repo = world.repos[0];

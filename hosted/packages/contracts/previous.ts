@@ -1,7 +1,9 @@
 // These reviewed revisions support reading old projects and identifying
 // prior Azure runs for recovery. Never dispatch their workflows. The pin
 // audit checks both values against each historical tree without running it.
-export const previousStarters: Readonly<Record<string, { source: string; workflow: string }>> = {
+export const previousStarters: Readonly<
+  Record<string, { source: string; workflow: string; supportsDecimal?: true }>
+> = {
   "27ad578acbe51bd3ee826e5aa3a3d35440d550e5": {
     source: "sha256:9caa1ad0cca662ef75a2a88c5c0c9d1628f91ac90f136b39f1da57ceab966287",
     workflow: "28e5e2b9065ebe01669111f6fe65a495c420849a",
@@ -37,5 +39,9 @@ export const previousStarters: Readonly<Record<string, { source: string; workflo
   "71124bc19de8f4ec5350c9d77da72b36702d495d": {
     source: "sha256:b90698a22b218f609548782a4613cae1f9244748821583d75d0ffe51175824c4",
     workflow: "d30f82579dfe13c24767ae86f444a970ccf28cc8",
+  },
+  bee7526e78053233c7a6571dc3ba5aa33f2e9a4a: {
+    source: "sha256:e58be61baa58592753a142e458d16789e26cff604e0f1b8eafb29fefdeef5d7e",
+    workflow: "4646749b21a527108fa07e3c382d2cc45e7a9411",
   },
 };

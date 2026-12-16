@@ -211,6 +211,11 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       assert.equal(await tag.inputValue(), "");
       await reference.fill("Field from PR");
       await tag.fill("Field from browser");
+      const estimate = page.getByLabel("Estimate", { exact: true });
+      assert.equal(await estimate.inputValue(), "");
+      await estimate.fill("9007199254740993.019");
+      assert.equal(await button("Save task").isEnabled(), false);
+      await estimate.fill("9007199254740993.01");
       await button("Save task").click();
       await page.getByText("Task saved.", { exact: true }).waitFor();
       await page.reload();
@@ -218,6 +223,7 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       await button("Edit task for " + item).click();
       assert.equal(await reference.inputValue(), "Field from PR");
       assert.equal(await tag.inputValue(), "Field from browser");
+      assert.equal(await estimate.inputValue(), "9007199254740993.01");
       assert.equal(await page.getByLabel("Equipment", { exact: true }).inputValue(), item);
       await button("Delete").click();
       await button("Confirm delete").click();

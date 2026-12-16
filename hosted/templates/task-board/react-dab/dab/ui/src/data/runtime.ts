@@ -1,6 +1,6 @@
 import {
   emptyTask,
-  validTask,
+  validStoredTask,
   type Board,
   type Client,
   type Command,
@@ -152,7 +152,7 @@ export function deployed(http: typeof fetch = fetch, sleep = wait, now = () => p
         const board: Board = { projects, members, tasks: [] };
         for (const row of rows) {
           const task = Object.fromEntries(known.map((key) => [key, row[key]])) as Task;
-          if (!positive(task.version) || !validTask(task, board)) throw new BoardError("read");
+          if (!positive(task.version) || !validStoredTask(task, board)) throw new BoardError("read");
           board.tasks.push(task);
         }
         return board;
