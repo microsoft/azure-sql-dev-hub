@@ -9,7 +9,7 @@ import type { Files } from "../../packages/contracts/index.ts";
 import { contents } from "../../packages/rehearsal/github.ts";
 import { snapshotDigest } from "../../packages/github/source.ts";
 import { starter } from "../../scripts/starter.ts";
-import { temp } from "../temp.ts";
+import { checkoutEnvironment, temp } from "../temp.ts";
 import type { Launch } from "./run.ts";
 
 export function compareFiles(actual: Files, expected: Files) {
@@ -36,17 +36,8 @@ async function cleanCheckout(t: TestContext, files: Files, digest: string) {
   assert.ok(npm, "Use npm run test:delivery.");
   const dir = temp(),
     cwd = dir.root;
-  const env: NodeJS.ProcessEnv = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) =>
-      /^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|SYSTEMDRIVE|USERPROFILE|HOME|LOCALAPPDATA|APPDATA|TEMP|TMP|TMPDIR|LANG|LC_[A-Z_]+|DOTNET_ROOT|DOTNET_ROOT_X64|PROGRAMDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|PROGRAMW6432|PROCESSOR_ARCHITECTURE|NUMBER_OF_PROCESSORS|NUGET_PACKAGES|NUGET_HTTP_CACHE_PATH|HOMEDRIVE|HOMEPATH|BOARD_CONTAINER_ENGINE|XDG_RUNTIME_DIR)$/i.test(
-        key,
-      ),
-    ),
-  );
+  const env = checkoutEnvironment(cwd);
   Object.assign(env, {
-    GIT_TERMINAL_PROMPT: "0",
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: join(cwd, ".git", "test-config"),
     SNAPSHOT_DIGEST: digest,
     DOTNET_CLI_TELEMETRY_OPTOUT: "1",
     npm_config_audit: "false",

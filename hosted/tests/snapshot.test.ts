@@ -1,30 +1,48 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { checkoutEnvironment, temp } from "./temp.ts";
 import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { starter } from "../scripts/starter.ts";
 import { blobId, fullTree, snapshotDigest, validateSource } from "../packages/github/source.ts";
 
 const base = starter();
+test("checkout commands ignore inherited Git directories, index and config", () => {
+  const env = checkoutEnvironment("fixture", {
+    GIT_DIR: "outside",
+    Git_Work_Tree: "outside",
+    GIT_INDEX_FILE: "outside",
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_GLOBAL: "outside",
+    GIT_OBJECT_DIRECTORY: "outside",
+    PATH: "tools",
+  });
+  assert.deepEqual(env, {
+    PATH: "tools",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: join("fixture", ".git", "test-config"),
+  });
+});
 test("reviewed workspace snapshot matches the independent CI checkout byte for byte", async (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), "board-tree-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
+  const { root: cwd, dispose } = temp();
+  t.after(dispose);
+  const env = checkoutEnvironment(cwd);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
   const files = { ...base, "dab/ui/src/components/Badge.tsx": "export const label = 'mañana 🌱';\n" };
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), content);
   }
-  git("init", "--quiet");
+  git("init", "--quiet", "--template=", "--object-format=sha1");
   git("add", "--all");
   const hash = await validateSource(base, files);
   const verify = () =>
     execFileSync(process.execPath, ["scripts/snapshot.ts"], {
       cwd,
       encoding: "utf8",
-      env: { ...process.env, SNAPSHOT_DIGEST: hash },
+      env: { ...env, SNAPSHOT_DIGEST: hash },
       stdio: "pipe",
     }).trim();
   assert.equal(verify(), hash);
