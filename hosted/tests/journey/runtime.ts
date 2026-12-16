@@ -7,12 +7,12 @@ import type { Files } from "../../packages/contracts/index.ts";
 import { owner, withLocalSql } from "../../templates/task-board/react-dab/scripts/local-sql.ts";
 import { withDab } from "../../templates/task-board/react-dab/scripts/local-dab.ts";
 import { migrate } from "../../templates/task-board/react-dab/scripts/migrate.ts";
-import { pages } from "../sql/pages.ts";
+import { pages, type Probe } from "../sql/pages.ts";
 import { temp } from "../temp.ts";
 
 // Call only after comparing every path and byte with the reviewed fixture.
 // Use a fresh directory outside the checkout to avoid workspace dependencies.
-function build(root: string, runtime: Files, sha: string) {
+export function build(root: string, runtime: Files, sha: string) {
   assert.match(sha, /^[0-9a-f]{40}$/);
   for (const [name, content] of Object.entries(runtime)) {
     const path = join(root, name);
@@ -41,6 +41,18 @@ function build(root: string, runtime: Files, sha: string) {
   return { dist: join(cwd, "dist"), output };
 }
 
+export async function verifyRelease(app: Probe, origin: string, sha: string, business: string) {
+  const { verify } = app;
+  await verify.goto(origin + "/verify/");
+  await expect(verify.getByText(business, { exact: true })).toBeVisible();
+  await expect(verify.locator(".eyebrow code")).toHaveText(sha);
+  assert.equal(app.reads + app.writes, 0);
+  await verify.getByRole("button", { name: "Run the check" }).click();
+  await expect(verify.getByText(/Confirmed in the app/)).toBeVisible();
+  await expect(verify.getByText("Passed", { exact: true })).toHaveCount(4);
+  assert.equal(app.writes, 2);
+}
+
 export async function exercise(
   browser: Browser,
   runtime: Files,
@@ -61,7 +73,7 @@ export async function exercise(
       });
       await withDab(login, output, async (origin, headers) => {
         const app = await pages(browser, dist, origin, headers());
-        const { board, verify } = app;
+        const { board } = app;
         const item = "Field recorder";
         const button = (name: string) => board.getByRole("button", { name, exact: true });
         const savedLoans = async () =>
@@ -76,15 +88,8 @@ export async function exercise(
           Number((await db.request().query("SELECT COUNT(*) AS n FROM dbo.Tasks")).recordset[0].n);
         try {
           await test.step("Check the release ID in the app and run the signed-in owner check on local DAB", async () => {
-            await verify.goto(origin + "/verify/");
-            await expect(verify.getByText(business, { exact: true })).toBeVisible();
-            await expect(verify.locator(".eyebrow code")).toHaveText(sha);
-            assert.equal(app.reads + app.writes, 0);
             assert.equal(await rows(), 30);
-            await verify.getByRole("button", { name: "Run the check" }).click();
-            await expect(verify.getByText(/Confirmed in the app/)).toBeVisible();
-            await expect(verify.getByText("Passed", { exact: true })).toHaveCount(4);
-            assert.equal(app.writes, 2);
+            await verifyRelease(app, origin, sha, business);
             assert.equal(await rows(), 30);
           });
           await test.step("Check out through the published UI, read SQL directly and reload", async () => {

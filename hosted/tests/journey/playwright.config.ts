@@ -5,7 +5,7 @@ const { workspace: baseURL } = testHosts();
 export default defineConfig({
   testDir: ".",
   outputDir: "../../test-results/journey",
-  testMatch: "**/release.spec.ts",
+  testMatch: ["**/release.spec.ts", "**/changes.spec.ts"],
   workers: 1,
   timeout: 600000,
   expect: { timeout: 20000 },

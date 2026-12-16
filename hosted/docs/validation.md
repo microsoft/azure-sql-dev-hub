@@ -63,18 +63,21 @@ node scripts/validate.ts --accept-sql-container-terms
 
 ### Follow the browser release into SQL
 
-Selecting both `browser` and `--accept-sql-container-terms` adds **Browser release to SQL** after the ordinary SQL tests. For a focused rerun use the commands below after installing all prerequisites and reviewing the same SQL terms. The focused test starts its own disposable container with the terms accepted. Leave ports 4173 and 4174 available or use servers from the same build.
+Selecting both `browser` and `--accept-sql-container-terms` adds **Browser release to SQL** after the ordinary SQL tests. For a focused rerun, use the commands below after installing all prerequisites and reviewing the same SQL terms. Each test starts a separate disposable container with the terms accepted. Use the [configured port pair](#use-separate-ports-in-a-second-checkout) or leave ports 4173 and 4174 available.
 
 ```sh
 npm run build
 npm run test:browser -- --config tests/journey/playwright.config.ts
 ```
 
-In Chromium the test simulates an Equipment loans request, an independent name change, pull request regeneration, review, merge, verification and approval. It downloads the saved revision with a simulation receipt. It checks the receipt, full source digest and Builder archive digest against the in-browser simulation. It also compares every runtime path and byte with the example from this checkout before executing anything from the archive.
+Both Chromium journeys use simulated GitHub and Azure operations. Each downloads the saved revision with a simulation receipt, checks its full source digest and matches the Builder archive to the approved digest. Before running anything from a ZIP, the tests compare every runtime path and byte with an example generated independently from this checkout. They install each verified payload in a fresh directory, build the UI with its reviewed commit ID and package the .NET host. The apps use the production client, a real disposable SQL Server and local DAB. Only synthetic identity headers reach the loopback server.
 
-The test installs the actual runtime archive in a fresh directory, builds the UI with the reviewed commit ID and packages the .NET host. It applies regenerated migrations twice, confirms the app check, creates a loan through DAB, checks the row directly in SQL, reloads, returns the loan, verifies the version and deletes the row. Only synthetic headers reach the loopback server. The UI uses the production client. No remote authorization, uploaded ZIP, managed identity, network policy, Builder environment or billable resource is verified by this test.
+- **Agent review** (`release.spec.ts`) combines an equipment loans request with an independent name change. It exercises pull request regeneration, review, merge, verification and approval. It applies regenerated migrations twice, runs the app check, creates a loan through DAB, checks the row directly in SQL, reloads, returns the loan, verifies the version and deletes the row.
+- **Update and restore** (`changes.spec.ts`) exports two saved revisions. The first adds a text field. A local sample edit must stay out of both downloads and SQL. The second changes the theme and adds a date. The simulated restore must select the first app version and payload while retaining the second commit and schema. Run both app builds in order against the same database. Save a Unicode value in the first app, apply one new migration and store a leap day in the second. Restart the original UI and DAB package without touching migrations or grants. Edit the same task through that older app. Read SQL directly and reopen the newer app to check both changes and the unchanged migration history.
 
-After SQL verification the test prints `SQLAPP_AGENT_FIXTURE` with the path to the extracted synthetic project. The brief and request record are part of its source digest. The separate receipt stays outside that digest. Set this variable in the MSSQL extension checkout and run its **SQL app browser project** tests to compare the same files in Restricted Mode. Keep the test output intact until the extension finishes. Use the extension guide in `docs/sql-app-browser-project.md` for commands.
+To isolate one journey append its path to the Playwright command, for example `tests/journey/changes.spec.ts`. Neither journey verifies remote authorization, a provider upload, managed identity, network policy, Builder retention or billing.
+
+After SQL verification the agent test prints `SQLAPP_AGENT_FIXTURE` with the path to the extracted synthetic project. The brief and request record are part of its source digest. The separate receipt stays outside that digest. Set this variable in the MSSQL extension checkout and run its **SQL app browser project** tests to compare the same files in Restricted Mode. Keep the test output intact until the extension finishes. Use the extension guide in `docs/sql-app-browser-project.md` for commands.
 
 ## Measure idle time and the first request
 
