@@ -49,12 +49,23 @@ The browser checks before launch and sensitive actions. A read failure, redirect
 - `previewBackup` reports a discarded invalid copy, a retry without the spare copy under storage pressure, or unavailable cleanup. `previewRepair` records an accepted source restoration. Check the next `render` for the outcome. Both actions omit paths, errors, code and draft IDs. A preview confirms only that the sample mounted.
 - `zipReview` reports a local archive check. `draftRestored` counts only the separate draft write. Neither event carries a file name, path, contents, receipt or draft ID. On a failed write, preserve the ZIP, check browser storage and try again.
 - `saveReview`, `saved`, `taskCommitted`, `taskHandoff`, `taskSubmitted`, `prReviewed` and `prMerged` separate the visible choices and confirmed outcomes. A handoff records preparation only. A merged proposal is counted when imported.
+- `prReviewed` also measures the final visible review interval in this tab. It starts once the exact revision can be tried, pauses while the document is hidden, and ends at the owner’s click. A new inspection starts over. It includes idle time on the page and sample preview setup. It excludes the final remote confirmation, prior attempts, hidden time and review on other sites. Use it as a rough timing, never as a measure of effort or attention.
+- `workflowSteps` measures an on-demand Actions read. A successful read can include a failed or incomplete job. The event carries no job or step details, durations from GitHub, identifiers, links or logs.
 - `prSearch` and `prActivity` measure on-demand reads. A successful read can return no matches, no runs or partial visibility. It conveys no approval or deployment result. Diagnostics omit the search text, pull request, commit, users, review decisions and links.
 - `taskJob`, `verificationJob` and `deploymentJob` measure submission to an observed terminal result. They include time away from the page and polling delay. Missing timing on a recovered record appears as zero. `checksPassed` is separate from a successful status refresh.
 - `azureReview`, `deployApproved` and `activeRelease` distinguish plan display, owner approval and confirmed activation after removal of temporary access. `sql` with result `manual` records a human report. It cannot prove the row contents or grant access. `resourceRemoved` and `environmentClosed` follow inventory confirmation.
 - `exampleReview` records whether the workspace could prepare and validate a built-in change. `exampleApplied` records a local edit after the preview loads. These events omit the selected example, file paths, sample values and task text. Neither proves that SQL ran.
 - `reviewEvent` counts a calendar download request. It carries no date or project reference. Only the owner can import the file or choose an alert.
 - Treat `fail`, `cancel`, `blocked` and `conflict` independently. Keep `simulated` separate. A successful refresh, disconnection or stop-tracking request says nothing about the underlying cloud job.
+
+## Understand release time
+
+For an authorized deployment, open its private Actions job summary. The deployment tool reports `approval`, `resources`, `authentication`, `database`, `build`, `probe` and `receipt` separately in milliseconds. It also prints one `SQL app timing` JSON line per completed or failed phase. Those lines contain only a fixed phase, result and elapsed time. Only a private workflow has these measurements. The browser never fetches the logs.
+
+- `approval` covers the deployment tool’s rechecks after temporary access is available. Time waiting for a reviewer, setup and runner scheduling occur earlier.
+- `build` includes configuration, transfer or rollback, activation, access rechecks and Builder status polling. `probe` includes anonymous denial and the final resource observations. `receipt` covers returning the result to Actions. The separate repository record job and owner cleanup happen later.
+- A forced stop or early failure can leave no timings. A phase marked successful does not establish a live deployment. Compare the private ledger, owner access and current Azure inventory.
+- A local rehearsal measures the corresponding operations on synthetic providers under `review`, `resources`, `access`, `sql`, `activate`, `probe` and `receipt`. It excludes the intentional display pause between steps. A resumed operation can skip completed work. Keep these timings separate from live evidence.
 
 ## Help someone recover an edit
 

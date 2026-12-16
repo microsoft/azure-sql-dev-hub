@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { readFileSync } from "node:fs";
 import { downloadBoard } from "./desktop.ts";
 import { parse, sha256 } from "../../packages/contracts/index.ts";
 
@@ -82,6 +83,15 @@ test("guided Due soon handoff, isolated review, three-way merge and fresh verifi
   await btn(page, "Simulate verification").click();
   await expect(btn(page, "Continue to Azure")).toBeVisible();
   await btn(page, "Back to workspace").click();
+  await page.locator("footer").getByRole("button", { name: "Diagnostics", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await btn(page, "Download diagnostics").click();
+  const output = readFileSync(await (await download).path(), "utf8");
+  expect(output).not.toMatch(/While waiting|Due soon|demo-owner|rq_|[a-f0-9]{40}/);
+  const reviews = JSON.parse(output).events.filter((e: { action: string }) => e.action === "prReviewed");
+  expect(reviews).toHaveLength(1);
+  expect(reviews[0].result).toBe("simulated");
+  expect(reviews[0].durationMs).toBeGreaterThan(0);
   await page.goto("/");
   await expect(original(page).getByRole("button", { name: "Due soon" })).toBeVisible();
   await expect(original(page).getByRole("heading", { name: "While waiting" })).toBeVisible();

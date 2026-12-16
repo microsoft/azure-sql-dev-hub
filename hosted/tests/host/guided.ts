@@ -153,6 +153,15 @@ export async function guidedReview(
   await expect(dialog).toContainText("Run 1001");
   await button("Refresh checks").click();
   await expect(dialog).toContainText("Actions · Checks passed");
+  await button("Inspect workflow steps").click();
+  const steps = dialog.getByRole("region", { name: "Workflow steps" });
+  await expect(steps.locator("li")).toHaveCount(4);
+  await expect(steps).toContainText("Verification · Succeeded");
+  await expect(steps.getByRole("link", { name: "Open job" })).toHaveAttribute(
+    "href",
+    /^https:\/\/github\.com\/demo-owner\/[a-z0-9-]+\/actions\/runs\/1001\/job\/10010$/,
+  );
+  await button("Hide steps").click();
   assert.equal(repo.runs[0].head_sha, merged);
   assert.notEqual(repo.runs[0].head_sha, reviewed.reviewedSha);
   assert.ok(contents(repo)["tests/agent-due-soon.test.ts"]);

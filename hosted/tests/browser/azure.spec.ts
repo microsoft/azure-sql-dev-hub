@@ -145,6 +145,13 @@ test("recover protected approval after reload and download a version receipt wit
   const hash = await dialog(page).locator(".review-digest").innerText();
   await reconnect(page);
   await expect(dialog(page).locator(".review-digest")).toHaveText(hash);
+  await button(page, "Inspect workflow steps").click();
+  const steps = dialog(page).getByRole("region", { name: "Workflow steps" });
+  await expect(steps).toContainText("Review plan · Succeeded");
+  await expect(steps).toContainText("Publish test app · Waiting");
+  await expect(steps.getByRole("link")).toHaveCount(0);
+  await expect(dialog(page).locator(".review-digest")).toHaveText(hash);
+  expect(await proof(page)).toMatchObject({ runs: 2, grants: 2 });
   await approve(page);
   const result = await proof(page);
   expect(result).toMatchObject({
@@ -188,6 +195,14 @@ test("recover protected approval after reload and download a version receipt wit
   expect(data).not.toContain(state.head);
   expect(data).not.toContain("demo-owner");
   const events = JSON.parse(data).events;
+  const samples = events.filter(
+    (e: { action: string; result: string }) =>
+      ["activate", "probe", "receipt"].includes(e.action) && e.result === "simulated",
+  );
+  expect(samples.map((e: { action: string }) => e.action)).toEqual(["activate", "probe", "receipt"]);
+  expect(
+    samples.every((e: { durationMs: number }) => Number.isInteger(e.durationMs) && e.durationMs >= 0),
+  ).toBe(true);
   for (const name of ["deploymentJob", "activeRelease", "reviewEvent"]) {
     const records = events.filter((e: { action: string }) => e.action === name);
     expect(records).toHaveLength(1);

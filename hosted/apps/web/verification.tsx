@@ -8,6 +8,7 @@ import { useWorkspace } from "./workspace.tsx";
 import { type Journal } from "./journal.ts";
 import { available } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
+import { WorkflowSteps } from "./workflow-steps.tsx";
 import { jobResult } from "./diagnostics.ts";
 
 export const labels: Record<Run["result"], string> = {
@@ -118,6 +119,7 @@ export function Verification({ saved, onNext }: { saved: Revision; onNext: () =>
           >
             Refresh checks
           </button>
+          <WorkflowSteps key={check.id + "-" + check.attempt} workflow={check} saved={saved} />
           {check.result === "unconfirmed" && (
             <div className="stack small">
               <p>

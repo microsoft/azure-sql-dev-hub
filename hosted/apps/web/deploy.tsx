@@ -14,6 +14,7 @@ import { Account, ProviderMessage } from "./github.tsx";
 import { AzureAccount } from "./azure-account.tsx";
 import { act, type Command } from "./release-actions.ts";
 import type { Environment } from "./journal.ts";
+import { WorkflowSteps } from "./workflow-steps.tsx";
 import "./deploy.css";
 
 const descriptions = {
@@ -276,6 +277,9 @@ export function Deployment({
                             : "Running"}
             </span>
           </div>
+        )}
+        {workflow && (
+          <WorkflowSteps key={workflow.id + "-" + workflow.attempt} workflow={workflow} saved={saved} />
         )}
         <Progress op={op} />
       </section>

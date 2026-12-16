@@ -7,6 +7,7 @@ import { approve, type Consent } from "../../packages/azure/plan.ts";
 import { checkRole } from "../../packages/azure/access.ts";
 import { begin, openOperation, type Owner } from "../../packages/azure/operation.ts";
 import { recent } from "../../packages/azure/history.ts";
+import { withPhaseTimes } from "../../packages/azure/phase-times.ts";
 import { type Phase } from "../../packages/azure/release.ts";
 import type { Action } from "../../packages/checks/events.ts";
 import { policyFor, type Selection } from "./azure-target.ts";
@@ -126,11 +127,16 @@ export async function act(
       const status = await job.refresh();
       ensure(active(status), "operation");
       await available(config, job.current().plan.mode);
-      await rehearse(context, job.current(), async (phase) => {
-        await job.phase(phase);
-        note(phaseEvents[phase], "simulated");
-        await new Promise((resolve) => setTimeout(resolve, 270));
-      });
+      await withPhaseTimes(
+        (progress) => rehearse(context, job.current(), progress),
+        async (phase) => {
+          await job.phase(phase);
+          await new Promise((resolve) => setTimeout(resolve, 270));
+        },
+        ({ phase, result, durationMs }) => {
+          note(phaseEvents[phase], result === "pass" ? "simulated" : "fail", "none", durationMs);
+        },
+      );
       break;
     }
   }

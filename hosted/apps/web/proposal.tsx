@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { reviewTime } from "./review-time.ts";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { available } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
@@ -61,6 +62,20 @@ export function ProposalView({
     candidate.proposal.headSha === current.headSha &&
     !current.protectedFiles.length &&
     candidate.files;
+  const watch = useRef<ReturnType<typeof reviewTime>>();
+  const reviewable = ready && !current.reviewedSha && !candidate.generated.length ? candidate : undefined;
+  useEffect(() => {
+    if (!reviewable) return;
+    const visible = () => document.visibilityState === "visible";
+    const timer = reviewTime(visible());
+    watch.current = timer;
+    const update = () => timer.setVisible(visible());
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      watch.current = undefined;
+    };
+  }, [reviewable]);
   function clear() {
     setCandidate(undefined);
     setMerged(undefined);
@@ -120,13 +135,14 @@ export function ProposalView({
     );
   }
   async function mark() {
-    if (!candidate || !connection || !reviewed || !works) return;
+    if (!candidate || !connection || !reviewed || !works || !reviewable) return;
+    const duration = watch.current?.read() ?? 0;
     const success = await run("proposal", async (book) => {
       const next = await observe(candidate.proposal.number, () =>
         recordReview(connection, base, saved, op, candidate, candidate.proposal.headSha),
       );
       await book.commit({ proposal: next });
-      if (current?.reviewedSha !== next.reviewedSha) milestone("prReviewed");
+      if (current?.reviewedSha !== next.reviewedSha) milestone("prReviewed", duration);
     });
     if (!success) clear();
   }

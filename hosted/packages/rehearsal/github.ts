@@ -4,6 +4,7 @@ import { agentEndpoint, type MockPull, type MockTask } from "./requests.ts";
 import type { Files } from "../contracts/index.ts";
 import { GitHub, apiVersion } from "../github/api.ts";
 import { blobId, fullTree, snapshotDigest } from "../github/source.ts";
+import { deploySteps } from "../github/job-progress.ts";
 import { checkSteps } from "../github/actions.ts";
 import type { GitHubGrant } from "../github/auth.ts";
 
@@ -305,6 +306,25 @@ export function simulation({
         const run = repo.runs.find((item) => item.id === Number(parts[2]));
         if (!run) return reject();
         if (run.inputs) {
+          if (parts[3] === "attempts" && parts[4] === String(run.run_attempt) && parts[5] === "jobs") {
+            const jobs = (["review", "deploy", "record"] as const)
+              .slice(0, run.conclusion === "success" ? 3 : 2)
+              .map((name, index) => {
+                const status = name === "review" ? "completed" : run.status;
+                const conclusion = name === "review" ? "success" : run.conclusion;
+                return {
+                  id: run.id * 10 + index,
+                  run_id: run.id,
+                  run_attempt: run.run_attempt,
+                  head_sha: run.head_sha,
+                  name: "deliver / " + name,
+                  status,
+                  conclusion,
+                  steps: status === "waiting" ? [] : [{ name: deploySteps[name], status, conclusion }],
+                };
+              });
+            return reply({ total_count: jobs.length, jobs });
+          }
           if (parts[3] === "approvals")
             return reply(
               run.approval
@@ -326,16 +346,25 @@ export function simulation({
           return reply(run);
         }
         if (parts[3] === "attempts" && parts[4] === String(run.run_attempt) && parts[5] === "jobs") {
+          const done = run.conclusion !== null || now() - run.started >= delay;
           return reply({
             total_count: 1,
             jobs: [
               {
                 name: "verify",
+                id: run.id * 10,
+                run_id: run.id,
                 run_attempt: run.run_attempt,
                 head_sha: run.head_sha,
-                status: "completed",
-                conclusion: "success",
-                steps: checkSteps.map((name) => ({ name, status: "completed", conclusion: "success" })),
+                started_at: new Date(run.started).toISOString(),
+                completed_at: done ? new Date(run.started + delay).toISOString() : null,
+                status: done ? "completed" : "in_progress",
+                conclusion: done ? run.conclusion || "success" : null,
+                steps: checkSteps.map((name, i) => ({
+                  name,
+                  status: done ? "completed" : i === 0 ? "in_progress" : "queued",
+                  conclusion: done ? run.conclusion || "success" : null,
+                })),
               },
             ],
           });

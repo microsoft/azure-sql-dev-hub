@@ -210,6 +210,7 @@ test("skips, other failures and identity drift never turn a green workflow into 
       if (!path.includes("/actions/runs/")) return reply;
       const row = await reply.json();
       if (path.endsWith("/jobs")) {
+        if (fault === "run") row.jobs[0].run_id++;
         if (fault === "step") row.jobs[0].steps[2].conclusion = "skipped";
         if (fault === "job") row.jobs[0].conclusion = "skipped";
       } else {
@@ -222,7 +223,7 @@ test("skips, other failures and identity drift never turn a green workflow into 
   });
   const saved = await f.resume();
   const run = await f.start(saved);
-  for (fault of ["step", "job", "failure"])
+  for (fault of ["step", "job", "failure", "run"])
     assert.equal((await refreshRun(f.connection, saved, run)).result, "failed");
   for (fault of ["other", "wrong"])
     await assert.rejects(refreshRun(f.connection, saved, run), isIssue("stale"));

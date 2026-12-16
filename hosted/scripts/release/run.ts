@@ -12,7 +12,9 @@ import {
 } from "../../packages/github/api.ts";
 import { canonical } from "../../packages/contracts/index.ts";
 import { Arm, AzureError, ensure } from "../../packages/azure/arm.ts";
-import { execute, type Phase } from "../../packages/azure/release.ts";
+import { execute } from "../../packages/azure/release.ts";
+import { withPhaseTimes, type PhaseTime } from "../../packages/azure/phase-times.ts";
+import { writeTimes } from "./summary.ts";
 import {
   approvalText,
   approval,
@@ -157,27 +159,36 @@ export async function main(command: string, env: NodeJS.ProcessEnv) {
       grant,
     );
     const arm = new Arm(() => get("arm"), {}, policy.uploadOrigin);
+    const timings: PhaseTime[] = [];
     try {
       await awaitAccess(arm, grant, () => get("arm", true));
-      const result = await execute({
-        arm,
-        grant,
-        review: loaded.review,
-        authorize: check,
-        login: required(env, "RECOVERY_LOGIN"),
-        migrate: migration(
-          () => get("sql"),
-          (seconds) => arm.wait(seconds),
-        ),
-        probe: fetch,
-        progress: async (phase: Phase) => {
-          console.log("::notice title=SQL app::" + phase);
+      await withPhaseTimes(
+        async (progress) => {
+          const result = await execute({
+            arm,
+            grant,
+            review: loaded.review,
+            authorize: check,
+            login: required(env, "RECOVERY_LOGIN"),
+            migrate: migration(
+              () => get("sql"),
+              (seconds) => arm.wait(seconds),
+            ),
+            probe: fetch,
+            progress,
+          });
+          const receipt = Buffer.from(canonical(result), "utf8").toString("base64url");
+          appendFileSync(required(env, "GITHUB_OUTPUT"), "result=" + receipt + "\n");
         },
-      });
-      const receipt = Buffer.from(canonical(result), "utf8").toString("base64url");
-      appendFileSync(required(env, "GITHUB_OUTPUT"), "result=" + receipt + "\n");
+        async (phase) => console.log("::notice title=SQL app::" + phase),
+        (timing) => {
+          timings.push(timing);
+          console.log("SQL app timing " + JSON.stringify(timing));
+        },
+      );
     } finally {
       arm.close();
+      writeTimes(env.GITHUB_STEP_SUMMARY, timings);
     }
   } finally {
     api.disconnect();

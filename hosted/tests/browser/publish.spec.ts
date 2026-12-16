@@ -87,6 +87,13 @@ test("review combined save and check on a phone, then edit and compare with GitH
   await page.getByLabel(/Simulate accepting/).check();
   await button(page, "Save and verify").click();
   await expect(button(page, "Continue to Azure")).toBeEnabled();
+  await button(page, "Inspect workflow steps").click();
+  const steps = dialog(page).getByRole("region", { name: "Workflow steps" });
+  await expect(steps).toContainText("Verification · Succeeded");
+  await expect(steps).toContainText("Package DAB and verify SQL reads, writes and access");
+  await expect(steps.getByRole("listitem")).toHaveCount(4);
+  await button(page, "Refresh steps").click();
+  await expect(steps).toContainText("Simulated steps");
   expect(await dialog(page).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBeTruthy();
   const first = await readState(page);
   await button(page, "Back to workspace").click();

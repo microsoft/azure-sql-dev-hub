@@ -32,6 +32,7 @@ const actions = [
   "saved",
   "checksPassed",
   "verificationJob",
+  "workflowSteps",
   "taskCommitted",
   "taskSubmitted",
   "taskJob",

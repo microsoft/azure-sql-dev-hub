@@ -145,13 +145,14 @@ async function locate(connection: Observer, repo: Repo, run: Run) {
   return identifier(matches[0].id);
 }
 
-async function verifyJob(connection: Observer, route: string, attempt: number, revision: string) {
+async function verifyJob(connection: Observer, route: string, id: string, attempt: number, revision: string) {
   const jobs = await connection.api.get(route + "/attempts/" + attempt + "/jobs?per_page=100");
   const all = list(jobs.jobs);
   requireThat(jobs.total_count === 1 && all.length === 1, "failed");
   const job = all[0];
   requireThat(
-    job.name === "verify" &&
+    identifier(job.run_id) === id &&
+      job.name === "verify" &&
       job.status === "completed" &&
       job.conclusion === "success" &&
       job.head_sha === revision &&
@@ -168,7 +169,7 @@ async function verifyJob(connection: Observer, route: string, attempt: number, r
   }
 }
 
-export async function refreshRun(connection: Observer, revision: Revision, run: Run): Promise<Run> {
+export async function matchedRun(connection: Observer, revision: Revision, run: Run, signal?: AbortSignal) {
   const { repo } = revision;
   requireThat(
     run.repoId === repo.id &&
@@ -180,7 +181,7 @@ export async function refreshRun(connection: Observer, revision: Revision, run: 
   );
   const id = await locate(connection, repo, run);
   const route = repoRoute(repo) + "/actions/runs/" + id;
-  const raw = await connection.api.get(route);
+  const raw = await connection.api.get(route, signal);
   match(raw, repo, run);
   requireThat(
     id === identifier(raw.id) &&
@@ -190,7 +191,12 @@ export async function refreshRun(connection: Observer, revision: Revision, run: 
       raw.run_attempt > 0,
     "stale",
   );
-  const attempt = raw.run_attempt;
+  return { id, route, attempt: raw.run_attempt, raw };
+}
+
+export async function refreshRun(connection: Observer, revision: Revision, run: Run): Promise<Run> {
+  const { repo } = revision;
+  const { id, route, attempt, raw } = await matchedRun(connection, revision, run);
   let result: Run["result"] = "queued";
   if (raw.status === "completed") {
     result =
@@ -198,7 +204,7 @@ export async function refreshRun(connection: Observer, revision: Revision, run: 
     if (result === "passed") {
       if (run.kind === "verify") {
         try {
-          await verifyJob(connection, route, attempt, run.revision);
+          await verifyJob(connection, route, id, attempt, run.revision);
         } catch (error) {
           if (error instanceof GitHubError && error.issue === "failed") result = "failed";
           else throw error;
