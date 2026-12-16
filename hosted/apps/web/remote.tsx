@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AzureError } from "../../packages/azure/arm.ts";
 import { azureCause, azureFailure, useAzure } from "./azure-session.ts";
+import { PullStateError } from "../../packages/agent-handoff/proposal.ts";
 import { currentRequest, initialOperation, type Brief } from "../../packages/agent-handoff/request.ts";
 import { available, ControlError } from "../../packages/checks/controls.ts";
 import { config } from "../config.ts";
@@ -82,6 +83,17 @@ const messages: Record<string, string> = {
   unknown: "This step could not finish. Check the project and open Diagnostics for the last completed step.",
 };
 export function failure(error: unknown): Failure {
+  if (error instanceof PullStateError) {
+    const hint = {
+      closed:
+        "This pull request closed without a merge. Check GitHub or link a replacement. Your draft is unchanged.",
+      merged:
+        "This pull request has already merged. Check the merge if you reviewed it here, or compare the default branch with your saved project.",
+      base: "The default branch moved after the task started. Compare the latest project before asking for a new proposal.",
+      head: "The proposed code changed. Inspect the pull request again and review the latest files.",
+    };
+    return { issue: error.issue, message: hint[error.reason] };
+  }
   if (error instanceof AzureError) return azureFailure(error);
   if (error instanceof ControlError) return { issue: error.issue, message: messages[error.issue] };
   if (error instanceof GitHubError || error instanceof AuthError || error instanceof JournalError) {

@@ -144,8 +144,15 @@ export function Project({ children }: { children?: ReactNode }) {
                 {names[task.provider]}
               </h3>
               <p>
-                {taskLabels[task.state]}
-                {proposal ? " · PR #" + proposal.number : ""}
+                {task.state === "completed" && proposal ? "Task complete" : taskLabels[task.state]}
+                {proposal && (
+                  <>
+                    {" "}
+                    · PR #{proposal.number} ·{" "}
+                    {proposal.reviewedSha ? "Workspace review recorded" : "Last inspected"} at{" "}
+                    <code>{proposal.headSha.slice(0, 12)}</code>
+                  </>
+                )}
               </p>
             </div>
             <button className="push primary" onClick={() => show("agent")}>

@@ -10,6 +10,7 @@ import { changedPaths } from "../contracts/integrity.ts";
 import { compile, editable, getModel, modelPath, validateModel } from "../compiler/model.ts";
 import {
   branchName,
+  GitHubError,
   identifier,
   obj,
   operatorOf,
@@ -45,7 +46,7 @@ export interface Candidate {
   proposal: Proposal;
   branch: string;
   draft: boolean;
-  requiresReview: boolean;
+  mergeWarning?: "blocked" | "conflict";
   changed: string[];
   generated: string[];
   files?: Files;
@@ -56,15 +57,19 @@ interface Pull {
   base: string;
   merged?: string;
   draft: boolean;
-  requiresReview: boolean;
+  mergeWarning?: "blocked" | "conflict";
 }
-function validatePull(
-  raw: Record<string, unknown>,
-  repo: Repo,
-  number: number,
-  op: AgentOperation,
-  afterMerge: boolean,
-): Pull {
+export class PullStateError extends GitHubError {
+  reason: "closed" | "merged" | "base" | "head";
+  constructor(reason: PullStateError["reason"]) {
+    super("stale");
+    this.reason = reason;
+  }
+}
+
+// Discovery, review and import bind the same repository, branch and marker.
+// No title, body or provider-supplied link needs to leave this function.
+export function pullIdentity(raw: Record<string, unknown>, repo: Repo, number: number, op: AgentOperation) {
   const base = obj(raw.base),
     candidate = obj(raw.head);
   requireThat(
@@ -72,6 +77,7 @@ function validatePull(
       raw.html_url === pullLink(repo, number) &&
       identifier(obj(candidate.repo).id) === repo.id &&
       identifier(obj(base.repo).id) === repo.id &&
+      identifier(obj(obj(base.repo).owner).id) === repo.owner.id &&
       identifier(obj(obj(candidate.repo).owner).id) === repo.owner.id &&
       base.ref === repo.branch &&
       candidate.ref !== repo.branch &&
@@ -84,31 +90,57 @@ function validatePull(
     ),
     "policy",
   );
-  if (afterMerge) {
+  return {
+    branch: branchName(candidate.ref),
+    head: sha(candidate.sha),
+    base: sha(base.sha),
+  };
+}
+function validatePull(
+  raw: Record<string, unknown>,
+  repo: Repo,
+  number: number,
+  op: AgentOperation,
+  reviewedHead?: string,
+): Pull {
+  const identity = pullIdentity(raw, repo, number, op);
+  if (raw.state === "closed" && raw.merged === false) throw new PullStateError("closed");
+  if (reviewedHead !== undefined) {
+    if (identity.head !== reviewedHead) throw new PullStateError("head");
+    if (raw.state === "open" && identity.base !== op.baseSha) throw new PullStateError("base");
     requireThat(
       raw.state === "closed" && raw.merged === true && typeof raw.merged_at === "string",
       "pending",
     );
     const by = obj(raw.merged_by);
     requireThat(by.type === "User" && identifier(by.id) === operatorOf(repo).id, "policy");
-  } else requireThat(raw.state === "open" && raw.merged === false && base.sha === op.baseSha, "stale");
+  } else {
+    if (raw.state === "closed" && raw.merged === true) throw new PullStateError("merged");
+    requireThat(raw.state === "open" && raw.merged === false, "stale");
+    if (identity.base !== op.baseSha) throw new PullStateError("base");
+  }
   return {
-    branch: branchName(candidate.ref),
-    head: sha(candidate.sha),
-    base: sha(base.sha),
-    ...(afterMerge ? { merged: sha(raw.merge_commit_sha) } : {}),
+    ...identity,
+    ...(reviewedHead !== undefined ? { merged: sha(raw.merge_commit_sha) } : {}),
     draft: raw.draft === true,
-    requiresReview: raw.mergeable_state === "blocked",
+    mergeWarning:
+      raw.mergeable === false ? "conflict" : raw.mergeable_state === "blocked" ? "blocked" : undefined,
   };
 }
 
-async function pull(connection: Connection, repo: Repo, op: AgentOperation, number: number, merged = false) {
+export async function pull(
+  connection: Connection,
+  repo: Repo,
+  op: AgentOperation,
+  number: number,
+  reviewedHead?: string,
+) {
   requireThat(connection.installation.pullRequests, "access");
   const raw = await connection.api.get(repoRoute(repo) + "/pulls/" + pullNumber(repo, String(number)));
-  return validatePull(raw, repo, number, op, merged);
+  return validatePull(raw, repo, number, op, reviewedHead);
 }
 
-async function requestFor(saved: Revision, op: AgentOperation) {
+export async function requestFor(saved: Revision, op: AgentOperation) {
   const request = await currentRequest(saved);
   requireThat(
     request &&
@@ -192,10 +224,8 @@ export async function resolveProposal(
   const source = await readFiles(api, repo, entries, saved.files);
   const outcome = await analyze(base, saved, request, source);
   const latest = await pull(connection, repo, op, number);
-  requireThat(
-    first.head === latest.head && first.branch === latest.branch && (await head(api, repo)) === saved.head,
-    "stale",
-  );
+  if (first.head !== latest.head || first.branch !== latest.branch) throw new PullStateError("head");
+  if ((await head(api, repo)) !== saved.head) throw new PullStateError("base");
   const proposal = parse("Proposal", {
     schema: 1,
     repoId: repo.id,
@@ -210,7 +240,7 @@ export async function resolveProposal(
     proposal,
     branch: latest.branch,
     draft: latest.draft,
-    requiresReview: latest.requiresReview,
+    mergeWarning: latest.mergeWarning,
     changed: outcome.changed,
     generated: outcome.generated,
     files: outcome.files,
@@ -235,12 +265,9 @@ export async function recordReview(
     "policy",
   );
   const current = await resolveProposal(connection, base, saved, op, proposal.number);
-  requireThat(
-    current.files &&
-      current.proposal.headSha === proposal.headSha &&
-      canonical(current.files) === canonical(candidate.files),
-    "stale",
-  );
+  if (current.proposal.headSha !== proposal.headSha || current.branch !== candidate.branch)
+    throw new PullStateError("head");
+  requireThat(current.files && canonical(current.files) === canonical(candidate.files), "stale");
   return parse("Proposal", { ...current.proposal, reviewedSha: proposal.headSha });
 }
 
@@ -258,13 +285,9 @@ export async function commitGenerated(
     "policy",
   );
   const current = await resolveProposal(connection, base, saved, op, candidate.proposal.number);
-  requireThat(
-    current.files &&
-      canonical(current.files) === canonical(candidate.files) &&
-      current.proposal.headSha === candidate.proposal.headSha &&
-      current.branch === candidate.branch,
-    "stale",
-  );
+  if (current.proposal.headSha !== candidate.proposal.headSha || current.branch !== candidate.branch)
+    throw new PullStateError("head");
+  requireThat(current.files && canonical(current.files) === canonical(candidate.files), "stale");
   const { api } = connection;
   const { repo } = saved;
   const branchRepo = { ...repo, branch: current.branch };
@@ -324,7 +347,7 @@ export async function mergedRevision(
     "policy",
   );
   await confirmConnection(connection, repo);
-  const result = await pull(connection, repo, op, record.number, true);
+  const result = await pull(connection, repo, op, record.number, record.reviewedSha);
   requireThat(
     result.head === record.reviewedSha && result.merged && (await head(api, repo)) === result.merged,
     "stale",

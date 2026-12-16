@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { downloadBoard } from "./desktop.ts";
 import { parse, sha256 } from "../../packages/contracts/index.ts";
 
@@ -166,4 +167,123 @@ test("an equipment loan request shares the local changes through an independentl
   await expect(btn(page, "Simulate verification")).toBeVisible();
   await btn(page, "Back to workspace").click();
   await expect(original(page).getByRole("button", { name: "Loans", exact: true })).toBeVisible();
+});
+
+test("a finished task has no implied pull request and read-only status grants no approvals", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await prepare(page, "github-copilot");
+  await expect(dialog(page)).toContainText("The session ended without a pull request linked here.");
+  await btn(page, "Find pull requests").click();
+  await expect(dialog(page)).toContainText("No matching pull request found.");
+  await expect(page.getByLabel("GitHub pull request URL or number")).toHaveValue("");
+  await btn(page, "Simulate pull request").click();
+  const activity = btn(page, "Check reviews and workflows");
+  await expect(activity).toBeEnabled();
+  await expect(dialog(page)).not.toContainText("The session ended without a pull request linked here.");
+  await btn(page, "Find pull requests").click();
+  await expect(dialog(page)).toContainText("Matching pull requests · 1");
+  await expect(dialog(page)).toContainText("#1 · Draft");
+  await btn(page, "Inspect #1").click();
+  await activity.click();
+  await expect(dialog(page)).toContainText("No submitted decision");
+  await expect(dialog(page)).toContainText("No linked runs found");
+  await expect(btn(page, "Record my review")).toBeDisabled();
+  await expect(btn(page, "Simulate owner merge")).toHaveCount(0);
+  expect(await dialog(page).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  if (browserName === "chromium") {
+    const audit = await new AxeBuilder({ page })
+      .setLegacyMode()
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(
+      audit.violations
+        .filter((v) => v.impact === "critical" || v.impact === "serious")
+        .map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    ).toEqual([]);
+  }
+  await page.reload();
+  await btn(page, "Connect demo account").click();
+  await expect(btn(page, "Inspect pull request")).toBeEnabled();
+  await expect(dialog(page)).not.toContainText("No submitted decision");
+  await expect(activity).toHaveCount(0);
+  await btn(page, "Find pull requests").click();
+  await btn(page, "Inspect #1").click();
+  await expect(activity).toBeEnabled();
+  await expect(btn(page, "Record my review")).toBeDisabled();
+});
+
+// Simulate another GitHub user changing a pull while the workspace was closed.
+// Change only the test provider's storage. Keep the project journal intact.
+async function editPull(page: Page, change: "blocked" | "closed" | "head") {
+  await page.evaluate(async (update) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("azure-sql-work-v1");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("projects", "readwrite");
+        const cursor = tx.objectStore("projects").openCursor();
+        cursor.onsuccess = () => {
+          const row = cursor.result;
+          if (!row) return tx.abort();
+          if (!String(row.key).startsWith("rehearsal:")) return row.continue();
+          const record = row.value;
+          const pr = record.data.repos[0].pulls[0];
+          if (update === "head") pr.head.sha = "c".repeat(40);
+          else if (update === "closed") pr.state = "closed";
+          else pr.mergeable_state = "blocked";
+          row.update(record);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error || new Error("Missing demo pull request"));
+      });
+    } finally {
+      db.close();
+    }
+  }, change);
+  await page.reload();
+  await btn(page, "Connect demo account").click();
+  await expect(btn(page, "Inspect pull request")).toBeEnabled();
+}
+
+test("recover a blocked, then closed or changed pull without carrying the old review forward", async ({
+  page,
+}) => {
+  await prepare(page);
+  await btn(page, "Simulate pull request").click();
+  await expect(btn(page, "Try proposed app")).toBeEnabled();
+  await editPull(page, "blocked");
+  await btn(page, "Inspect pull request").click();
+  await expect(dialog(page)).toContainText("GitHub reports a blocked merge.");
+  await expect(dialog(page)).toContainText("ask a maintainer");
+  await btn(page, "Try proposed app").click();
+  await page.getByLabel(/I tried this version/).check();
+  await btn(page, "Record my review").click();
+  await expect(btn(page, "Check merged version")).toBeEnabled();
+  await expect(btn(page, "Simulate owner merge")).toBeDisabled();
+  const input = page.getByLabel("GitHub pull request URL or number");
+  await input.fill("42");
+  await expect(btn(page, "Check merged version")).toHaveCount(0);
+  await input.fill("1");
+  await expect(btn(page, "Check merged version")).toBeEnabled();
+  await editPull(page, "head");
+  await btn(page, "Check merged version").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("The proposed code changed.");
+  await expect(dialog(page).getByRole("alert")).toBeInViewport();
+  await expect(btn(page, "Simulate owner merge")).toHaveCount(0);
+  await expect(btn(page, "Check merged version")).toHaveCount(0);
+  await editPull(page, "closed");
+  await btn(page, "Find pull requests").click();
+  await expect(dialog(page)).toContainText("#1 · Closed without a merge");
+  await expect(btn(page, "Inspect #1")).toHaveCount(0);
+  await expect(btn(page, "Check merged version")).toHaveCount(0);
+  await btn(page, "Inspect pull request").click();
+  await expect(dialog(page).getByRole("alert")).toContainText("closed without a merge");
+  await expect(btn(page, "Try proposed app")).toHaveCount(0);
+  await expect(original(page).getByRole("button", { name: "Due soon" })).toHaveCount(0);
 });

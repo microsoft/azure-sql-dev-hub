@@ -28,6 +28,8 @@ const actions = [
   "taskSubmitted",
   "taskJob",
   "taskHandoff",
+  "prSearch",
+  "prActivity",
   "prReviewed",
   "prMerged",
   "azureReview",

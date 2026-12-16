@@ -117,7 +117,7 @@ export function AgentRun({
   saved: Revision;
 }) {
   const { base, show } = useWorkspace();
-  const { connection, error, run, busy } = useRemote();
+  const { connection, error, run, busy, project } = useRemote();
   const [consent, grant] = useState(false);
   const [stop, confirmStop] = useState(false);
   const [options, setOptions] = useState<Awaited<ReturnType<typeof reconcile>>>();
@@ -182,9 +182,27 @@ export function AgentRun({
         <div className="line">
           <h3>{names[op.provider]}</h3>
           <span className="badge" role="status">
-            {taskLabels[op.state]}
+            {op.state === "completed" && project.proposal ? "Task complete" : taskLabels[op.state]}
           </span>
         </div>
+        {direct && op.state === "completed" && !project.proposal && (
+          <p>
+            The session ended without a pull request linked here. Check the task result and find the pull
+            request below. If there is no proposal, you can ask the provider to open one.
+          </p>
+        )}
+        {direct && (op.state === "waiting_for_user" || op.state === "idle") && (
+          <p>
+            Check GitHub for a question or a request for permission. Review what the agent needs before
+            continuing the task.
+          </p>
+        )}
+        {direct && ["failed", "timed_out", "cancelled"].includes(op.state) && (
+          <p>
+            The saved project is still available. Check the task and any partial changes on GitHub before
+            starting another session.
+          </p>
+        )}
         <RevisionLabel saved={saved} />
         <code>{request.requestId}</code>
         <details>

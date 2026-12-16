@@ -7,6 +7,7 @@ import { useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
 import { CompareRevision } from "./github.tsx";
 import { FileDiff } from "./code.tsx";
+import { FindPulls, PullActivity } from "./pull-activity.tsx";
 import { Trial } from "./trial.tsx";
 import { examples, simulatedExample } from "../../packages/agent-handoff/examples.ts";
 import { type AgentOperation, type AgentRequest } from "../../packages/contracts/index.ts";
@@ -15,6 +16,7 @@ import { requireThat } from "../../packages/github/api.ts";
 import { type Revision } from "../../packages/github/repository.ts";
 import { withTaskDocuments } from "../../packages/github/source.ts";
 import {
+  PullStateError,
   pullNumber,
   pullLink,
   resolveProposal,
@@ -37,6 +39,8 @@ export function ProposalView({
   const { project, connection, run, busy } = useRemote();
   const current = project.proposal;
   const [number, setNumber] = useState(current ? String(current.number) : "");
+  const [changed, setChanged] = useState<PullStateError["reason"]>();
+  const selected = current && String(current.number) === number;
   const [candidate, setCandidate] = useState<Candidate>();
   const [merged, setMerged] = useState<Revision>();
   const [trial, tryIt] = useState(false);
@@ -47,11 +51,16 @@ export function ProposalView({
   const canRead = !!connection?.installation.pullRequests;
   const local = changedPaths(saved.files, withTaskDocuments(files, saved.files));
   const ready =
+    selected &&
+    !changed &&
+    canRead &&
     candidate &&
     current &&
+    candidate.proposal.number === current.number &&
     candidate.proposal.headSha === current.headSha &&
     !current.protectedFiles.length &&
     candidate.files;
+  const newTests = candidate?.changed.filter((path) => path.startsWith("tests/")).length;
   function clear() {
     setCandidate(undefined);
     setMerged(undefined);
@@ -60,57 +69,76 @@ export function ProposalView({
     check(false);
     setSimulate(false);
   }
-  async function inspect(example = false) {
+  function invalidate(reason: PullStateError["reason"]) {
+    clear();
+    setChanged(reason);
+  }
+  async function observe<T>(n: number, work: () => Promise<T>) {
+    try {
+      return await work();
+    } catch (e) {
+      if (e instanceof PullStateError && n === current?.number) invalidate(e.reason);
+      throw e;
+    }
+  }
+  async function inspect(example = false, input = number) {
     if (!connection) return;
     clear();
-    await run("proposal", async (book) => {
+    const success = await run("proposal", async (book) => {
       const n =
         example && config.simulation
           ? await (
               await import("../../packages/rehearsal/requests.ts")
             ).examplePull(connection.api, saved, request)
-          : pullNumber(saved.repo, number);
+          : pullNumber(saved.repo, input);
       setNumber(String(n));
-      const next = await resolveProposal(connection, base, saved, op, n);
+      const next = await observe(n, () => resolveProposal(connection, base, saved, op, n));
       const old = book.current().proposal;
       const prior = old?.number === n && old?.headSha === next.proposal.headSha;
       await book.commit({
         proposal:
           prior && old?.reviewedSha ? { ...next.proposal, reviewedSha: old.reviewedSha } : next.proposal,
       });
+      setChanged(undefined);
       setCandidate(next);
     });
-    panel.current?.scrollIntoView({ block: "nearest" });
+    if (success) panel.current?.scrollIntoView({ block: "nearest" });
   }
   function regenerate() {
     if (!candidate || !connection) return;
-    void run("proposal", async (book) => {
-      clear();
-      await available(config, "save");
-      const newSha = await commitGenerated(connection, base, saved, op, candidate);
-      const updated = await resolveProposal(connection, base, saved, op, candidate.proposal.number);
-      requireThat(updated.proposal.headSha === newSha, "stale");
-      await book.commit({ proposal: updated.proposal });
-      setCandidate(updated);
-    });
+    void run("proposal", async (book) =>
+      observe(candidate.proposal.number, async () => {
+        clear();
+        await available(config, "save");
+        const newSha = await commitGenerated(connection, base, saved, op, candidate);
+        const updated = await resolveProposal(connection, base, saved, op, candidate.proposal.number);
+        requireThat(updated.proposal.headSha === newSha, "stale");
+        await book.commit({ proposal: updated.proposal });
+        setCandidate(updated);
+      }),
+    );
   }
   async function mark() {
     if (!candidate || !connection || !reviewed || !works) return;
     const success = await run("proposal", async (book) => {
-      const next = await recordReview(connection, base, saved, op, candidate, candidate.proposal.headSha);
+      const next = await observe(candidate.proposal.number, () =>
+        recordReview(connection, base, saved, op, candidate, candidate.proposal.headSha),
+      );
       await book.commit({ proposal: next });
       if (current?.reviewedSha !== next.reviewedSha) milestone("prReviewed");
     });
     if (!success) clear();
   }
   async function confirmMerge(rehearse: boolean) {
-    if (!connection || !current?.reviewedSha) return;
+    if (!connection || !selected || !current?.reviewedSha || (changed && changed !== "merged")) return;
     await run("proposal", async () => {
       if (config.simulation && rehearse) {
         const { exampleMerge } = await import("../../packages/rehearsal/requests.ts");
         await exampleMerge(connection.api, saved, current);
       }
-      const result = await mergedRevision(connection, base, saved, op, current);
+      const result = await observe(current.number, () =>
+        mergedRevision(connection, base, saved, op, current),
+      );
       setMerged(result);
     });
   }
@@ -142,10 +170,27 @@ export function ProposalView({
             Reconnect with pull request read access. You can also review the code on GitHub.
           </p>
         )}
+        {canRead && (
+          <FindPulls
+            key={current?.headSha || "new"}
+            op={op}
+            saved={saved}
+            inspect={(n) => void inspect(false, String(n))}
+            found={(matches) => {
+              const linked = matches.find((m) => m.number === current?.number);
+              if (!current || !linked) return;
+              if (linked.status === "closed") invalidate("closed");
+              else if (linked.head !== current.headSha) invalidate("head");
+              else if (linked.status === "different-base") invalidate("base");
+              else if (linked.status === "merged") invalidate("merged");
+            }}
+          />
+        )}
         <div className="line pr-entry">
           <label>
             GitHub pull request URL or number
             <input
+              disabled={!!busy}
               value={number}
               maxLength={250}
               onChange={(e) => {
@@ -171,23 +216,40 @@ export function ProposalView({
           </>
         )}
       </div>
-      {current && (
+      {current && selected && (
         <div className="panel stack small">
           <h3>
-            Base <code>{current.baseSha.slice(0, 12)}</code> → Proposal{" "}
+            Last inspected · Base <code>{current.baseSha.slice(0, 12)}</code> → Proposal{" "}
             <code>{current.headSha.slice(0, 12)}</code>
           </h3>
           <p>
-            {current.reviewedSha
-              ? "Reviewed in this workspace. Verify the merge on GitHub."
-              : "Check the latest commit before recording a review."}{" "}
+            {changed && changed !== "merged"
+              ? changed === "closed"
+                ? "This pull request closed without a merge. Link a replacement to continue."
+                : "This inspection is out of date. Compare the latest changes before continuing."
+              : changed === "merged" && !current.reviewedSha
+                ? "This pull request merged before a workspace review. Compare the default branch with your saved project."
+                : current.reviewedSha
+                  ? "Reviewed in this workspace. Verify the merge on GitHub."
+                  : "Check the latest commit before recording a review."}{" "}
             GitHub review and deployment are separate decisions.
           </p>
           {candidate?.draft && <p>This is a draft. Mark it ready for review on GitHub when appropriate.</p>}
-          {candidate?.requiresReview && (
+          {candidate?.mergeWarning && (
             <p className="warning">
-              GitHub has blocked merging. Repository rules may require another reviewer.
+              {candidate.mergeWarning === "conflict"
+                ? "GitHub reports a merge conflict. Resolve it on the proposal branch, then inspect the new commit."
+                : "GitHub reports a blocked merge. Open the pull request for the repository rules and required checks."}
             </p>
+          )}
+          {candidate && canRead && (
+            <PullActivity
+              key={current.number + "-" + current.headSha}
+              op={op}
+              saved={saved}
+              proposal={current}
+              stale={invalidate}
+            />
           )}
           <p>
             {local.length
@@ -204,7 +266,7 @@ export function ProposalView({
               </a>
             </div>
           )}
-          {!!current.protectedFiles.length && (
+          {!changed && !!current.protectedFiles.length && (
             <div className="warning">
               <strong>Blocked files</strong>
               <ul>
@@ -231,8 +293,8 @@ export function ProposalView({
             {candidate.changed.includes("model/app.json")
               ? "One nullable field. Check the model, migration and updated commands."
               : "No database changes."}{" "}
-            {candidate.changed.filter((p) => p.startsWith("tests/")).length} new test files. This preview has
-            no CI result. Run the checks again after merge.
+            {newTests} new test {newTests === 1 ? "file" : "files"}. The preview uses sample data. Run the
+            checks again after merge.
           </p>
           <div className="stack small">
             {changedPaths(saved.files, ready).map((path) => (
@@ -289,15 +351,18 @@ export function ProposalView({
           )}
         </div>
       )}
-      {current?.reviewedSha && (
+      {selected && current?.reviewedSha && (!changed || changed === "merged") && (
         <section className="stack small panel">
           <h3>Check the human merge</h3>
           <p>
             GitHub controls who can approve and merge. Only the exact reviewed files on the default branch can
             continue. A new push needs a new review.
           </p>
-          {config.simulation && !simulate && (
-            <button disabled={!!busy || !canRead} onClick={() => setSimulate(true)}>
+          {config.simulation && !changed && !simulate && (
+            <button
+              disabled={!!busy || !canRead || !!candidate?.mergeWarning}
+              onClick={() => setSimulate(true)}
+            >
               Simulate owner merge
             </button>
           )}

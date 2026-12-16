@@ -26,9 +26,13 @@ import {
   commitGenerated,
   mergedRevision,
   pullNumber,
+  PullStateError,
   recordReview,
   resolveProposal,
 } from "../packages/agent-handoff/proposal.ts";
+
+import { findPulls, checkActivity } from "../packages/agent-handoff/activity.ts";
+import { repoRoute } from "../packages/github/api.ts";
 
 const base = starter();
 const nop = async () => {};
@@ -287,4 +291,247 @@ test("generate SQL only for an approved nullable field, write it to the PR branc
     "db/migrations/0002_reference.sql": "-- unauthorized change",
   });
   assert.ok(policy.protectedFiles.includes("db/migrations/0002_reference.sql"));
+});
+
+test("recent pull discovery is a bounded read and matches only the request in both sides of this repo", async () => {
+  const log: string[] = [];
+  const f = await project("github", "ui", {
+    intercept(method, path, response) {
+      log.push(method + " " + path);
+      return response;
+    },
+  });
+  log.length = 0;
+  const find = () => findPulls(f.conn, f.saved, f.op);
+  assert.deepEqual((await find()).matches, []);
+  const n = await examplePull(f.api, f.saved, f.request);
+  const original = f.repo.pulls[0];
+  const another = (number: number) => ({
+    ...structuredClone(original),
+    number,
+    html_url: original.html_url.replace(/1$/, String(number)),
+  });
+  const foreign = another(2);
+  foreign.head.repo = { ...foreign.head.repo, id: 88 };
+  const renamed = another(3);
+  renamed.base.ref = "other";
+  const similar = another(4);
+  similar.title += "extra";
+  const irrelevant = another(5);
+  irrelevant.title = "private unrelated title";
+  const wrongLink = another(6);
+  wrongLink.html_url += "?example";
+  const duplicate = structuredClone(original);
+  const match = another(7);
+  match.title = "private title";
+  match.body = "private body " + f.op.requestId + ".";
+  match.draft = false;
+  const old = another(8);
+  old.base.sha = "b".repeat(40);
+  const closed = another(9);
+  closed.state = "closed";
+  const merged = another(10);
+  merged.state = "closed";
+  merged.merged_at = new Date().toISOString();
+  const broken = another(11);
+  broken.head.sha = "not_a_sha";
+  f.repo.pulls.push(
+    foreign,
+    renamed,
+    similar,
+    irrelevant,
+    wrongLink,
+    duplicate,
+    match,
+    old,
+    closed,
+    merged,
+    broken,
+  );
+  const page = await find();
+  assert.deepEqual(
+    page.matches.map(({ number, status }) => [number, status]),
+    [
+      [10, "merged"],
+      [9, "closed"],
+      [8, "different-base"],
+      [7, "open"],
+      [n, "draft"],
+    ],
+  );
+  assert.equal(page.matches.at(-1)?.head, original.head.sha);
+  assert.equal(page.limited, false);
+  assert.doesNotMatch(JSON.stringify(page), /private|demo-owner|rq_|https:|fixture/i);
+  for (let i = 0; i < 25; i++) f.repo.pulls.push(irrelevant);
+  assert.ok((await find()).limited);
+  assert.deepEqual((await find()).matches, []);
+  assert.ok(log.some((p) => p.endsWith("/pulls")));
+  assert.ok(log.every((p) => p.startsWith("GET ") && !p.includes("/pulls/") && !p.includes("rq_")));
+  const before = log.length;
+  await assert.rejects(
+    findPulls({ ...f.conn, installation: { ...f.conn.installation, pullRequests: false } }, f.saved, f.op),
+    /access/,
+  );
+  await assert.rejects(findPulls(f.conn, f.saved, { ...f.op, baseSha: f.initial.head }), /stale/);
+  assert.equal(log.length, before);
+  assert.equal(f.repo.head, f.saved.head);
+});
+
+test("review observations use the latest submitted decision per user and only workflows linked to this PR and commit", async () => {
+  const log: string[] = [];
+  let reviews: unknown[] = [];
+  let runs: unknown[] = [];
+  let denied = 0;
+  let extra = 0;
+  const f = await project("github", "ui", {
+    intercept(method, path, response) {
+      log.push(method + " " + path);
+      if (path.endsWith("/reviews"))
+        return denied ? Response.json({}, { status: denied }) : Response.json(reviews);
+      if (path.endsWith("/actions/runs"))
+        return denied
+          ? Response.json({}, { status: denied })
+          : Response.json({ total_count: runs.length + extra, workflow_runs: runs });
+      return response;
+    },
+  });
+  const n = await examplePull(f.api, f.saved, f.request);
+  const { proposal } = await resolveProposal(f.conn, base, f.saved, f.op, n);
+  const snapshot = structuredClone(proposal);
+  const observe = () => checkActivity(f.conn, f.saved, f.op, proposal);
+  const pull = f.repo.pulls[0];
+  const submit = (id: number, state = "APPROVED") => ({
+    user: { type: "User", id, login: "private-name" },
+    state,
+    body: "sensitive text",
+    submitted_at: new Date().toISOString(),
+    commit_id: proposal.headSha,
+    pull_request_url: "https://api.github.com" + repoRoute(f.saved.repo) + "/pulls/" + n,
+  });
+  reviews = [
+    submit(1),
+    submit(1, "CHANGES_REQUESTED"),
+    submit(2, "CHANGES_REQUESTED"),
+    submit(2),
+    submit(3),
+    submit(3, "DISMISSED"),
+    submit(4, "PENDING"),
+    submit(2, "COMMENTED"),
+    { ...submit(5), user: { type: "Bot", id: 5 } },
+    { ...submit(6), pull_request_url: "https://example.invalid/pulls/1" },
+    { ...submit(7), commit_id: f.saved.head },
+    { ...submit(8), submitted_at: null },
+    { ...submit(9), user: null },
+  ];
+  const run = (id: number, status = "completed", conclusion: string | null = "success") => ({
+    event: "pull_request",
+    id,
+    status,
+    conclusion,
+    name: "sensitive run",
+    head_sha: proposal.headSha,
+    repository: f.repo.meta,
+    pull_requests: [{ number: n, head: pull.head, base: pull.base }],
+  });
+  runs = [
+    run(101),
+    run(101),
+    run(102, "in_progress", null),
+    run(103, "waiting", null),
+    run(104, "completed", "action_required"),
+    run(105, "completed", "failure"),
+    { ...run(106), event: "pull_request_target" },
+    { ...run(107), head_sha: f.saved.head },
+    { ...run(108), repository: { id: 999 } },
+    { ...run(109), pull_requests: [] },
+    {
+      ...run(110),
+      pull_requests: [{ number: n, head: { ...pull.head, repo: { id: 999 } }, base: pull.base }],
+    },
+    { ...run(111), pull_requests: [{ number: n + 1, head: pull.head, base: pull.base }] },
+    { ...run(112), pull_requests: [{ number: n, head: pull.head, base: { ...pull.base, ref: "wrong" } }] },
+  ];
+  log.length = 0;
+  const activity = await observe();
+  assert.deepEqual(activity.reviews, { approved: 1, changes: 1 });
+  assert.deepEqual(activity.workflows, { success: 1, pending: 1, attention: 2, other: 1 });
+  assert.equal(activity.head, proposal.headSha);
+  assert.doesNotMatch(JSON.stringify(activity), /sensitive|private-name|demo-owner|rq_|https:/);
+  assert.equal(log.filter((p) => p.endsWith("/pulls/1")).length, 2);
+  assert.ok(log.every((p) => p.startsWith("GET ")));
+  assert.deepEqual(proposal, snapshot);
+  assert.equal(f.repo.head, f.saved.head);
+  assert.equal(f.repo.runs.length, 0);
+  reviews = Array.from({ length: 100 }, (_, index) => submit(index + 1));
+  extra = 1;
+  const partial = await observe();
+  assert.equal(partial.reviews, "limited");
+  assert.equal(partial.workflows, "limited");
+  for (denied of [403, 404]) {
+    const value = await observe();
+    assert.equal(value.reviews, "unavailable");
+    assert.equal(value.workflows, "unavailable");
+  }
+  denied = 0;
+  reviews = [];
+  log.length = 0;
+  const installation = { ...f.conn.installation, actionsRead: false, actions: false };
+  const noActions = await checkActivity({ ...f.conn, installation }, f.saved, f.op, proposal);
+  assert.equal(noActions.workflows, "unavailable");
+  assert.deepEqual(noActions.reviews, { approved: 0, changes: 0 });
+  assert.ok(log.every((path) => !path.includes("/actions/")));
+  await assert.rejects(
+    checkActivity(
+      { ...f.conn, installation: { ...installation, pullRequests: false } },
+      f.saved,
+      f.op,
+      proposal,
+    ),
+    /access/,
+  );
+  denied = 401;
+  await assert.rejects(observe(), /expired/);
+  await assert.rejects(f.api.user(), /expired/);
+});
+
+test("a change between GitHub observations invalidates the full report and previously reviewed merge", async () => {
+  let move = () => {};
+  const f = await project("github", "ui", {
+    intercept(_method, path, response) {
+      if (path.endsWith("/reviews")) move();
+      return response;
+    },
+  });
+  const n = await examplePull(f.api, f.saved, f.request);
+  const pull = f.repo.pulls[0];
+  pull.mergeable_state = "blocked";
+  const candidate = await resolveProposal(f.conn, base, f.saved, f.op, n);
+  assert.equal(candidate.mergeWarning, "blocked");
+  assert.ok(candidate.draft);
+  const proposal = await recordReview(f.conn, base, f.saved, f.op, candidate, candidate.proposal.headSha);
+  const reason = (why: PullStateError["reason"]) => (e: unknown) =>
+    e instanceof PullStateError && e.reason === why && e.issue === "stale";
+  const merge = () => mergedRevision(f.conn, base, f.saved, f.op, proposal);
+  const inspect = () => resolveProposal(f.conn, base, f.saved, f.op, n);
+  move = () => {
+    pull.head.sha = "b".repeat(40);
+  };
+  await assert.rejects(checkActivity(f.conn, f.saved, f.op, proposal), reason("head"));
+  await assert.rejects(merge(), reason("head"));
+  pull.head.sha = proposal.headSha;
+  pull.base.sha = f.initial.head;
+  await assert.rejects(inspect(), reason("base"));
+  await assert.rejects(merge(), reason("base"));
+  pull.base.sha = f.saved.head;
+  pull.state = "closed";
+  await assert.rejects(inspect(), reason("closed"));
+  await assert.rejects(merge(), reason("closed"));
+  await assert.rejects(exampleMerge(f.api, f.saved, proposal), /stale/);
+  assert.equal(f.repo.head, f.saved.head);
+  pull.state = "open";
+  await assert.rejects(exampleMerge(f.api, f.saved, proposal), /stale/);
+  pull.mergeable_state = "clean";
+  const merged = await exampleMerge(f.api, f.saved, proposal);
+  await assert.rejects(inspect(), reason("merged"));
+  assert.equal((await merge()).head, merged);
 });

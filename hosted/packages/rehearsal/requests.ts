@@ -90,8 +90,12 @@ export function agentEndpoint(
     });
   }
   if (prefix !== "repos") return;
+  if (action === "actions/runs" && method === "GET")
+    return Response.json({ total_count: 0, workflow_runs: [] });
   if (parts[0] === "pulls") {
+    if (parts.length === 1 && method === "GET") return Response.json(repo.pulls.slice(-25).reverse());
     const pull = repo.pulls.find((p) => p.number === Number(parts[1]));
+    if (pull && parts[2] === "reviews" && method === "GET") return Response.json([]);
     return pull ? Response.json(pull) : reject();
   }
   if (parts[0] === "compare") {
@@ -158,7 +162,13 @@ export async function exampleMerge(api: GitHub, saved: Revision, proposal: Propo
   const { repo, commit } = context(api, saved);
   const pull = repo.pulls.find((p) => p.number === proposal.number);
   requireThat(
-    pull && !pull.merged && proposal.reviewedSha === pull.head.sha && saved.head === pull.base.sha,
+    pull &&
+      pull.state === "open" &&
+      !pull.merged &&
+      pull.mergeable_state !== "blocked" &&
+      pull.mergeable_state !== "dirty" &&
+      proposal.reviewedSha === pull.head.sha &&
+      saved.head === pull.base.sha,
     "stale",
   );
   const sha = await commitFiles(

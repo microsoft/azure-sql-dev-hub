@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import { config } from "../config.ts";
 import { milestone } from "./diagnostics.ts";
@@ -25,6 +25,10 @@ export function ProviderInfo() {
 }
 export function ProviderMessage() {
   const { busy, error, cancel, clear, outdated } = useRemote();
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) alert.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   const { show } = useWorkspace();
   return (
     <>
@@ -46,9 +50,13 @@ export function ProviderMessage() {
                         ? "Checking the workflow…"
                         : busy === "agent"
                           ? "Waiting for the agent provider…"
-                          : busy === "proposal"
-                            ? "Checking the pull request and generated files…"
-                            : "Checking project status…"}
+                          : busy === "prActivity"
+                            ? "Checking reviews and workflows for this commit…"
+                            : busy === "prSearch"
+                              ? "Looking for matching pull requests…"
+                              : busy === "proposal"
+                                ? "Checking the pull request and generated files…"
+                                : "Checking project status…"}
           {(busy === "auth" || busy === "azureAuth") && (
             <button className="link push" onClick={cancel}>
               Stop waiting
@@ -57,7 +65,7 @@ export function ProviderMessage() {
         </div>
       )}
       {error && (
-        <div className="warning stack small" role="alert">
+        <div className="warning stack small" role="alert" ref={alert}>
           <div>
             {error.message}
             {error.retrySeconds ? " Try again in " + error.retrySeconds + " seconds." : ""}
