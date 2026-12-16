@@ -75,6 +75,10 @@
   white-space: nowrap;
   max-width: none;
 }
+.field-details .inset h3,
+.field-details > p {
+  overflow-wrap: anywhere;
+}
 .impact-preview strong,
 .impact-preview .diff pre {
   white-space: pre-wrap;
@@ -89,12 +93,14 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.impact-preview details summary {
+.impact-preview details summary,
+details.impact-preview summary {
   color: var(--link);
   font-weight: 600;
   cursor: pointer;
 }
-.impact-preview details[open] summary {
+.impact-preview details[open] summary,
+details.impact-preview[open] summary {
   margin-bottom: 10px;
 }
 .data-page .sample-table .col-title {

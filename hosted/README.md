@@ -38,6 +38,12 @@ The build produces two separate static roots under `dist/`. Configure `WORKSPACE
 4. Enter **Customer reference** as a field label in Tasks. Choose **Review SQL changes** to inspect the migration and expand the read and write changes. The same view and procedure remain exposed through DAB. Choose **Back to field** to revise the settings or **Apply field** for a single undoable draft edit. This step never runs SQL or changes a server.
 5. Inspect `customerReference` to follow its generated type, card or form, client request, access rules and migration. A write that omits an added field preserves its value. Passing null clears it. Updating or deleting a task requires the expected version.
 
+### Change a label without changing the database
+
+In **Data**, select a custom field and choose **Edit display**. Enter a unique label, choose whether to show it on the card and open **Review file changes**. The task form still includes the field. Apply both changes in one edit or press Escape to discard. Undo and redo are available in this tab.
+
+The two display files are `model/app.json` and `dab/ui/src/generated/model.ts`. The SQL name, type, prior migrations and stored values stay the same. If regeneration would change another file, the editor stops. Inspect the model and generated files first. Check your preview if you customized a component or hard-coded a label.
+
 ### Follow a board change through the API
 
 Save a task in Design. In **API** look under **Preview activity** for `POST /api/task-commands` and the three reads after it. The newest entry appears first. **Show example** opens a request for the same endpoint and client outcome using starter rows. Choose **View SQL** for the corresponding read-only view or procedure. From Data, select Members or Projects and follow the view name to open the matching example.

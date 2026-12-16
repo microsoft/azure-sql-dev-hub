@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { DisplayEditor } from "./display-editor.tsx";
 import { describeColumn, type FieldLink } from "./field-source.ts";
 import { Modal, useWorkspace } from "./workspace.tsx";
 import type { Table } from "./tables.ts";
@@ -8,11 +9,33 @@ import "./field-details.css";
 export function FieldDetails({ table, field, close }: { table: Table; field: string; close: () => void }) {
   const { model, files, modelError, code, navigate, show } = useWorkspace();
   const details = describeColumn(files, model, table, field);
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useEffect(() => {
+    if (!editing && returning.current) {
+      returning.current = false;
+      editButton.current?.focus();
+    }
+  }, [editing]);
   useEffect(() => {
     note("fieldTrace", "pass");
   }, [table, field]);
   if (!details) return null;
   const { label, key, view, type, shown, info, storage, client, reads, writes, query } = details;
+  if (editing && details.extra && !modelError)
+    return (
+      <Modal title="Edit field display" close={close}>
+        <DisplayEditor
+          field={details.extra}
+          done={close}
+          back={() => {
+            returning.current = true;
+            setEditing(false);
+          }}
+        />
+      </Modal>
+    );
   function link({ label, path, location }: FieldLink) {
     return (
       <div key={label}>
@@ -49,6 +72,16 @@ export function FieldDetails({ table, field, close }: { table: Table; field: str
           <span className="caption">
             {details.nullable ? "Empty allowed" : "Required"} · {shown}
           </span>
+          {details.extra && (
+            <button
+              ref={editButton}
+              className="link push"
+              disabled={modelError}
+              onClick={() => setEditing(true)}
+            >
+              Edit display
+            </button>
+          )}
         </div>
         <p>{info}</p>
         {modelError && (

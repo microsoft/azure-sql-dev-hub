@@ -64,6 +64,7 @@ const actions = [
   "fieldSource",
   "fieldQuery",
   "fieldImpact",
+  "fieldDisplay",
   "undo",
   "redo",
   "draft",
