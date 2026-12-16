@@ -1,0 +1,8 @@
+{
+  "WORKSPACE_ORIGIN": "https://workspace.example.org",
+  "PREVIEW_ORIGIN": "https://preview.example.net",
+  "HUB_URL": "https://hub.example.com/",
+  "BUILD_VERSION": "example-preflight-1",
+  "ENABLE_METRICS": "false",
+  "PAUSED_OPERATIONS": "github,save,agent,verify,deploy,start"
+}

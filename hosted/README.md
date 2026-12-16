@@ -24,6 +24,8 @@ On a phone use Preview, Properties, Data and Publish. Open Workspace tools to re
 
 Use `npx playwright install chromium firefox webkit`, `npm run build` and `npm run test:browser` for the browser matrix. Playwright starts the loopback hosts if needed. Automated axe checks run in Chromium. They supplement manual keyboard, assistive technology and real-device review.
 
+For a deployable package, isolated API checks and cutover instructions, follow the [hosting guide](docs/hosting.md).
+
 The build produces two separate static roots under `dist/`. Configure `WORKSPACE_ORIGIN`, `PREVIEW_ORIGIN` and `HUB_URL` before building for other hosts. Use distinct HTTPS origins and a trailing slash on the Hub base URL. Deploy the generated response headers with the assets. The preview has no account authority and no network API bridge. Its opaque frame may run code that you edit, so only supply synthetic data. Usage reporting defaults off. Download the bounded, local diagnostics report to inspect event names, duration and error categories.
 
 ### Continue in VS Code or Codespaces

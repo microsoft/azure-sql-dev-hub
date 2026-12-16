@@ -50,6 +50,15 @@ function generated(part: Part, path: string, prefix = ""): boolean {
   return true;
 }
 
+export function validateOutput(part: Part, path: string) {
+  if (
+    !lstatSync(path).isDirectory() ||
+    !generated(part, path) ||
+    layout[part].required.some((name) => !lstatSync(join(path, name), { throwIfNoEntry: false })?.isFile())
+  )
+    throw new Error("Unexpected or incomplete build for " + part);
+}
+
 // Build all sites off the serve path. Only exchange directories after every
 // compiler succeeds and every output has been checked. Keep unknown prior
 // files outside the serve path for manual inspection.
@@ -72,14 +81,7 @@ export async function buildOutputs(
     await produce(staging);
     for (const [part, live] of parts) {
       const path = join(staging, part);
-      if (
-        !lstatSync(path).isDirectory() ||
-        !generated(part, path) ||
-        layout[part].required.some(
-          (name) => !lstatSync(join(path, name), { throwIfNoEntry: false })?.isFile(),
-        )
-      )
-        throw new Error("Unexpected or incomplete build for " + part);
+      validateOutput(part, path);
       const old = lstatSync(live, { throwIfNoEntry: false });
       if (old && (!old.isDirectory() || realpathSync(live) !== live)) throw new Error("Unsafe build target");
       if (old && !generated(part, live)) preserve = true;

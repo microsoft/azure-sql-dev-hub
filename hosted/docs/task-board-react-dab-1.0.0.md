@@ -10,6 +10,7 @@ This preview runs on synthetic data. Its evidence ID identifies the set of check
 | Vite, full client compilation and precompiled preview with a fixed clock | `npm run test:parity` |
 | Startup and first edit latency, response sizes and lazy WebAssembly | Run `npm start` and `npm run test:performance` in separate terminals |
 | Simulated host sign-in, blocked consent, origin isolation and metrics filtering | `npm run test:stage` and `npm run test:function` with the [local prerequisites](../services/auth/README.md) |
+| Static site packaging, dependency checks, Bicep and isolated Node 22 API | Run the [full hosting suite](hosting.md#exercise-the-release-locally) from a clean checkout |
 | Clean customization, install, tests and package build | `npm run test:export` |
 | SQL Server 2022 and DAB including migrations, permissions, identity guard, pagination, lost write response, read backoff, inactivity and concurrency | `npm run test:sql` |
 | Server-rendered gallery, supported stacks, mobile entry, keyboard return and handoff | Hub `npm test`, `npm run build:site -- --workspace`, `npm run check:links` and hosted `npm run test:hub` |
