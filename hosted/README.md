@@ -60,6 +60,8 @@ The versioned descriptor in `_data/sqlapp/browser.json` names the browser packag
 
 ## Operation and recovery
 
+See the [Azure test app guide](docs/azure-test-app.md) for the deployment rehearsal, consent and cost review, protected release, SQL checks, recovery and resource cleanup.
+
 See [operations and recovery](docs/operations.md) for emergency pauses, log fields and queries, private evidence, incident handling and the limits of opt-in usage measurements. Test with synthetic input before enabling a service.
 
 The test resource group has a seven-day review date. A later deployment keeps that date. Open **Manage resources** and refresh the inventory to see it. **Download calendar event** creates an optional private [iCalendar](https://www.rfc-editor.org/rfc/rfc5545.html) file on this device. Import it once, add your own private context and choose a reminder in your calendar. The file leaves out app names and links. No calendar connection, automatic alerts or deletion are enabled.

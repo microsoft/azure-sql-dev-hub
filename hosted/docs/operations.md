@@ -1,6 +1,6 @@
 # Operating the hosted SQL workspace
 
-Use the [Function guide](../services/auth/README.md) to configure sign-in. Keep the gallery entry off until its hosts pass qualification. No production enrollment or monitoring resource ships in this project.
+Use the [Function guide](../services/auth/README.md) to configure sign-in. Review the [Azure test app guide](azure-test-app.md) for deployment approval, owner recovery and resource cleanup. Keep the gallery entry off until its hosts pass qualification. No production enrollment or monitoring resource ships in this project.
 
 ## Before exposing a build
 
