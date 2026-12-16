@@ -154,7 +154,15 @@ test("a fresh device can import a recognized project, review database changes an
   await expect(dialog).toContainText("Verify this revision");
   await page.keyboard.press("Escape");
   await page.locator("nav.tabs > button").filter({ hasText: "Data" }).click();
-  await expect(page.getByRole("rowheader", { name: "Campaign", exact: true })).toBeVisible();
+  const column = page
+    .getByRole("table", { name: "Tasks fields" })
+    .getByRole("rowheader")
+    .filter({ has: button(page, "Campaign") });
+  await expect(column.locator("code")).toHaveText("campaign");
+  await column.getByRole("button", { name: "Campaign", exact: true }).click();
+  await expect(dialog).toContainText("dbo.Tasks.campaign");
+  await expect(dialog).toContainText("0002_campaign.sql");
+  await expect(dialog).toContainText("nvarchar(80)");
 });
 
 test("an owner can still cancel a waiting deployment after rotating the workflow", async ({ page }) => {
