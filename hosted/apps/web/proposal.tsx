@@ -6,7 +6,7 @@ import { milestone } from "./diagnostics.ts";
 import { useWorkspace } from "./workspace.tsx";
 import { useRemote } from "./remote.tsx";
 import { CompareRevision } from "./github.tsx";
-import { FileDiff } from "./code.tsx";
+import { addedField, ProposalDiff } from "./proposal-diff.tsx";
 import { FindPulls, PullActivity } from "./pull-activity.tsx";
 import { Trial } from "./trial.tsx";
 import { examples, simulatedExample } from "../../packages/agent-handoff/examples.ts";
@@ -43,6 +43,7 @@ export function ProposalView({
   const selected = current && String(current.number) === number;
   const [candidate, setCandidate] = useState<Candidate>();
   const [merged, setMerged] = useState<Revision>();
+  const [showDraft, setShowDraft] = useState(false);
   const [trial, tryIt] = useState(false);
   const [works, setWorks] = useState(false);
   const [reviewed, check] = useState(false);
@@ -60,10 +61,10 @@ export function ProposalView({
     candidate.proposal.headSha === current.headSha &&
     !current.protectedFiles.length &&
     candidate.files;
-  const newTests = candidate?.changed.filter((path) => path.startsWith("tests/")).length;
   function clear() {
     setCandidate(undefined);
     setMerged(undefined);
+    setShowDraft(false);
     tryIt(false);
     setWorks(false);
     check(false);
@@ -253,7 +254,9 @@ export function ProposalView({
           )}
           <p>
             {local.length
-              ? local.length + " files also changed in your open draft. Compare before loading the result."
+              ? local.length +
+                (local.length === 1 ? " file also changed" : " files also changed") +
+                " in your open draft. Compare before loading the result."
               : "Your open draft still matches the saved base."}
           </p>
           {!config.simulation && (
@@ -283,75 +286,71 @@ export function ProposalView({
       )}
       {ready && (
         <div className="stack">
-          <div className="line">
-            <h3>Changes to inspect</h3>
-            <span>
-              {candidate.changed.length} proposed · {candidate.generated.length} pending regeneration
-            </span>
+          <ProposalDiff
+            saved={saved}
+            candidate={candidate}
+            source={ready}
+            local={showDraft}
+            showLocal={setShowDraft}
+          />
+          <div className="stack" hidden={showDraft}>
+            {candidate.generated.length > 0 ? (
+              <div className="stack small panel">
+                <p>
+                  The reviewed model requires generated outputs. Commit only the files marked Regenerate to{" "}
+                  <code>{candidate.branch}</code> and review the new head. This leaves the default branch
+                  unchanged.
+                </p>
+                <button disabled={!!busy || !canRead} className="primary" onClick={regenerate}>
+                  Commit generated files to PR
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  className="primary"
+                  disabled={trial || !!busy || !canRead}
+                  onClick={() => tryIt(true)}
+                >
+                  Try proposed app
+                </button>
+                {trial && (
+                  <Trial
+                    key={current.headSha}
+                    files={ready}
+                    ready={setWorks}
+                    field={addedField(candidate, ready)}
+                  />
+                )}
+                {!current.reviewedSha && (
+                  <>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        disabled={!works}
+                        checked={reviewed && works}
+                        onChange={(e) => check(e.target.checked)}
+                      />
+                      I tried this version and reviewed the full change, including any new tests.
+                    </label>
+                    <div className="line">
+                      <button
+                        className="primary"
+                        disabled={!works || !reviewed || !!busy || !canRead}
+                        onClick={() => void mark()}
+                      >
+                        Record my review
+                      </button>
+                      <p className="caption">This affects only your workspace.</p>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
           </div>
-          <p>
-            {candidate.changed.includes("model/app.json")
-              ? "One nullable field. Check the model, migration and updated commands."
-              : "No database changes."}{" "}
-            {newTests} new test {newTests === 1 ? "file" : "files"}. The preview uses sample data. Run the
-            checks again after merge.
-          </p>
-          <div className="stack small">
-            {changedPaths(saved.files, ready).map((path) => (
-              <details key={path} className="review-file">
-                <summary>
-                  {candidate.generated.includes(path) ? "Generated · " : ""}
-                  {path}
-                </summary>
-                <FileDiff base={saved.files} files={ready} path={path} />
-              </details>
-            ))}
-          </div>
-          {candidate.generated.length > 0 ? (
-            <div className="stack small panel">
-              <p>
-                The reviewed model requires generated outputs. Commit only the files marked Generated to{" "}
-                <code>{candidate.branch}</code> and review the new head. This leaves the default branch
-                unchanged.
-              </p>
-              <button disabled={!!busy || !canRead} className="primary" onClick={regenerate}>
-                Commit generated files to PR
-              </button>
-            </div>
-          ) : (
-            <>
-              <button className="primary" disabled={trial || !!busy || !canRead} onClick={() => tryIt(true)}>
-                Try proposed app
-              </button>
-              {trial && <Trial key={current.headSha} files={ready} ready={setWorks} />}
-              {!current.reviewedSha && (
-                <>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      disabled={!works}
-                      checked={reviewed && works}
-                      onChange={(e) => check(e.target.checked)}
-                    />
-                    I tried this version and reviewed the full change, including any new tests.
-                  </label>
-                  <div className="line">
-                    <button
-                      className="primary"
-                      disabled={!works || !reviewed || !!busy || !canRead}
-                      onClick={() => void mark()}
-                    >
-                      Record my review
-                    </button>
-                    <p className="caption">This affects only your workspace.</p>
-                  </div>
-                </>
-              )}
-            </>
-          )}
         </div>
       )}
-      {selected && current?.reviewedSha && (!changed || changed === "merged") && (
+      {!showDraft && selected && current?.reviewedSha && (!changed || changed === "merged") && (
         <section className="stack small panel">
           <h3>Check the human merge</h3>
           <p>

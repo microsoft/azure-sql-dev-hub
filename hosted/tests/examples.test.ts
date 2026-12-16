@@ -27,7 +27,7 @@ test("combine local examples in either order without changing user fields, UI ed
       const proposal = exampleEdits(files, kind);
       assert.ok(changedPaths(files, proposal).every((path) => !path.startsWith("db/")));
       const reviewed = localExample(base, files, kind);
-      assert.equal(changedPaths(files, reviewed).length, { soon: 3, reference: 5, loans: 10 }[kind]);
+      assert.equal(changedPaths(files, reviewed).length, { soon: 3, reference: 6, loans: 10 }[kind]);
       await validateSource(base, reviewed, files);
       assert.equal(reviewed[cardPath], original[cardPath]);
       assert.equal(reviewed["db/migrations/0002_notes.sql"], original["db/migrations/0002_notes.sql"]);
@@ -51,6 +51,9 @@ test("examples refuse to replace an edited screen, overlapping file or existing 
     assert.throws(() => localExample(base, files, "loans"));
     assert.equal(files[path], text);
   }
+  assert.throws(() =>
+    localExample(base, { ...base, "tests/agent-reference.test.ts": "// private" }, "reference"),
+  );
   const model = apply(getModel(base), {
     op: "addField",
     field: { id: "Equipment", label: "Item", kind: "date", card: true },

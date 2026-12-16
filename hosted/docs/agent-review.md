@@ -30,7 +30,17 @@ Use `npm start` in `hosted/`. Open [Build with an agent](http://127.0.0.1:4173/?
 5. In a fresh draft, use the field example and the simulated Copilot route. Try a reload and reconnect. Generate the nullable field on the PR branch, inspect the new head and look for Reference in the sample task editor. No generated SQL runs in the browser.
 6. Use **Use equipment loans example** on a fresh board and simulate the pull request. Inspect six proposed files, then four regenerated outputs. Try the app again before recording a review. The reviewed loan example uses the same changes as the local preview. For other requests the simulation discloses the fixed example for the selected scope.
 
-Run `npm test`, `npm run build`, `npm run test:browser -- agent.spec.ts examples.spec.ts` and `npm run test:export`. The clean ZIP test includes a custom field and both new views. For failures use the local diagnostics and check the individual browser projects. Run support cases with synthetic data. Leave tracing disabled around real sign-in and private project content.
+## Try a concurrent model edit
+
+1. In a fresh draft, choose **Use field example**. Connect and save the request, approve a demo handoff and select **Keep working in the browser**.
+2. Rename the business. In **Data**, add a short text field called Inventory tag. Return through **Project** and **Open agent work**. Simulate the proposal. The new Reference field uses the same migration number as the local field.
+3. Switch between **My changes** and **Agent proposal**. Both compare to the saved commit. Download the browser draft separately as a backup. The two previews share no row data. Inspect **Combined model** to see the impact of keeping both fields.
+4. In **Agent proposal**, inspect the generated files and commit them to the PR. Choose **Try proposed app**, then **Show sample tasks**. The proposal uses the original business name. Save and clear a Reference in a task. Inventory tag lives only in the draft at this point.
+5. Record your review and simulate the owner merge. In **Keep version**, select **Both** and then **Combine in draft**. Check that the renamed business, Reference and Inventory tag all appear. Save and verify the combined commit separately.
+
+The combined option keeps the GitHub column order, merges independent settings and appends new local fields. It regenerates SQL and client files in the browser. It cannot resolve different edits to the same setting, conflicting field names or types, or an excessive field count. A choice that would remove a saved column is disabled. Other overlapping source files require individual decisions. If in doubt, cancel and save a local copy. Loading the GitHub version replaces the current draft.
+
+Run `npm test`, `npm run build`, `npm run test:browser -- agent.spec.ts examples.spec.ts` and `npm run test:export`. The clean ZIP test includes a custom field, Reference, both new views and their tests. The local SQL suite covers consecutive migrations, a retained UI and read/write through Data API builder. For failures use the local diagnostics and check the individual browser projects. Run support cases with synthetic data. Leave tracing disabled around real sign-in and private project content.
 
 ## Live provider contracts
 

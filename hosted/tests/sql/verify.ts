@@ -203,12 +203,28 @@ export async function verifyPublished(origin: string, principal: Record<string, 
       assert.equal(await button("Return " + item).count(), 0);
       await button("Edit task for " + item).click();
       assert.equal(await page.getByLabel("Equipment", { exact: true }).inputValue(), item);
+      // Both independently added fields survive a real DAB read, write and
+      // page reload in the combined UI. Keep the earlier task data intact.
+      const reference = page.getByLabel("Reference", { exact: true });
+      const tag = page.getByLabel("Inventory tag", { exact: true });
+      assert.equal(await reference.inputValue(), "");
+      assert.equal(await tag.inputValue(), "");
+      await reference.fill("Field from PR");
+      await tag.fill("Field from browser");
+      await button("Save task").click();
+      await page.getByText("Task saved.", { exact: true }).waitFor();
+      await page.reload();
+      await button("Loans").click();
+      await button("Edit task for " + item).click();
+      assert.equal(await reference.inputValue(), "Field from PR");
+      assert.equal(await tag.inputValue(), "Field from browser");
+      assert.equal(await page.getByLabel("Equipment", { exact: true }).inputValue(), item);
       await button("Delete").click();
       await button("Confirm delete").click();
       await page.getByText("Task deleted.", { exact: true }).waitFor();
       assert.equal(await page.locator(".loan-row").count(), 0);
-      assert.equal(writes.length, 8);
-      assert.deepEqual(origins, Array(8).fill(origin));
+      assert.equal(writes.length, 9);
+      assert.deepEqual(origins, Array(9).fill(origin));
       assert.deepEqual(violations, []);
       assert.deepEqual(errors, []);
     } finally {

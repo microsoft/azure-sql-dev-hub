@@ -269,7 +269,7 @@ test("generate SQL only for an approved nullable field, write it to the PR branc
   const n = await examplePull(f.api, f.saved, f.request);
   const draft = await resolveProposal(f.conn, base, f.saved, f.op, n);
   assert.ok(draft.files);
-  assert.deepEqual(draft.changed, [modelPath]);
+  assert.deepEqual(draft.changed, [modelPath, "tests/agent-reference.test.ts"]);
   assert.equal(draft.generated.length, 4);
   assert.match(draft.files["db/migrations/0002_reference.sql"], /nvarchar\(80\) NULL/);
   assert.equal(getModel(draft.files).fields.length, 1);

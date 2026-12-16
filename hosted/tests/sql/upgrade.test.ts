@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { localExample } from "../../packages/compiler/examples.ts";
-import { compile, generate, apply, getModel, type Field } from "../../packages/compiler/model.ts";
+import { combine } from "../../packages/github/compare.ts";
+import { compile, generate, apply, getModel, modelPath, type Field } from "../../packages/compiler/model.ts";
 import { starter, template } from "../../scripts/starter.ts";
 import {
   migrate,
@@ -74,35 +75,66 @@ test(
       for (const field of fields) assert.equal(kept[field.id], changes[field.id as keyof typeof changes]);
       const source = starter();
       const loans = localExample(source, compile(source, model), "loans");
-      const ui = buildLoans(t, loans);
       assert.equal(await migrate(db, owner, loans), 1);
       assert.equal(await migrate(db, owner, loans), 0);
       assert.equal(
         (await db.request().query("SELECT COUNT(*) n FROM dbo.Tasks WHERE equipment IS NULL")).recordset[0].n,
         30,
       );
-      await testRuntime(login, changes, join(template, ".artifacts/dab"), async (origin, principal) => {
-        // Exceed the DAB page size. Real nextLink handling must work while a
-        // previous UI release reads views with newer nullable columns.
-        await db.request().query(`
+      // A PR and a concurrent browser edit both propose migration 0007.
+      // Publish the PR first, then the explicitly combined draft. The new
+      // local migration must follow the deployed column and preserve its data.
+      const proposed = localExample(source, loans, "reference");
+      const draft = compile(
+        loans,
+        apply(getModel(loans), {
+          op: "addField",
+          field: { id: "inventoryTag", label: "Inventory tag", kind: "shortText", card: true },
+        }),
+      );
+      assert.equal(await migrate(db, owner, proposed), 1);
+      await db.request().query("UPDATE dbo.Tasks SET reference=N'Reviewed' WHERE id=1");
+      const all = await combine(source, loans, draft, proposed, { [modelPath]: "combined" });
+      assert.equal(all["db/migrations/0007_reference.sql"], proposed["db/migrations/0007_reference.sql"]);
+      assert.match(all["db/migrations/0008_inventoryTag.sql"], /ADD \[inventoryTag\]/);
+      assert.equal(all["db/migrations/0007_inventoryTag.sql"], undefined);
+      assert.equal(await migrate(db, owner, all), 1);
+      assert.equal(await migrate(db, owner, all), 0);
+      const preserved = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1"))
+        .recordset[0];
+      assert.equal(preserved.reference, "Reviewed");
+      assert.equal(preserved.inventoryTag, null);
+      await db.request().query("UPDATE dbo.Tasks SET inventoryTag=N'Local' WHERE id=1");
+      const ui = buildLoans(t, all);
+      await testRuntime(
+        login,
+        { ...changes, reference: "REF 5", inventoryTag: "TAG 2" },
+        join(template, ".artifacts/dab"),
+        async (origin, principal) => {
+          // Exceed the DAB page size. Real nextLink handling must work while a
+          // previous UI release reads views with newer nullable columns.
+          await db.request().query(`
           INSERT dbo.Tasks(title,status,priority,projectId)
           SELECT TOP (80) CONCAT(N'Paging fixture ',ROW_NUMBER() OVER(ORDER BY a.id,b.id)),'todo','normal',2
           FROM dbo.Tasks a CROSS JOIN dbo.Tasks b
         `);
-        const before = (await db.request().query("SELECT version FROM dbo.Tasks WHERE id=1")).recordset[0]
-          .version;
-        await verifyPublished(origin, principal, ui);
-        const after = (await db.request().query("SELECT version FROM dbo.Tasks WHERE id=1")).recordset[0]
-          .version;
-        assert.equal(after, before + 3, "each engine updates exactly once, including a lost response");
-        const rows = await db
-          .request()
-          .query("DELETE FROM dbo.Tasks WHERE title LIKE N'Paging fixture %' AND projectId=2");
-        assert.equal(rows.rowsAffected[0], 80);
-      });
+          const before = (await db.request().query("SELECT version FROM dbo.Tasks WHERE id=1")).recordset[0]
+            .version;
+          await verifyPublished(origin, principal, ui);
+          const after = (await db.request().query("SELECT version FROM dbo.Tasks WHERE id=1")).recordset[0]
+            .version;
+          assert.equal(after, before + 3, "each engine updates exactly once, including a lost response");
+          const rows = await db
+            .request()
+            .query("DELETE FROM dbo.Tasks WHERE title LIKE N'Paging fixture %' AND projectId=2");
+          assert.equal(rows.rowsAffected[0], 80);
+        },
+      );
       assert.equal((await db.request().query("SELECT COUNT(*) n FROM dbo.Tasks")).recordset[0].n, 30);
       const saved = (await asCaller(db).query(caller + "SELECT * FROM app.v_tasks WHERE id=1")).recordset[0];
       for (const field of fields) assert.equal(saved[field.id], changes[field.id as keyof typeof changes]);
+      assert.equal(saved.reference, "Reviewed");
+      assert.equal(saved.inventoryTag, "Local");
     });
   },
 );

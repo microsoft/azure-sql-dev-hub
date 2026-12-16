@@ -104,7 +104,7 @@ test("direct task resumes after reload and creates a separately reviewed field o
   await expect(dialog(page)).toContainText("4 pending regeneration");
   await expect(btn(page, "Try proposed app")).toHaveCount(0);
   await btn(page, "Commit generated files to PR").click();
-  await expect(dialog(page)).toContainText("5 proposed");
+  await expect(dialog(page)).toContainText("6 proposed");
   await btn(page, "Try proposed app").click();
   await trial(page).getByText("Sketch the launch page").click();
   await expect(trial(page).getByLabel("Reference")).toBeVisible();
@@ -286,4 +286,106 @@ test("recover a blocked, then closed or changed pull without carrying the old re
   await expect(dialog(page).getByRole("alert")).toContainText("closed without a merge");
   await expect(btn(page, "Try proposed app")).toHaveCount(0);
   await expect(original(page).getByRole("button", { name: "Due soon" })).toHaveCount(0);
+});
+
+test("review both sides of the model before merge and preserve two independent additions in the exported draft", async ({
+  page,
+  browserName,
+}) => {
+  await prepare(page, "github", true);
+  await btn(page, "Keep working in the browser").click();
+  await page.getByLabel("Business name").fill("Local workshop");
+  await page.getByLabel("Business name").press("Enter");
+  await btn(page, "Data").click();
+  await page.getByLabel("Label", { exact: true }).fill("Inventory tag");
+  await btn(page, "Apply field").click();
+  await expect(page.locator(".data-page")).toContainText("Inventory tag");
+  await btn(page, "Project").click();
+  await expect(page.locator(".agent-card")).toContainText("Add a nullable Reference field");
+  await expect(page.locator(".agent-card")).toContainText("Recorded");
+  await btn(page, "Open agent work").click();
+  await btn(page, "Simulate pull request").click();
+  const sheet = dialog(page);
+  await expect(sheet).toContainText("One file differs on both sides");
+  await expect(sheet).toContainText("dbo.Tasks.reference");
+  await expect(sheet).toContainText("nvarchar(80)");
+  await expect(sheet).toContainText("can be combined after merge");
+  await sheet.locator(".model-review summary").click();
+  await expect(sheet.locator(".model-review")).toContainText("0003_inventoryTag.sql");
+  await expect(sheet.locator(".model-review")).toContainText("Local workshop");
+  await btn(page, "My changes").click();
+  await expect(btn(page, "My changes")).toHaveAttribute("aria-pressed", "true");
+  await expect(btn(page, "Commit generated files to PR")).toHaveCount(0);
+  const before = await downloadBoard(page, "Download browser draft");
+  expect(before["db/migrations/0002_inventoryTag.sql"]).toContain("ADD [inventoryTag]");
+  expect(before["db/migrations/0002_reference.sql"]).toBeUndefined();
+  expect(before["tests/agent-reference.test.ts"]).toBeUndefined();
+  await expect(
+    sheet.locator(".review-file summary").filter({ hasText: "0002_inventoryTag.sql" }),
+  ).toHaveCount(1);
+  await expect(sheet.locator(".review-file summary").filter({ hasText: "0002_reference.sql" })).toHaveCount(
+    0,
+  );
+  await btn(page, "Agent proposal").click();
+  await expect(sheet.locator(".review-file summary").filter({ hasText: "0002_reference.sql" })).toHaveCount(
+    1,
+  );
+  await expect(
+    sheet.locator(".review-file summary").filter({ hasText: "0002_inventoryTag.sql" }),
+  ).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await sheet.locator(".review-file summary").filter({ hasText: "model/app.json" }).click();
+  expect(await sheet.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await btn(page, "Commit generated files to PR").click();
+  await btn(page, "Try proposed app").click();
+  await btn(page, "Show sample tasks").click();
+  const app = trial(page);
+  const task = app.locator(".list").getByText("Sketch the launch page");
+  await task.click();
+  await expect(app.getByLabel("Inventory tag")).toHaveCount(0);
+  await app.getByLabel("Reference").fill("Example in trial only");
+  await app.getByRole("button", { name: "Save task" }).click();
+  await task.click();
+  await expect(app.getByLabel("Reference")).toHaveValue("Example in trial only");
+  await mark(page);
+  const choice = sheet.getByLabel("Keep version");
+  await expect(choice).toHaveValue("");
+  expect(await choice.locator('option[value="local"]').isDisabled()).toBe(true);
+  await expect(btn(page, "Combine in draft")).toBeDisabled();
+  await sheet.locator(".model-review summary").click();
+  await expect(sheet.locator(".model-review")).toContainText("0003_inventoryTag.sql");
+  expect(await sheet.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  if (browserName === "chromium") {
+    const result = await new AxeBuilder({ page })
+      .setLegacyMode()
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(
+      result.violations
+        .filter((v) => v.impact === "critical" || v.impact === "serious")
+        .map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    ).toEqual([]);
+  }
+  await choice.selectOption("combined");
+  await btn(page, "Combine in draft").click();
+  await expect(btn(page, "Save changes to GitHub")).toBeEnabled();
+  await expect(btn(page, "Continue to Azure")).toHaveCount(0);
+  await btn(page, "Save changes to GitHub").click();
+  await expect(btn(page, "Simulate verification")).toBeVisible();
+  await btn(page, "Back to workspace").click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(original(page).getByRole("heading", { name: "Local workshop" })).toBeVisible();
+  await original(page).getByText("Sketch the launch page").click();
+  await expect(original(page).getByLabel("Reference")).toHaveValue("");
+  await expect(original(page).getByLabel("Inventory tag")).toHaveValue("");
+  await btn(page, "Project").click();
+  await btn(page, "Continue in VS Code").click();
+  const saved = await downloadBoard(page, "Download saved revision");
+  expect(saved["tests/agent-reference.test.ts"]).toContain("allow clearing");
+  expect(saved["db/migrations/0002_reference.sql"]).toContain("ADD [reference]");
+  expect(saved["db/migrations/0003_inventoryTag.sql"]).toContain("ADD [inventoryTag]");
+  expect(saved["db/migrations/0002_inventoryTag.sql"]).toBeUndefined();
+  expect(saved["model/app.json"]).toContain("Local workshop");
+  expect(JSON.stringify(saved)).not.toContain("Example in trial only");
 });

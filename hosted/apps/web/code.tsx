@@ -133,10 +133,20 @@ export function Editor() {
   );
 }
 
-export function FileDiff({ base, files, path }: { base: Files; files: Files; path: string }) {
+export function FileDiff({
+  base,
+  files,
+  path,
+  anchor,
+}: {
+  base: Files;
+  files: Files;
+  path: string;
+  anchor?: boolean;
+}) {
   const parts = diffLines(base[path] || "", files[path] || "", { maxEditLength: 1600, timeout: 120 });
   return (
-    <article className="diff" id={"diff-" + path}>
+    <article className="diff" id={anchor ? "diff-" + path : undefined}>
       <h3>
         <code>{path}</code>
       </h3>
@@ -204,7 +214,7 @@ export function Changes() {
           </div>
         )}
         {modified.map((path) => (
-          <FileDiff key={path} path={path} base={base} files={files} />
+          <FileDiff key={path} path={path} base={base} files={files} anchor />
         ))}
       </section>
       <aside className="rail inspector">

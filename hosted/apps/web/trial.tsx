@@ -1,8 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { fieldKinds, type Field } from "../../packages/compiler/model.ts";
 import type { Files } from "../../packages/contracts/index.ts";
 import { usePreview } from "./usePreview.tsx";
 
-export function Trial({ files, ready }: { files: Files; ready: (ok: boolean) => void }) {
+export function Trial({
+  files,
+  ready,
+  field,
+}: {
+  files: Files;
+  ready: (ok: boolean) => void;
+  field?: Field;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
   const preview = usePreview(files, "Proposed app");
   useEffect(() => {
     ready(preview.healthy);
@@ -23,7 +33,29 @@ export function Trial({ files, ready }: { files: Files; ready: (ok: boolean) => 
           {preview.problem.file} {preview.problem.message}
         </p>
       )}
-      <div className="trial">{preview.frame}</div>
+      {field && (
+        <div className="line panel">
+          <p>
+            Open a task, set{" "}
+            <strong>
+              <bdi>{field.label}</bdi>
+            </strong>{" "}
+            ({fieldKinds[field.kind].label}), save and reopen it. Try clearing it again.
+          </p>
+          <button
+            disabled={!preview.healthy}
+            onClick={() => {
+              preview.navigate("list");
+              frame.current?.scrollIntoView({ block: "nearest" });
+            }}
+          >
+            Show sample tasks
+          </button>
+        </div>
+      )}
+      <div className="trial" ref={frame}>
+        {preview.frame}
+      </div>
       <p>
         Try the behavior and the edge cases. This separate preview uses sample rows and a sample date of March
         15, 2027. It cannot prove a production build or a database change.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { examples, type Example } from "../../packages/agent-handoff/examples.ts";
 import type { Files } from "../../packages/contracts/index.ts";
+import { getModel } from "../../packages/compiler/model.ts";
 import { changedPaths } from "../../packages/contracts/integrity.ts";
 import { validateSource } from "../../packages/github/source.ts";
 import { FileDiff } from "./code.tsx";
@@ -63,7 +64,11 @@ function ReviewExample({ kind, cancel }: { kind: Example; cancel: () => void }) 
     <div className="stack">
       <p>{entry.impact}</p>
       <p className="panel">{entry.tryIt}</p>
-      <Trial files={proposed} ready={setWorks} />
+      <Trial
+        files={proposed}
+        ready={setWorks}
+        field={kind === "reference" ? getModel(proposed).fields.at(-1) : undefined}
+      />
       <section className="stack small">
         <h3>Review {changes.length} changed files</h3>
         <p>

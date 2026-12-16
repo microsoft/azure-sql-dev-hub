@@ -107,6 +107,7 @@ export function exampleEdits(files: Files, kind: Example): Files {
     });
     next[modelPath] = JSON.stringify(model, null, 2) + "\n";
   }
+  if (kind === "reference") add("tests/agent-reference.test.ts", referenceTest);
   if (kind === "soon") {
     add(uiRoot + "components/dueSoon.ts", filterSource);
     add("tests/agent-due-soon.test.ts", filterTest);
@@ -160,5 +161,27 @@ test("due soon includes both boundaries, preserves filters and leaves the data i
   const member = filterTasks(tasks, { projectId: 1, memberId: tasks[0].memberId! }, day);
   assert.ok(dueSoon(member, day).every(task => task.memberId === tasks[0].memberId));
   assert.deepEqual(tasks, before);
+});
+`;
+
+const referenceTest = `import { test } from "node:test";
+import assert from "node:assert/strict";
+import { command } from "../dab/ui/src/data/board.ts";
+import { fixture } from "../dab/ui/src/data/fixture.ts";
+
+test("existing tasks accept an optional reference up to 80 characters and allow clearing it", async () => {
+  const api = fixture();
+  const first = (await api.read()).tasks[0];
+  assert.equal(first.reference, null);
+  const limit = "R".repeat(80);
+  const save = command({ ...first, reference: limit });
+  const receipt = await api.write(save);
+  assert.equal(receipt.code, "applied");
+  assert.deepEqual(await api.write(save), receipt);
+  const updated = (await api.read()).tasks.find((task) => task.id === first.id)!;
+  assert.equal(updated.reference, limit);
+  assert.equal((await api.write(command({ ...updated, reference: limit + "x" }))).code, "invalid_request");
+  assert.equal((await api.write(command({ ...updated, reference: null }))).code, "applied");
+  assert.equal((await api.read()).tasks.find((task) => task.id === first.id)?.reference, null);
 });
 `;

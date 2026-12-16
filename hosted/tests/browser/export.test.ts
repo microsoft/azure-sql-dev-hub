@@ -19,7 +19,8 @@ test("a customized ZIP installs, tests and builds away from the workspace", { ti
     op: "addField",
     field: { id: "customerReference", label: "Customer reference", card: true, kind: "shortText" },
   });
-  const zip = unzipSync(archive(localExample(base, compile(files, model), "loans")));
+  const loans = localExample(base, compile(files, model), "loans");
+  const zip = unzipSync(archive(localExample(base, loans, "reference")));
   const cwd = mkdtempSync(join(tmpdir(), "board-export-"));
   // A nested Node test runner otherwise silently skips every generated test.
   const env = { ...process.env };
@@ -48,6 +49,8 @@ test("a customized ZIP installs, tests and builds away from the workspace", { ti
       "tests/agent-due-soon.test.ts",
       "db/migrations/0003_equipment.sql",
       "tests/agent-loans.test.ts",
+      "db/migrations/0004_reference.sql",
+      "tests/agent-reference.test.ts",
       "dab/ui/src/components/LoanDesk.tsx",
     ]) {
       assert.ok(existsSync(join(cwd, name)), name);

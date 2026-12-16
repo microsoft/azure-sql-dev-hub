@@ -8,7 +8,9 @@ import { repoUrl, repoName, operatorOf, sameOwner } from "../../packages/github/
 import { type Intent } from "../../packages/github/auth.ts";
 import { starterChanges } from "../../packages/github/upgrade.ts";
 import { type Revision, verifyImport } from "../../packages/github/repository.ts";
-import { combine, compare } from "../../packages/github/compare.ts";
+import { combine, compare, type VersionChoice } from "../../packages/github/compare.ts";
+import { modelPath } from "../../packages/compiler/model.ts";
+import { ModelChanges } from "./model-review.tsx";
 import { useRemote } from "./remote.tsx";
 import { useWorkspace } from "./workspace.tsx";
 import { FileDiff } from "./code.tsx";
@@ -368,9 +370,9 @@ export function CompareRevision({
 }) {
   const { files, base, replace, preview } = useWorkspace();
   const { project, connection, busy, run } = useRemote();
-  const [choices, choose] = useState<Record<string, "local" | "remote">>({});
+  const [choices, choose] = useState<Record<string, VersionChoice>>({});
   const previous = project.saved?.files || base;
-  const { mine, theirs, ancestor, latest, overlaps } = compare(base, previous, files, remote.files);
+  const { mine, theirs, ancestor, latest, overlaps, model } = compare(base, previous, files, remote.files);
   const changes = Array.from(new Set([...mine, ...theirs]));
   async function adopt(merge: boolean) {
     if (!connection) return;
@@ -429,15 +431,27 @@ export function CompareRevision({
               <FileDiff path={path} base={ancestor} files={latest} />
             </>
           )}
+          {path === modelPath && model && <ModelChanges review={model} latest={latest} />}
           {overlaps.includes(path) && (
             <label>
               Keep version
               <select
                 value={choices[path] || ""}
-                onChange={(e) => choose({ ...choices, [path]: e.target.value as "local" | "remote" })}
+                onChange={(e) => {
+                  const next = { ...choices };
+                  const value = e.target.value;
+                  if (value === "local" || value === "remote" || value === "combined") next[path] = value;
+                  else delete next[path];
+                  choose(next);
+                }}
               >
                 <option value="">Decide for this file</option>
-                <option value="local">Local</option>
+                {path === modelPath && model?.combined && (
+                  <option value="combined">Both · combine settings and fields</option>
+                )}
+                <option disabled={path === modelPath && !model?.allowLocal} value="local">
+                  Local
+                </option>
                 <option value="remote">GitHub</option>
               </select>
             </label>

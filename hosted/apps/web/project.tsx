@@ -19,6 +19,7 @@ import { useWorkspace } from "./workspace.tsx";
 import { note } from "./diagnostics.ts";
 import { useRemote } from "./remote.tsx";
 import { config } from "../config.ts";
+import { taskTitle } from "./task-title.ts";
 import { taskLabels } from "./agent-run.tsx";
 import { names } from "../../packages/agent-handoff/request.ts";
 import { labels } from "./verification.tsx";
@@ -79,6 +80,7 @@ export function Project({ children }: { children?: ReactNode }) {
   const { model, preview, download, show, navigate, code, files } = useWorkspace();
   const { project } = useRemote();
   const { saved, pending, check, task, proposal, lastProposal, environment } = project;
+  const title = task && saved && taskTitle(saved);
   const [stage, setStage] = useState(2);
   const [proof, setProof] = useState<{ source: typeof files; results: boolean[] }>();
   async function checkSamples() {
@@ -112,7 +114,14 @@ export function Project({ children }: { children?: ReactNode }) {
         <p>Team task board · React, TypeScript and Data API builder</p>
         <div className="line status-line">
           <span className="badge">
-            This browser · {preview.healthy ? "Running on samples" : "Check preview"}
+            This browser ·{" "}
+            {preview.healthy
+              ? "Running on samples"
+              : preview.loading
+                ? "Building preview"
+                : preview.paused
+                  ? "Preview paused"
+                  : "Check preview"}
           </span>
           <span className="badge">{cloudLabel(project)}</span>
         </div>
@@ -137,12 +146,17 @@ export function Project({ children }: { children?: ReactNode }) {
         )}
         <ProjectRelease />
         {task && (
-          <section className="panel line">
+          <section className="panel line agent-card">
             <div>
               <h3>
                 {config.simulation ? "Simulation · " : ""}
                 {names[task.provider]}
               </h3>
+              {title && (
+                <p>
+                  <bdi>{title}</bdi>
+                </p>
+              )}
               <p>
                 {task.state === "completed" && proposal ? "Task complete" : taskLabels[task.state]}
                 {proposal && (
@@ -153,6 +167,11 @@ export function Project({ children }: { children?: ReactNode }) {
                     <code>{proposal.headSha.slice(0, 12)}</code>
                   </>
                 )}
+              </p>
+              <p className="caption">
+                Base <code>{task.baseSha.slice(0, 12)}</code> ·{" "}
+                {task.providerTaskId ? "Task checked" : "Recorded"}{" "}
+                <time dateTime={task.observedAt}>{new Date(task.observedAt).toLocaleString()}</time>
               </p>
             </div>
             <button className="push primary" onClick={() => show("agent")}>

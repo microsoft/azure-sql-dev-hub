@@ -61,3 +61,20 @@
     height: 70dvh;
   }
 }
+
+.agent-card > div {
+  min-width: 0;
+  flex: 1 1 26rem;
+  overflow-wrap: anywhere;
+}
+.agent-card p {
+  margin-top: 5px;
+}
+.agent-flow .pills button {
+  min-height: 36px;
+}
+.agent-flow .diff pre span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  width: auto;
+}

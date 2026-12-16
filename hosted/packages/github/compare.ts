@@ -1,4 +1,5 @@
-import { compile, editable, getModel } from "../compiler/model.ts";
+import { reviewModel } from "./model-merge.ts";
+import { compile, editable, getModel, modelPath } from "../compiler/model.ts";
 import type { Files } from "../contracts/index.ts";
 import { changedPaths } from "../contracts/integrity.ts";
 import { requireThat } from "./api.ts";
@@ -37,8 +38,11 @@ export function compare(base: Files, previous: Files, local: Files, remote: File
   const mine = changedPaths(ancestor, local).filter(editable);
   const theirs = changedPaths(ancestor, latest).filter(editable);
   const overlaps = mine.filter((path) => theirs.includes(path) && local[path] !== latest[path]);
-  return { ancestor, latest, mine, theirs, overlaps };
+  const model = overlaps.includes(modelPath) ? reviewModel(ancestor, local, latest) : undefined;
+  return { ancestor, latest, mine, theirs, overlaps, model };
 }
+
+export type VersionChoice = "local" | "remote" | "combined";
 
 // The user sees both diffs and resolves overlaps by file. Preserve the remote
 // baseline, regenerate derived files and re-check the additive model before save.
@@ -47,13 +51,24 @@ export async function combine(
   previous: Files,
   local: Files,
   remote: Files,
-  choices: Record<string, "local" | "remote">,
+  choices: Record<string, VersionChoice>,
 ) {
-  const { mine, latest, overlaps } = compare(base, previous, local, remote);
+  const { mine, latest, overlaps, model } = compare(base, previous, local, remote);
   const next = { ...latest };
-  for (const path of overlaps) requireThat(["local", "remote"].includes(choices[path]), "conflict");
+  for (const path of overlaps) {
+    const version = choices[path];
+    if (path === modelPath && version === "combined") requireThat(model?.combined, "conflict");
+    else {
+      requireThat(version === "local" || version === "remote", "conflict");
+      if (path === modelPath && version === "local") requireThat(model?.allowLocal, "conflict");
+    }
+  }
   for (const path of mine) {
     if (overlaps.includes(path) && choices[path] === "remote") continue;
+    if (path === modelPath && model?.combined && choices[path] === "combined") {
+      next[path] = model.combined[path];
+      continue;
+    }
     requireThat(Object.hasOwn(local, path), "policy");
     next[path] = local[path];
   }
