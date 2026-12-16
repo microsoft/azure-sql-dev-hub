@@ -28,6 +28,7 @@
     "test:export": "node --test tests/browser/export.test.ts",
     "setup:starter": "npm ci --prefix templates/task-board/react-dab && npm run setup --prefix templates/task-board/react-dab",
     "format": "prettier --write apps packages scripts services/auth/src tests",
+    "test:delivery": "node --test tests/sql/delivery.test.ts",
     "test:sql": "npm run test:sql --prefix templates/task-board/react-dab && node --test --test-concurrency=1 \"tests/sql/*.test.ts\""
   },
   "dependencies": {

@@ -1,16 +1,8 @@
-import { durationBucket, isMetric, type Metric } from "../../packages/checks/events.ts";
-import { entra } from "./entra.ts";
 import { test, expect } from "@playwright/test";
 import { resolve } from "node:path";
-import { staticSite } from "./site.ts";
-import { randomBytes, createHash } from "node:crypto";
-import { gateway } from "../../services/auth/src/gateway.ts";
 import { initRepo, contents, simulation } from "../../packages/rehearsal/github.ts";
-import { gitHubRoute } from "../github-route.ts";
+import { interceptSite, web } from "./intercept-site.ts";
 
-const web = "https://studio.example.org";
-const preview = "https://preview.example.net";
-const appId = "Iv23TrialExample";
 const root = resolve(".cache/host");
 
 // All origins are intercepted, including navigation, workers, fonts and preflight.
@@ -20,11 +12,6 @@ for (const project of ["board", "brief"])
     test(
       "deployed configuration, " + project + ", " + flow + " authorization, private save and consent",
       async ({ context, page }) => {
-        const failures: string[] = [];
-        const token = randomBytes(32).toString("base64url");
-        const code = randomBytes(24).toString("base64url");
-        const secret = randomBytes(32).toString("hex");
-        const identity = entra(web, failures);
         let writes = 0;
         const app = simulation({
           delay: 0,
@@ -40,91 +27,8 @@ for (const project of ["board", "brief"])
           },
         });
         if (project === "brief") await initRepo(app.world, "crm-lite");
-        const events: object[] = [];
-        const sent: Metric[] = [];
-        let challenge = "",
-          exchanges = 0,
-          metrics = 0;
-        const handler = gateway(
-          { origin: web, appId, secret, metrics: true, build: "test-stage" },
-          async (_, init) => {
-            const form = init?.body as URLSearchParams;
-            if (
-              form.get("client_secret") !== secret ||
-              form.get("code") !== code ||
-              form.get("redirect_uri") !== web + "/github.html" ||
-              createHash("sha256")
-                .update(form.get("code_verifier") || "")
-                .digest("base64url") !== challenge
-            )
-              return Response.json({ error: "bad_verification_code" });
-            exchanges++;
-            return Response.json({
-              access_token: token,
-              token_type: "bearer",
-              expires_in: 28800,
-              refresh_token: "excluded-refresh",
-            });
-          },
-        );
-        await context.route("**/*", async (route) => {
-          const r = route.request(),
-            url = new URL(r.url());
-          // WebKit also routes the sandbox’s in-memory bundle through Playwright.
-          if (url.protocol === "blob:" && url.pathname.startsWith("null/")) return route.continue();
-          if (identity.handles(url)) return identity.respond(route);
-          const headers = await r.allHeaders();
-          const reject = (why: string) => {
-            failures.push(why);
-            return route.abort();
-          };
-          if (url.origin === "https://api.github.com")
-            return gitHubRoute(route, web, token, app.send, reject);
-          if (headers.authorization || r.url().includes(token) || r.url().includes(secret))
-            return reject("unexpected credential");
-          if (url.origin === "https://github.com" && url.pathname === "/login/oauth/authorize") {
-            challenge = url.searchParams.get("code_challenge") || "";
-            if (url.searchParams.get("client_id") !== appId || !challenge || headers.referer)
-              return reject("bad OAuth");
-            const to = web + "/github.html?state=" + url.searchParams.get("state") + "&code=" + code;
-            return route.fulfill({
-              contentType: "text/html",
-              body: "<script>location.replace(" + JSON.stringify(to) + ")</script>",
-            });
-          }
-          if (url.origin === web && url.pathname.startsWith("/api/")) {
-            const api =
-              url.pathname === "/api/metrics"
-                ? "metrics"
-                : url.pathname.endsWith("/begin")
-                  ? "begin"
-                  : "exchange";
-            if (api === "metrics") {
-              metrics++;
-              const event = r.postDataJSON();
-              if (
-                headers.referer ||
-                headers.authorization ||
-                headers.cookie ||
-                !isMetric(event) ||
-                durationBucket(event.durationMs) !== event.durationMs
-              )
-                return reject("unsafe metrics");
-              sent.push(event);
-            }
-            const result = await handler(
-              api,
-              new Request(r.url(), { headers, method: r.method(), body: r.postData() }),
-              (event) => events.push(event),
-            );
-            return route.fulfill({
-              status: result.status,
-              headers: result.headers,
-              ...(result.jsonBody ? { json: result.jsonBody } : {}),
-            });
-          }
-          return staticSite(route, root, web, preview, reject, project === "board" && flow === "popup");
-        });
+        const network = await interceptSite(context, root, app.send, project === "board" && flow === "popup");
+        const { identity, failures, sent, events, secret, token, code } = network;
         const button = (name: string) => page.getByRole("button", { name, exact: true });
         if (project === "brief") {
           await page.goto(web + "/?intent=brief&template=crm-lite");
@@ -138,7 +42,7 @@ for (const project of ["board", "brief"])
           await expect(button("Create repository and save")).toHaveCount(0);
           await button("Inspect repository").click();
           await expect(page.getByText("# crm-lite")).toBeVisible();
-          expect(metrics).toBe(0);
+          expect(network.metrics).toBe(0);
           const agree = () => page.getByLabel(/I reviewed both files/).check();
           await agree();
           await button("Add the two files").click();
@@ -155,7 +59,7 @@ for (const project of ["board", "brief"])
           expect(app.world.repos).toHaveLength(1);
           expect(repo.runs).toHaveLength(0);
           expect(writes).toBe(1);
-          expect(exchanges).toBe(flow === "popup" ? 1 : 2);
+          expect(network.exchanges).toBe(flow === "popup" ? 1 : 2);
           expect(contents(repo)["README.md"]).toBe("# crm-lite\n");
           expect(contents(repo)["BRIEF.md"]).toContain("Redacted example");
           await expect(page.getByRole("link", { name: "View saved commit" })).toHaveAttribute(
@@ -166,7 +70,7 @@ for (const project of ["board", "brief"])
             "href",
             "https://codespaces.new/demo-owner/crm-lite",
           );
-          expect(metrics).toBe(0);
+          expect(network.metrics).toBe(0);
           await page.getByText("Diagnostics and local data").click();
           await page.getByLabel("Share these measurements").check();
           await button("Copy agent instructions").click();
@@ -192,9 +96,9 @@ for (const project of ["board", "brief"])
               .getByRole("button", { name: "Loans", exact: true }),
           ).toBeVisible();
           await expect(page.locator(".save-status")).toContainText("Saved in this browser");
-          expect(exchanges).toBe(0);
+          expect(network.exchanges).toBe(0);
           expect(app.world.repos).toHaveLength(0);
-          expect(metrics).toBe(0);
+          expect(network.metrics).toBe(0);
           if (flow === "popup") {
             await button("Project").click();
             await button("Build with an agent").click();
@@ -213,7 +117,7 @@ for (const project of ["board", "brief"])
               .click();
             expect((await download).suggestedFilename()).toMatch(/\.zip$/);
             await page.keyboard.press("Escape");
-            expect(exchanges).toBe(0);
+            expect(network.exchanges).toBe(0);
             expect(app.world.repos).toHaveLength(0);
           }
           await button("Publish").click();
@@ -221,7 +125,7 @@ for (const project of ["board", "brief"])
           await button(flow === "popup" ? "Connect GitHub" : "Sign in in this tab").click();
           await expect(page.getByRole("dialog")).toContainText("Connected as demo-owner");
           await expect(page.getByLabel("Business name")).toHaveValue("Redacted example");
-          expect(exchanges).toBe(1);
+          expect(network.exchanges).toBe(1);
           expect(page.url()).not.toMatch(/(state|code)=/);
           await button("Save to GitHub only").click();
           await expect(page.getByRole("dialog")).toContainText("Saved on GitHub");
@@ -235,7 +139,7 @@ for (const project of ["board", "brief"])
           await expect(page.getByRole("dialog")).toContainText("Run 1001");
           await button("Refresh checks").click();
           await expect(page.getByRole("dialog")).toContainText("Actions · Checks passed");
-          expect(metrics).toBe(0);
+          expect(network.metrics).toBe(0);
           await button("Continue to Azure").click();
           if (flow === "redirect") {
             identity.state.guest = true;

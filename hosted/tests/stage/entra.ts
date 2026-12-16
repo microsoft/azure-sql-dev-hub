@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { type Route } from "@playwright/test";
 import { azureSimulation, demoAccount } from "../../packages/rehearsal/azure.ts";
+import { addresses, type Target } from "../../packages/azure/inventory.ts";
 import { scope } from "../../packages/azure/signin.ts";
 import { management } from "../../packages/azure/arm.ts";
 const { tenant, owner } = demoAccount;
@@ -12,8 +13,21 @@ const clientInfo = json({ uid: owner, utid: tenant });
 
 // Network boundary for the actual MSAL bundle. Only synthetic codes and
 // credentials. The browser must use PKCE and the dedicated redirect page.
-export function entra(web: string, failures: string[]) {
-  const azure = azureSimulation();
+export interface Delivery {
+  azure: ReturnType<typeof azureSimulation>;
+  target: Target;
+}
+function accessChange(target: Target, path: string, method: string) {
+  const { rg, deploy, federation } = addresses(target);
+  if (method === "PUT" && (path === rg || path === deploy)) return true;
+  const roles = rg + "/providers/Microsoft.Authorization/roleAssignments/";
+  return (
+    (method === "PUT" || method === "DELETE") &&
+    (path === federation || (path.startsWith(roles) && /^[a-f0-9-]{36}$/.test(path.slice(roles.length))))
+  );
+}
+export function entra(web: string, failures: string[], delivery?: Delivery) {
+  const azure = delivery?.azure ?? azureSimulation();
   const state = { requests: 0, exchanges: 0, writes: 0, guest: false };
   const code = randomBytes(28).toString("base64url");
   const token = randomBytes(31).toString("base64url");
@@ -30,7 +44,7 @@ export function entra(web: string, failures: string[]) {
     };
     const cors = {
       "Access-Control-Allow-Origin": web,
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Methods": delivery ? "GET, POST, PUT, DELETE, OPTIONS" : "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers":
         headers["access-control-request-headers"] || "Content-Type,Authorization,x-ms-client-request-id",
       "Access-Control-Allow-Credentials": "true",
@@ -44,7 +58,8 @@ export function entra(web: string, failures: string[]) {
         !(request.method() === "POST" && url.pathname.endsWith("/checkNameAvailability"))
       ) {
         state.writes++;
-        return reject("unexpected ARM write");
+        if (!delivery || !accessChange(delivery.target, url.pathname, request.method()))
+          return reject("unexpected ARM write");
       }
       state.requests++;
       const result = await azure.send(url.href, {

@@ -28,7 +28,9 @@ export async function withDab(
   server.close();
   await once(server, "close");
   assert.equal(login.server, "127.0.0.1");
-  const connection = `Server=tcp:127.0.0.1,${login.port};Initial Catalog=BoardTests;User ID=board_runtime;Password=${login.password};Encrypt=True;TrustServerCertificate=True;Max Pool Size=1`;
+  // Release rehearsals use the same database name checked by the migration job.
+  assert.ok(login.database === "BoardTests" || login.database === "board");
+  const connection = `Server=tcp:127.0.0.1,${login.port};Initial Catalog=${login.database};User ID=board_runtime;Password=${login.password};Encrypt=True;TrustServerCertificate=True;Max Pool Size=1`;
   const child = spawn(
     "dotnet",
     [
