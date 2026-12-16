@@ -111,15 +111,17 @@ test("only a paired board can use the restricted loopback API, never forwarding 
   }
 });
 
-test("declining SQL terms exits before touching the container engine", async () => {
-  const { execFileSync } = await import("node:child_process");
-  const output = execFileSync(process.execPath, ["scripts/dev.ts"], {
-    env: { ...process.env, CODESPACES: "false" },
-    input: "no\n",
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: 15000,
+for (const [action, input] of [["declining SQL terms", "no\n"], ["closing input at SQL terms", ""]]) {
+  test(action + " exits before touching the container engine", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const output = execFileSync(process.execPath, ["scripts/dev.ts"], {
+      env: { ...process.env, CODESPACES: "false" },
+      input,
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 15000,
+    });
+    assert.match(output, /No database started/);
+    assert.doesNotMatch(output, /Starting a disposable database/);
   });
-  assert.match(output, /No database started/);
-  assert.doesNotMatch(output, /Starting a disposable database/);
-});
+}

@@ -61,6 +61,17 @@ test("a customized ZIP installs, tests and builds away from the workspace", { ti
     ]) {
       assert.ok(existsSync(join(cwd, name)), name);
     }
+    // The terms prompt must work before loading SQL drivers or other installed tools.
+    const decline = execFileSync(process.execPath, ["scripts/dev.ts"], {
+      cwd,
+      env: { ...env, CODESPACES: "false" },
+      input: "no\n",
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 15000,
+    });
+    assert.match(decline, /No database started/);
+    assert.doesNotMatch(decline, /Starting a disposable database/);
     run("ci");
     run("run", "setup");
     run("run", "check");

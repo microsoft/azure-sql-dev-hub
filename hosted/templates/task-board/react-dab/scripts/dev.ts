@@ -1,13 +1,11 @@
 import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { withLocalSql, owner } from "./local-sql.ts";
-import { withDab } from "./local-dab.ts";
-import { migrate, migrationFiles } from "./migrate.ts";
 import { developmentOrigin, developmentServer } from "./dev-server.ts";
 
 // This command is only for a reviewed local checkout or private Codespace.
 let stage = "checking development settings",
   stopping = false;
+const consent = new AbortController();
 const terminal = createInterface({ input: process.stdin, output: process.stdout });
 const stop = () => {
   stopping = true;
@@ -15,6 +13,7 @@ const stop = () => {
 };
 terminal.on("close", () => {
   stopping = true;
+  consent.abort();
 });
 terminal.on("line", (line) => {
   if (line.trim().toLowerCase() === "stop") stop();
@@ -32,12 +31,24 @@ async function start() {
     console.log("Review the SQL Server container terms at https://go.microsoft.com/fwlink/?LinkId=746388");
     const accepted = await terminal.question(
       "Accept the terms and start a local database? Type yes to continue. ",
-    );
+      { signal: consent.signal },
+    ).catch((error) => {
+      if (consent.signal.aborted) return "";
+      throw error;
+    });
     if (accepted.trim().toLowerCase() !== "yes") {
       console.log("No database started.");
       return;
     }
   }
+  if (stopping) return;
+  // A declined or abandoned prompt should never have to load the SQL driver.
+  stage = "loading the development tools";
+  const [{ withLocalSql, owner }, { withDab }, { migrate, migrationFiles }] = await Promise.all([
+    import("./local-sql.ts"),
+    import("./local-dab.ts"),
+    import("./migrate.ts"),
+  ]);
   if (stopping) return;
   stage = "starting the SQL Server container";
   console.log("Starting a disposable database…");
