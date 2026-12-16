@@ -33,6 +33,8 @@ The pilot requests [App Service Builder in West US 2](https://builder.appservice
 
 Keep the following work outside project source and outside untrusted pull requests. Review it with the identity, database, network, GitHub and subscription owners. Use the [hosting guide](hosting.md), [GitHub registration](../services/auth/README.md) and [operator controls](operations.md) first. Preserve reviewed versions of both static sites, the Function and the signed-off toolchain.
 
+For a local comparison, use the [offline configuration worksheet](qualification.md). Try its synthetic example first. It can report missing evidence section by section without calling GitHub or Azure. It cannot authorize a release.
+
 ### Accounts and reviewer
 
 - Configure a single-tenant Microsoft Entra SPA with the exact HTTPS workspace `/azure.html` redirect. Serve its [MSAL redirect bridge](https://learn.microsoft.com/en-us/entra/msal/javascript/browser/redirect-bridge) without unrelated script. Review the [Azure Service Management delegated scope](https://learn.microsoft.com/en-us/entra/msal/msal-acquire-cache-tokens) `https://management.core.windows.net//user_impersonation`. Enable the [optional `acct` claim](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference) in ID tokens. Use a member account whose home directory matches the tenant. Missing or inconsistent claims, personal identities and guests block this profile. Check the tenant's consent requirements.
