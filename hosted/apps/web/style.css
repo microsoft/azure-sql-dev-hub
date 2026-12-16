@@ -299,6 +299,17 @@ footer,
   gap: 14px;
   min-height: 50vh;
 }
+.launch-help {
+  width: min(100%, 28rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 16px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.launch-help button {
+  align-self: flex-start;
+}
 .badge,
 .count {
   font-size: 12px;

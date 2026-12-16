@@ -59,6 +59,7 @@ test("an open tab rechecks pauses before save and verification and can still ins
 });
 test("withdrawn package suppresses preview, permits an edit-only download and leaves the draft intact", async ({
   page,
+  baseURL,
 }) => {
   const gate = await launch(page);
   const name = page.getByLabel("Business name");
@@ -72,7 +73,9 @@ test("withdrawn package suppresses preview, permits an edit-only download and le
   await expect(page.getByRole("heading")).toContainText("temporarily unavailable");
   await expect(page.locator("iframe")).toHaveCount(0);
   expect(
-    onLoad.some((url) => url.includes(":4174") || url.includes("compile.js") || url.includes("/api/")),
+    onLoad.some(
+      (url) => new URL(url).origin !== baseURL || url.includes("compile.js") || url.includes("/api/"),
+    ),
   ).toBe(false);
   const download = page.waitForEvent("download");
   await button(page, "Download editable files only").click();

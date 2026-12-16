@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { config } from "../config.ts";
 import { apply, cardPath, compile, editable, getModel, modelPath } from "../../packages/compiler/model.ts";
-import { archive, changedPaths, verifyPackage } from "../../packages/contracts/integrity.ts";
+import { archive, changedPaths } from "../../packages/contracts/integrity.ts";
 import type { Files, ModelOp } from "../../packages/contracts/index.ts";
 import { available, ControlError } from "../../packages/checks/controls.ts";
 import { edits } from "../../packages/compiler/draft.ts";
@@ -26,6 +26,8 @@ import { usePreview } from "./usePreview.tsx";
 import { update } from "./history.ts";
 import { tabs, Workspace, type Tab, type DialogName } from "./workspace.tsx";
 import { download, monitorFailures, note } from "./diagnostics.ts";
+import { loadStarter, StarterError } from "./starter-loader.ts";
+import { LaunchHelp } from "./launch-help.tsx";
 import { Screens, Inspector } from "./design.tsx";
 import type { Endpoint } from "../../packages/preview-data/index.ts";
 import { Api } from "./api.tsx";
@@ -39,6 +41,8 @@ import { captureGitHub } from "../../packages/github/auth.ts";
 import { RemoteProvider } from "./remote.tsx";
 import "./style.css";
 import "./panels.css";
+
+declare const __STARTER_BYTES__: number;
 
 function App({ base, initial }: { base: Files; initial: Draft }) {
   const [history, dispatch] = useReducer(update, { past: [], present: initial.files, future: [] });
@@ -519,6 +523,13 @@ const launchLoans =
 if (launchLoans) history.replaceState(null, "", launch.pathname + launch.search);
 monitorFailures();
 const root = createRoot(document.getElementById("root")!);
+function controlsCause(error: unknown) {
+  if (error instanceof ControlError) {
+    if (error.issue === "outdated") return "stale";
+    if (error.issue === "paused") return "policy";
+  }
+  return "unavailable";
+}
 async function start() {
   const started = performance.now();
   if (callback?.mode === "popup" || callback?.mode === "problem") {
@@ -553,19 +564,23 @@ async function start() {
       );
       note("ideaOpen", "pass", "none", performance.now() - started);
     } catch (error) {
-      const paused = error instanceof ControlError;
-      note("ideaOpen", "blocked", paused ? "policy" : "unavailable");
+      const blocked = error instanceof ControlError;
+      const cause = controlsCause(error);
+      note("ideaOpen", "blocked", cause, performance.now() - started);
       root.render(
         <main className="center">
           <h1>
-            {paused ? "Brief workspace temporarily unavailable" : "This project brief couldn’t be opened"}
+            {blocked ? "Brief workspace temporarily unavailable" : "This project brief couldn’t be opened"}
           </h1>
           <p>
-            {paused
-              ? "Try again later. Your saved work is unchanged."
+            {blocked
+              ? cause === "stale"
+                ? "Refresh this page to check the latest version. Your saved work is unchanged."
+                : "Try again later. Your saved work is unchanged."
               : "This link might belong to another browser or an earlier version. Use the original browser profile or open a new brief."}
           </p>
           <a href={config.hub + "templates/"}>Browse templates</a>
+          <LaunchHelp brief />
         </main>,
       );
     }
@@ -591,26 +606,25 @@ async function start() {
         <p>Checking the task board package…</p>
       </main>,
     );
-    const response = await fetch("/starter.json", { credentials: "omit", cache: "no-store" });
-    if (!response.ok) throw new Error();
-    const { files } = await verifyPackage(await response.json(), config.starterHash);
+    const files = await loadStarter(config.starterHash, __STARTER_BYTES__);
     note("package", "pass", "none", performance.now() - started);
     const draft = await loadDraft(files);
     try {
       await available(config, "launch");
     } catch (error) {
-      note(
-        "open",
-        "blocked",
-        error instanceof ControlError && error.issue === "paused" ? "policy" : "unavailable",
-      );
+      const cause = controlsCause(error);
+      note("open", "blocked", cause, performance.now() - started);
       root.render(
         <main className="center">
           <h1>Workspace temporarily unavailable</h1>
           <p>
-            The starter could not be cleared for use. The preview has not run. Your browser draft is
-            unchanged.
+            {cause === "stale"
+              ? "The starter and workspace are from different versions. Reload to check for updates."
+              : cause === "policy"
+                ? "New sessions are on hold. Try again later."
+                : "We couldn’t check whether this starter is available. Check your connection and try again."}
           </p>
+          <p>The preview has not run. Your browser draft is unchanged.</p>
           {draft.revision > 0 && draft.files !== files && (
             <button
               onClick={() =>
@@ -623,21 +637,46 @@ async function start() {
               Download editable files only
             </button>
           )}
-          <button onClick={() => location.reload()}>Reload workspace</button>
+          <button className="primary" onClick={() => location.reload()}>
+            Reload workspace
+          </button>
           <a href={config.hub + "templates/"}>Browse templates</a>
+          <LaunchHelp />
         </main>,
       );
       return;
     }
     root.render(<App initial={draft} base={files} />);
     note("open", "pass", "none", performance.now() - started);
-  } catch {
-    note("package", "fail", "integrity");
+  } catch (error) {
+    const cause = error instanceof StarterError ? error.cause : "unknown";
+    note(cause === "unknown" ? "open" : "package", "fail", cause, performance.now() - started);
+    const [title, action] = {
+      network: ["Couldn’t reach the starter", "Check your connection and try again."],
+      timeout: [
+        "The starter took too long",
+        "The download stopped after 30 seconds. Check your connection and try again.",
+      ],
+      unavailable: [
+        "Starter download unavailable",
+        "The workspace could not get the package. Try again shortly.",
+      ],
+      integrity: [
+        "Couldn’t verify the starter",
+        "The package did not match this workspace. Reload the page for the latest version.",
+      ],
+      unknown: ["Couldn’t open the workspace", "Reload the page and try again."],
+    }[cause];
+    const reload = cause === "integrity" || cause === "unknown";
     root.render(
       <main className="center">
-        <h1>Couldn’t verify the starter</h1>
+        <h1>{title}</h1>
+        <p>{action}</p>
         <p>Your browser draft is unchanged.</p>
-        <button onClick={start}>Try again</button>
+        <button className="primary" onClick={reload ? () => location.reload() : start}>
+          {reload ? "Reload workspace" : "Try again"}
+        </button>
+        <LaunchHelp />
       </main>,
     );
   }

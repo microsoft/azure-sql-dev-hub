@@ -32,13 +32,14 @@ async function download(page: Page, name: string) {
   return readFileSync(await value.path());
 }
 
-test("review, download and edit a private idea without any provider traffic", async ({ page }) => {
+test("review, download and edit a private idea without any provider traffic", async ({ page, baseURL }) => {
+  expect(baseURL).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   const urls: string[] = [];
   await page.route("**/*", (route) => {
     const req = route.request();
     const url = new URL(req.url());
     urls.push(url.href);
-    if (req.method() !== "GET" || url.origin !== "http://127.0.0.1:4173" || url.pathname.startsWith("/api/"))
+    if (req.method() !== "GET" || url.origin !== baseURL || url.pathname.startsWith("/api/"))
       return route.abort();
     return route.continue();
   });

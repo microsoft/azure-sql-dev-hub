@@ -17,7 +17,12 @@ export async function compileSites(
   includeApi: boolean,
 ) {
   const { manifest, files, hash } = source;
-  const define = { __SQL_BUILD__: JSON.stringify(config), "process.env.NODE_ENV": '"production"' };
+  const starter = canonical({ manifest, files });
+  const define = {
+    __STARTER_BYTES__: String(Buffer.byteLength(starter, "utf8")),
+    __SQL_BUILD__: JSON.stringify(config),
+    "process.env.NODE_ENV": '"production"',
+  };
   const common = {
     bundle: true,
     minify: true,
@@ -53,7 +58,7 @@ export async function compileSites(
   copyText("apps/web/index.html", target + "/web/github.html");
   copyText("apps/web/azure.html", target + "/web/azure.html");
   // Directory enumeration order varies by operating system.
-  writeFileSync(target + "/web/starter.json", canonical({ manifest, files }));
+  writeFileSync(target + "/web/starter.json", starter);
   writeFileSync(target + "/web/controls.json", JSON.stringify(controls(hash, config.build, paused)));
   copyFileSync("node_modules/esbuild-wasm/esbuild.wasm", target + "/web/esbuild.wasm");
   const vendor = "node_modules/monaco-editor/esm/vs";

@@ -76,6 +76,20 @@ In **Recover source**, download the current draft before replacing files. Check 
 
 Only the latest draft goes into the ordinary project download. A separate copy of previously rendered editable source may be present in this browser while the new preview is pending, paused or broken. It can be unavailable after a starter update, a storage failure or an edit before the first render. With an unsaved warning, keep the tab open and download the current code before closing or clearing storage. **Remove local copy** removes both from that draft. A different tab with unsaved edits can create a separate draft when it saves. Never collect the browser database for support.
 
+## If startup fails
+
+The initial page checks the starter before enabling any preview. If a failure page offers **Download diagnostics**, review the file locally. It includes the public build, simulation status, step, result, category and timing. The failure page offers no telemetry opt-in. An error that stops the workspace JavaScript itself can leave the opening message and no report. Check the static site separately in that case.
+
+| Step and cause | What to check |
+|---|---|
+| `package` with `network` or `timeout` | Check connectivity and try again. The download has a 30-second limit. The client requests `/starter.json` on its own origin without credentials or redirects. |
+| `package` with `unavailable` | Check the HTTP response, JSON content type and whether static routing substituted an HTML page. |
+| `package` with `integrity` | Check that the app and starter came from the same build. Compare the uncompressed JSON byte length with the original static file. Disable JSON rewriting at the edge. Verify the manifest and file digests. Reload from a complete release. |
+| `open` or `ideaOpen` with `stale` or `policy` | Check that the build and starter match `controls.json`. Respect operational pauses and keep local backups. |
+| `open` or `ideaOpen` with `unavailable` | Check the control file and static assets. For a saved brief use the original browser profile. |
+
+The report contains no request URLs, response text or project data. A retry on this page retains earlier events. A page reload starts a new report.
+
 ## Inspect the service
 
 The Function writes each application record as `sql_workspace` followed by one JSON object. Check the [Functions category and sampling settings](https://learn.microsoft.com/en-us/azure/azure-functions/configure-monitoring) before using the [AppTraces table](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/apptraces). The examples target workspace-based Azure Monitor Logs. Validate them against the staged deployment and log routing. They report retained records. Sampling, worker restarts, client opt-in, missed browser observations and suppression of repeated rejections all affect volume.
